@@ -43,7 +43,9 @@ function isCountryCongo(country) {
 
 function isEmailInRollout(email) {
   const rollout = (process.env.SASPAY_ROLLOUT || '').trim();
-  if (!rollout) return false;
+  // Par défaut (variable absente ou vide) : paiement ouvert à tous les comptes
+  // du pays supporté. Mettre une liste d'emails ou '*' pour restreindre.
+  if (!rollout) return true;
   if (rollout === '*') return true;
   const userEmail = String(email || '').trim().toLowerCase();
   if (!userEmail) return false;
@@ -51,8 +53,28 @@ function isEmailInRollout(email) {
   return allowed.includes(userEmail);
 }
 
+/**
+ * Indique si SasPay peut réellement encaisser pour cet utilisateur.
+ * Le motif est renvoyé sans secret pour faciliter le diagnostic côté client.
+ */
+function getSasPayStatus(email, country) {
+  if (!process.env.SASPAY_API_KEY) {
+    return { enabled: false, reason: 'SASPAY_API_KEY_MISSING' };
+  }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { enabled: false, reason: 'SUPABASE_SERVICE_ROLE_KEY_MISSING' };
+  }
+  if (!isCountryCongo(country)) {
+    return { enabled: false, reason: 'COUNTRY_NOT_SUPPORTED' };
+  }
+  if (!isEmailInRollout(email)) {
+    return { enabled: false, reason: 'EMAIL_NOT_ALLOWED' };
+  }
+  return { enabled: true, reason: 'OK' };
+}
+
 function isUserEnabledForSasPay(email, country) {
-  return isEmailInRollout(email) && isCountryCongo(country);
+  return getSasPayStatus(email, country).enabled;
 }
 
 async function saspayRequest(method, path, body = null) {
@@ -237,6 +259,7 @@ module.exports = {
   getServerPrice,
   isCountryCongo,
   isEmailInRollout,
+  getSasPayStatus,
   isUserEnabledForSasPay,
   createCheckoutSession,
   getCheckoutSessionStatus,

@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
       country = bRes.data[0].country || '';
       customerName = bRes.data[0].owner || bRes.data[0].company_name || customerName;
     }
-  } catch (_) {}
+  } catch (_) { }
 
   if (!isUserEnabledForSasPay(userEmail, country)) {
     return res.status(403).json({ error: 'Le paiement en ligne n\'est pas encore disponible pour votre compte.' });
@@ -52,7 +52,7 @@ module.exports = async function handler(req, res) {
     if (sub.planId === 'business' && !sub.isExpired && price.planId === 'pro') {
       return res.status(400).json({ error: 'Vous disposez déjà d\'un forfait Business actif.' });
     }
-  } catch (_) {}
+  } catch (_) { }
 
   // Réutiliser un paiement pending de moins de 10 minutes pour le même forfait et cycle
   try {
@@ -66,7 +66,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ checkoutUrl: existing.checkout_url, ref: existing.id });
       }
     }
-  } catch (_) {}
+  } catch (_) { }
 
   const paymentId = crypto.randomUUID();
   const appUrl = (process.env.APP_URL || 'https://kivo-68rg.vercel.app').replace(/\/+$/, '');
@@ -128,11 +128,22 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({ checkoutUrl, ref: paymentId });
   } catch (err) {
-    console.error('[SasPay Create] Échec initialisation:', err.message);
+    console.error('[SasPay Create] Échec initialisation:', err.message, err.status ? `(HTTP ${err.status})` : '');
     await supabaseFetch(`/subscription_payments?id=eq.${encodeURIComponent(paymentId)}&status=eq.pending`, {
       method: 'PATCH',
       body: { status: 'failed', updated_at: new Date().toISOString() }
-    }).catch(() => {});
-    return res.status(502).json({ error: 'Le service de paiement est momentanément indisponible. Veuillez réessayer.' });
+    }).catch(() => { });
+
+    let message = 'Le service de paiement est momentanément indisponible. Veuillez réessayer.';
+    if (err && err.status === 401) {
+      message = 'Configuration de paiement invalide : la clé SasPay est refusée. Vérifiez SASPAY_API_KEY sur Vercel.';
+    } else if (err && err.status === 403) {
+      message = 'Le compte SasPay n\'autorise pas encore ce paiement. Contactez le support.';
+    } else if (err && err.status === 422) {
+      message = 'Paiement impossible pour ce compte (vérifiez le pays et la devise). Contactez le support.';
+    } else if (err && err.message === 'SASPAY_API_KEY_MISSING') {
+      message = 'Le paiement en ligne n\'est pas configuré sur le serveur. Contactez le support.';
+    }
+    return res.status(502).json({ error: message });
   }
 };

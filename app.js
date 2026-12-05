@@ -14493,9 +14493,13 @@ window.KivoApp = {
 
   _refreshSasPayConfig: async function () {
     this._saspayEnabled = false;
+    this._saspayReason = '';
     try {
       const token = await this._getAuthAccessToken();
-      if (!token) return false;
+      if (!token) {
+        this._saspayReason = 'NOT_AUTHENTICATED';
+        return false;
+      }
       const res = await fetch('/api/payments/config', {
         method: 'GET',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -14503,9 +14507,17 @@ window.KivoApp = {
       if (res.ok) {
         const data = await res.json();
         this._saspayEnabled = !!data.enabled;
+        this._saspayReason = data.reason || (data.enabled ? 'OK' : 'UNKNOWN');
+        if (!data.enabled) {
+          console.warn('[SasPay] Paiement désactivé — motif :', this._saspayReason);
+        }
+      } else {
+        this._saspayReason = `API_ERROR_${res.status}`;
+        console.warn('[SasPay] /api/payments/config a répondu', res.status);
       }
-    } catch (_) {
-      this._saspayEnabled = false;
+    } catch (err) {
+      this._saspayReason = 'NETWORK_ERROR';
+      console.warn('[SasPay] /api/payments/config injoignable :', err && err.message);
     }
     this._updatePricingActionButtons();
     return this._saspayEnabled;
@@ -14631,8 +14643,27 @@ window.KivoApp = {
     const cycle = this._currentPricingCycle || 'monthly';
     const capPlan = targetPlan === 'business' ? 'Business' : 'Pro';
 
+    const token = await this._getAuthAccessToken();
+    if (!token) {
+      this.showToast('Veuillez vous connecter pour souscrire à un forfait.', 'warning');
+      this.navigate('auth');
+      return;
+    }
+
+    // Si la config a échoué pour une raison transitoire, retenter une fois avant de basculer sur WhatsApp.
+    if (!this._saspayEnabled && ['NOT_AUTHENTICATED', 'API_ERROR_401', 'NETWORK_ERROR', 'UNKNOWN', ''].includes(this._saspayReason || '')) {
+      await this._refreshSasPayConfig();
+    }
+
     if (!this._saspayEnabled) {
-      this.showToast("Ouverture de WhatsApp pour activer votre forfait...", 'info');
+      const disabledMessages = {
+        SASPAY_API_KEY_MISSING: 'Paiement en ligne non configuré : la clé SasPay manque sur le serveur. Ouverture de WhatsApp…',
+        SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Paiement en ligne non configuré : la clé service Supabase manque sur le serveur. Ouverture de WhatsApp…',
+        EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Ouverture de WhatsApp…',
+        COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas encore disponible dans votre pays. Ouverture de WhatsApp…'
+      };
+      const msg = disabledMessages[this._saspayReason];
+      this.showToast(msg || "Ouverture de WhatsApp pour activer votre forfait...", msg ? 'warning' : 'info');
       this.requestPlanActivationWhatsApp(capPlan, cycle);
       return;
     }
@@ -14646,13 +14677,6 @@ window.KivoApp = {
 
     let isRedirecting = false;
     try {
-      const token = await this._getAuthAccessToken();
-      if (!token) {
-        this.showToast('Veuillez vous connecter pour souscrire à un forfait.', 'warning');
-        this.navigate('auth');
-        return;
-      }
-
       this.showToast('Préparation de votre session de paiement sécurisée…', 'info');
 
       const res = await fetch('/api/payments/create', {

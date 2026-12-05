@@ -4,7 +4,7 @@
  */
 
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
-const { isUserEnabledForSasPay } = require('../_lib/saspay');
+const { getSasPayStatus } = require('../_lib/saspay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
     }
   } catch (_) {}
 
-  const enabled = isUserEnabledForSasPay(auth.user.email, country);
-  return res.status(200).json({ enabled });
+  const status = getSasPayStatus(auth.user.email, country);
+  return res.status(200).json(status);
 };
 
