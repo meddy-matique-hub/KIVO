@@ -5,17 +5,65 @@
 
 const { authenticateUser, supabaseFetch } = require('./_lib/supabase');
 const { getUserSubscription, countMonthlyDocuments, countClients, countTeamMembers } = require('./_lib/quota');
+const plansConfig = require('../js/plans.config');
 
 module.exports = async function handler(req, res) {
-  if (req.method !== 'GET') {
-    return res.status(405).json({ error: 'Méthode non autorisée. Lecture seule.' });
-  }
-
   const auth = await authenticateUser(req);
   if (!auth || !auth.user) {
     return res.status(401).json({ error: 'Non authentifié' });
   }
   const userId = auth.user.id;
+
+  // Résiliation / reprise de l'abonnement à la fin de la période.
+  if (req.method === 'POST') {
+    const action = String((req.body && req.body.action) || '');
+    if (action !== 'cancel_at_period_end' && action !== 'resume') {
+      return res.status(400).json({ error: 'Action inconnue.' });
+    }
+
+    const bRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`
+    );
+    const settings = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) ? bRes.data[0] : null;
+    if (!settings) {
+      return res.status(404).json({ error: 'Aucun abonnement à modifier.' });
+    }
+
+    const planId = plansConfig.normalizePlanId(settings.current_plan || settings.subscription_tier);
+    if (planId === 'gratuit') {
+      return res.status(400).json({ error: 'Le forfait Gratuit ne nécessite aucune résiliation.' });
+    }
+
+    const cancel = action === 'cancel_at_period_end';
+    const patch = await supabaseFetch(
+      `/business_settings?id=eq.${encodeURIComponent(settings.id)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=representation' },
+        body: {
+          cancel_at_period_end: cancel,
+          updated_at: new Date().toISOString()
+        }
+      }
+    );
+
+    if (patch.status < 200 || patch.status >= 300) {
+      console.error('[Subscription] Échec mise à jour résiliation:', patch.status, JSON.stringify(patch.data || {}));
+      return res.status(500).json({ error: 'Impossible de mettre à jour l\'abonnement.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      cancelAtPeriodEnd: cancel,
+      message: cancel
+        ? 'Résiliation programmée : vos accès restent actifs jusqu\'à la fin de la période en cours.'
+        : 'Résiliation annulée : votre abonnement sera renouvelé normalement.'
+    });
+  }
+
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Méthode non autorisée.' });
+  }
 
   const sub = await getUserSubscription(userId);
   const monthlyDocs = await countMonthlyDocuments(userId);

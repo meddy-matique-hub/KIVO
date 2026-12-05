@@ -462,6 +462,22 @@ window.KivoApp = {
   updatePlanUsageBadge: function () {
     const badgeEl = document.getElementById('sidebar-plan-badge');
     if (!badgeEl) return;
+
+    // Espace membre : forfait géré par l'entreprise, pas d'achat possible ici.
+    if (this.isTeamMember()) {
+      const company = (this._workspace && this._workspace.companyName) || 'Entreprise';
+      badgeEl.innerHTML = `
+        <div class="sidebar-plan-pill business" style="cursor:default;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:10px;padding:0.6rem 0.75rem;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;color:#3730A3;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            Espace membre
+          </div>
+          <div style="font-size:0.7rem;color:#4F46E5;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(company)}</div>
+        </div>
+      `;
+      return;
+    }
+
     const plan = this.getPlan();
     const count = this.getMonthlyDocsCount();
     const maxDocs = plan.features.docsPerMonth;
@@ -804,6 +820,19 @@ window.KivoApp = {
       const session = window.KivoAuth?.session || null;
       const user = window.KivoAuth?.user || null;
 
+      // Retour d'une invitation d'équipe : le lien magique revient sur la racine
+      // (URL déjà autorisée côté Supabase), puis on ouvre la page d'acceptation
+      // avec le jeton. La session éventuellement créée reste stockée sur l'origine.
+      const _inviteParams = new URLSearchParams(window.location.search);
+      const _pendingInviteToken = _inviteParams.get('invite_token');
+      if (_pendingInviteToken) {
+        const _pendingInviteEmail = _inviteParams.get('invite_email') || '';
+        const _inviteTarget = '/accept-invite.html?token=' + encodeURIComponent(_pendingInviteToken) +
+          (_pendingInviteEmail ? '&email=' + encodeURIComponent(_pendingInviteEmail) : '');
+        window.location.replace(_inviteTarget);
+        return;
+      }
+
       // If returning from OAuth, clean URL hash/query smoothly without breaking router
       if (hasOAuthCallback && session) {
         if (window.history && window.history.replaceState) {
@@ -813,6 +842,11 @@ window.KivoApp = {
 
       if (user) {
         localStorage.removeItem('kivo_app_state'); // Purge legacy unscoped state
+
+        // Détermine l'espace de travail : propriétaire ou membre d'une équipe.
+        // Doit être fait AVANT le chargement des données pour scoper les requêtes.
+        await this.resolveWorkspaceRole();
+
         this.loadState();
         this.state.userEmail = user.email || '';
         this.supabaseConnected = true;
@@ -824,6 +858,10 @@ window.KivoApp = {
           // Timeout or network error: continue with local state, don't block the user
           console.warn('[KivoApp] Supabase sync skipped (timeout/offline), using local state:', e.message);
           this.supabaseConnected = false;
+        }
+
+        if (this._memberInactive) {
+          this.showToast("L'abonnement Business de votre entreprise a expiré. Contactez votre directeur pour le renouveler.", 'error', 9000);
         }
 
         // If user is not onboarded yet, pre-fill form with OAuth/signup metadata
@@ -902,6 +940,11 @@ window.KivoApp = {
 
     try {
       console.log('[KivoApp] onUserAuthenticated for:', user.email);
+
+      // Résoudre l'espace de travail AVANT de charger les données : un membre
+      // d'équipe doit lire/écrire dans l'espace du propriétaire dès la connexion.
+      await this.resolveWorkspaceRole();
+
       this.loadState();
       this.state.userEmail = user.email || '';
       this.supabaseConnected = true;
@@ -913,6 +956,10 @@ window.KivoApp = {
       }
 
       this.isSessionLoading = false;
+
+      if (this._memberInactive) {
+        this.showToast("L'abonnement Business de votre entreprise a expiré. Contactez votre directeur pour le renouveler.", 'error', 9000);
+      }
 
       if (this.state.isOnboarded) {
         this.showToast(this._t('toast_login_success'), "success");
@@ -966,6 +1013,7 @@ window.KivoApp = {
         return;
       }
       this.supabaseConnected = true;
+      await this.resolveWorkspaceRole();
       await this.syncFromSupabase();
     } catch (e) {
       console.error('[KivoApp] Supabase init error:', e);
@@ -982,8 +1030,17 @@ window.KivoApp = {
     const data = await window.KivoDb.loadAll();
     if (!data) return;
 
-    const s = (data.settings && data.settings.length > 0) ? data.settings[0] : null;
-    const isCompleted = !!(s && (s.onboarding_completed === true || (s.onboarding_completed === undefined && s.owner && s.owner.trim() !== '' && !s.onboarding_answers?.step)));
+    // Un membre peut ne pas avoir les droits RLS de lire business_settings :
+    // /api/team/me renvoie alors les réglages de l'entreprise (service role).
+    let s = (data.settings && data.settings.length > 0) ? data.settings[0] : null;
+    if (!s && this._workspace && this._workspace.role === 'member' && this._workspace.settings) {
+      s = this._workspace.settings;
+    }
+    const isCompleted = !!(s && (
+      (this._workspace && this._workspace.role === 'member') ||
+      s.onboarding_completed === true ||
+      (s.onboarding_completed === undefined && s.owner && s.owner.trim() !== '' && !s.onboarding_answers?.step)
+    ));
 
     this.state.isOnboarded = isCompleted;
 
@@ -1012,7 +1069,14 @@ window.KivoApp = {
         quotePrefix: s.quote_prefix || this.state.business.quotePrefix,
         nextInvoiceNumber: s.next_invoice_number || this.state.business.nextInvoiceNumber,
         nextQuoteNumber: s.next_quote_number || this.state.business.nextQuoteNumber,
-        subscriptionTier: s.current_plan || this.state.business.subscriptionTier,
+        subscriptionTier: s.current_plan || s.subscription_tier || this.state.business.subscriptionTier,
+        subscriptionStatus: s.subscription_status || this.state.business.subscriptionStatus || 'active',
+        subscriptionCycle: s.subscription_cycle || this.state.business.subscriptionCycle || 'monthly',
+        plan_expires_at: s.plan_expires_at || s.plan_period_end || this.state.business.plan_expires_at || null,
+        plan_period_end: s.plan_period_end || s.plan_expires_at || this.state.business.plan_period_end || null,
+        plan_period_start: s.plan_period_start || this.state.business.plan_period_start || null,
+        extraSeats: s.extra_seats !== undefined ? s.extra_seats : (this.state.business.extraSeats || 0),
+        cancelAtPeriodEnd: !!s.cancel_at_period_end,
         visualTemplate: s.visual_template || this.state.business.visualTemplate || 'classic',
         primaryColor: (!s.primary_color || s.primary_color === '#000000' || s.primary_color === '#000') ? '#4F46E5' : s.primary_color,
         secondaryColor: (!s.secondary_color || s.secondary_color === '#000000' || s.secondary_color === '#000') ? '#64748B' : s.secondary_color,
@@ -1341,6 +1405,12 @@ window.KivoApp = {
       window.KivoAuth._isLoggingIn = false;
     }
 
+    // Réinitialiser l'espace de travail : le prochain compte ne doit jamais
+    // hériter du périmètre de données d'un précédent membre/entreprise.
+    this._workspace = null;
+    this._memberInactive = false;
+    if (window.KivoDb) window.KivoDb.workspaceOwnerId = null;
+
     try {
       console.log('[DEBUG-LOGOUT] 2. Appel supabase.auth.signOut()...');
       let signOutError = null;
@@ -1508,7 +1578,18 @@ window.KivoApp = {
       }
     }
 
+    // Un membre d'équipe ne gère ni l'abonnement ni l'équipe : on le renvoie
+    // vers son tableau de bord s'il tente d'ouvrir ces vues.
+    if (this.isTeamMember() && (viewName === 'pricing' || viewName === 'team')) {
+      viewName = 'dashboard';
+      try { history.replaceState(null, '', '#dashboard'); } catch (_) {}
+      setTimeout(() => {
+        this.showToast("Cette section est réservée au propriétaire de l'entreprise.", 'info');
+      }, 150);
+    }
+
     this.activeView = viewName;
+    this.applyWorkspaceUi();
 
     // Purge any lingering or stale toast elements when navigating
     const tc = document.getElementById('toast-container');
@@ -8000,6 +8081,11 @@ window.KivoApp = {
     };
     if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; }
 
+    if (this.isTeamMember()) {
+      showError("Seul le propriétaire de l'entreprise peut inviter des membres.");
+      return;
+    }
+
     const emailInput = document.getElementById('invite-member-email');
     const email = (emailInput ? emailInput.value : '').trim();
     const role  = 'membre'; // Rôle unique comme spécifié
@@ -8070,11 +8156,15 @@ window.KivoApp = {
     const acceptUrl = `${siteBase}/accept-invite.html?token=${encodeURIComponent(inviteToken)}&email=${encodeURIComponent(email)}`;
     this._lastInviteUrl = acceptUrl;
 
+    // Le lien magique revient sur la racine de l'app (Site URL toujours autorisée
+    // dans Supabase), qui redirige ensuite vers accept-invite.html avec le jeton.
+    const magicRedirectUrl = `${window.location.origin}/?invite_token=${encodeURIComponent(inviteToken)}&invite_email=${encodeURIComponent(email)}`;
+
     try {
       await _kivoClient.auth.signInWithOtp({
         email: email,
         options: {
-          emailRedirectTo: acceptUrl,
+          emailRedirectTo: magicRedirectUrl,
           shouldCreateUser: true,
           data: { invite_token: inviteToken, invited_by: user.email }
         }
@@ -8150,12 +8240,42 @@ window.KivoApp = {
     // Afficher l'écran verrouillé pour les forfaits non-Business
     const lockedScreen  = document.getElementById('team-locked-screen');
     const bizContent    = document.getElementById('team-business-content');
+
+    // Un membre ne gère ni l'équipe ni l'abonnement : espace entreprise réservé
+    // au propriétaire (Directeur).
+    if (this.isTeamMember()) {
+      const company = (this._workspace && this._workspace.companyName) || 'votre entreprise';
+      if (lockedScreen) {
+        const titleEl = lockedScreen.querySelector('.team-locked-title');
+        const descEl  = lockedScreen.querySelector('.team-locked-desc');
+        const btnEl   = lockedScreen.querySelector('.team-locked-btn');
+        if (titleEl) titleEl.textContent = 'Espace membre';
+        if (descEl)  descEl.textContent = `Vous faites partie de l'équipe de ${company}. La gestion des membres, des sièges et de l'abonnement est réservée au propriétaire.`;
+        if (btnEl)   btnEl.style.display = 'none';
+        lockedScreen.style.display = 'flex';
+      }
+      if (bizContent) bizContent.style.display = 'none';
+      return;
+    }
+
     if (!this.canUse('team')) {
-      if (lockedScreen) lockedScreen.style.display = 'flex';
+      if (lockedScreen) {
+        const titleEl = lockedScreen.querySelector('.team-locked-title');
+        const descEl  = lockedScreen.querySelector('.team-locked-desc');
+        const btnEl   = lockedScreen.querySelector('.team-locked-btn');
+        if (titleEl) titleEl.textContent = "L'équipe est réservée au forfait Business";
+        if (descEl)  descEl.textContent = 'Collaborez jusqu\'à 5 personnes sur votre compte, invitez vos associés ou comptables et attribuez des rôles (Directeur / Membre).';
+        if (btnEl)   btnEl.style.display = '';
+        lockedScreen.style.display = 'flex';
+      }
       if (bizContent)   bizContent.style.display   = 'none';
       return;
     }
-    if (lockedScreen) lockedScreen.style.display = 'none';
+    if (lockedScreen) {
+      const btnEl = lockedScreen.querySelector('.team-locked-btn');
+      if (btnEl) btnEl.style.display = '';
+      lockedScreen.style.display = 'none';
+    }
     if (bizContent)   bizContent.style.display   = 'block';
 
     const biz = this.state.business || {};
@@ -8266,6 +8386,10 @@ window.KivoApp = {
   },
 
   removeMember: async function (memberId) {
+    if (this.isTeamMember()) {
+      this.showToast("Seul le propriétaire peut retirer un membre.", 'info');
+      return;
+    }
     const user = window.KivoAuth && window.KivoAuth.user;
     if (!user) return;
     const _kivoClient = window.KivoDb && window.KivoDb.supabase;
@@ -8295,9 +8419,11 @@ window.KivoApp = {
     clearTimeout(this._autoSaveDraftTimer);
     this._autoSaveDraftTimer = setTimeout(() => {
       const userEmail = window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : null;
-      const role = this.state.business && this.state.business.teamMembers
-        ? (this.state.business.teamMembers.find(m => m.email === userEmail) || {}).role
-        : 'directeur';
+      const role = this.isTeamMember()
+        ? 'membre'
+        : (this.state.business && this.state.business.teamMembers
+          ? (this.state.business.teamMembers.find(m => m.email === userEmail) || {}).role
+          : 'directeur');
       // Only auto-save members' work as drafts (Directors save explicitly)
       if (role !== 'membre') return;
 
@@ -12485,6 +12611,11 @@ window.KivoApp = {
   },
 
   saveSettings: function (sourceTab) {
+    // Un membre d'équipe ne modifie pas les paramètres de l'entreprise.
+    if (this.isTeamMember()) {
+      this.showToast("Les paramètres de l'entreprise sont gérés par son propriétaire.", 'info', 6000);
+      return;
+    }
     const biz = this.state.business = this.state.business || {};
 
     // Validation des champs obligatoires
@@ -14478,6 +14609,67 @@ window.KivoApp = {
     this._initPricingButtonsAndConfig();
   },
 
+  /** Espace de travail résolu côté serveur (propriétaire ou membre). */
+  _workspace: null,
+  _memberInactive: false,
+
+  /**
+   * Interroge /api/team/me pour savoir si l'utilisateur connecté est
+   * propriétaire de son espace ou membre d'une équipe Business.
+   * En cas de membre actif, KivoDb lit/écrit dans l'espace du propriétaire.
+   */
+  resolveWorkspaceRole: async function () {
+    this._workspace = null;
+    this._memberInactive = false;
+    if (window.KivoDb) window.KivoDb.workspaceOwnerId = null;
+
+    const token = await this._getAuthAccessToken();
+    if (!token) return null;
+
+    try {
+      const res = await fetch('/api/team/me', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (!data || !data.role) return null;
+
+      this._workspace = data;
+
+      if (data.role === 'member') {
+        this._memberInactive = data.active === false;
+        if (data.ownerId && window.KivoDb) {
+          window.KivoDb.workspaceOwnerId = data.ownerId;
+        }
+      }
+      console.log('[KivoApp] Espace de travail :', data.role, data.companyName || '');
+      return data;
+    } catch (err) {
+      console.warn('[KivoApp] resolveWorkspaceRole injoignable :', err && err.message);
+      return null;
+    }
+  },
+
+  /** Vrai si l'utilisateur est un membre d'équipe (non propriétaire). */
+  isTeamMember: function () {
+    return !!(this._workspace && this._workspace.role === 'member');
+  },
+
+  /**
+   * Ajuste la navigation selon le rôle : les membres ne voient pas les entrées
+   * Abonnement & Paiement, Équipe ni Intégrations (gérées par l'entreprise).
+   */
+  applyWorkspaceUi: function () {
+    const member = this.isTeamMember();
+    document.body.classList.toggle('kivo-team-member', member);
+    ['pricing', 'team', 'integrations'].forEach(view => {
+      document.querySelectorAll(`.nav-item[data-view="${view}"], .nav-sub-item[data-view="${view}"]`).forEach(el => {
+        el.style.display = member ? 'none' : '';
+      });
+    });
+    if (member) this.updatePlanUsageBadge();
+  },
+
   _getAuthAccessToken: async function () {
     if (window.KivoAuth && window.KivoAuth.session && window.KivoAuth.session.access_token) {
       return window.KivoAuth.session.access_token;
@@ -14524,13 +14716,17 @@ window.KivoApp = {
   },
 
   _updatePricingActionButtons: function () {
-    const biz = (this.state && this.state.business) || {};
-    const currentTier = (biz.subscriptionTier || 'Gratuit').toLowerCase();
+    const planInfo = this.getPlan();
+    const currentTier = String((planInfo.planDef && planInfo.planDef.id) || planInfo.name || 'gratuit').toLowerCase();
     const saspayOn = !!this._saspayEnabled;
+    const isMember = this.isTeamMember();
 
     document.querySelectorAll('.pricing-btn[data-tier]').forEach(btn => {
       btn.classList.remove('pricing-btn-current');
       btn.disabled = false;
+      btn.style.opacity = '';
+      btn.style.cursor = '';
+      btn.title = '';
       const tier = btn.getAttribute('data-tier');
       const tLow = (tier || '').toLowerCase();
 
@@ -14539,26 +14735,55 @@ window.KivoApp = {
       const oldNote = cardBottom ? cardBottom.querySelector('.pricing-saspay-note') : null;
       if (oldNote) oldNote.remove();
 
+      // Un membre ne peut pas souscrire : le forfait est géré par l'entreprise.
+      if (isMember && tLow !== 'gratuit') {
+        btn.textContent = 'Géré par votre entreprise';
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+        btn.style.cursor = 'not-allowed';
+        btn.title = 'Seul le propriétaire de l\'entreprise peut gérer l\'abonnement.';
+        return;
+      }
+
+      // Business actif : le forfait Pro est déjà inclus, on évite une tentative
+      // de paiement inutile (la rétrogradation n'est possible qu'à l'échéance).
+      if (currentTier === 'business' && tLow === 'pro') {
+        btn.textContent = 'Inclus dans Business';
+        btn.disabled = true;
+        btn.style.opacity = '0.75';
+        btn.style.cursor = 'not-allowed';
+        btn.title = 'Votre forfait Business couvre déjà toutes les fonctions Pro.';
+        return;
+      }
+
       if (tLow === currentTier) {
-        btn.textContent = 'Votre forfait actuel';
-        btn.classList.add('pricing-btn-current');
-        btn.disabled = false;
-        btn.style.opacity = '0.85';
-        btn.style.cursor = 'default';
+        if (tLow === 'gratuit') {
+          btn.textContent = 'Votre forfait actuel';
+          btn.classList.add('pricing-btn-current');
+          btn.disabled = true;
+          btn.style.opacity = '0.85';
+          btn.style.cursor = 'default';
+        } else {
+          // Même forfait = renouvellement, pas un blocage.
+          btn.textContent = 'Renouveler mon forfait';
+          btn.classList.add('pricing-btn-current');
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          btn.style.cursor = 'pointer';
+        }
       } else if (tLow === 'gratuit') {
         btn.textContent = 'Commencer gratuitement';
       } else if (tLow === 'pro' || tLow === 'business') {
-        if (saspayOn) {
-          btn.textContent = 'Payer avec SasPay';
-          if (cardBottom) {
-            const note = document.createElement('p');
-            note.className = 'pricing-saspay-note';
-            note.style.cssText = 'font-size:0.75rem;color:var(--text-secondary,#64748B);text-align:center;margin-top:0.5rem;margin-bottom:0;';
-            note.textContent = 'Paiement par MTN Mobile Money ou Airtel Money';
-            cardBottom.appendChild(note);
-          }
-        } else {
-          btn.textContent = "Demander l'activation par WhatsApp";
+        // Toujours proposer SasPay : plus de repli silencieux vers WhatsApp.
+        btn.textContent = 'Payer avec SasPay';
+        if (cardBottom) {
+          const note = document.createElement('p');
+          note.className = 'pricing-saspay-note';
+          note.style.cssText = 'font-size:0.75rem;color:var(--text-secondary,#64748B);text-align:center;margin-top:0.5rem;margin-bottom:0;';
+          note.textContent = saspayOn
+            ? 'Paiement sécurisé par MTN Mobile Money, Airtel Money ou carte'
+            : 'Paiement en ligne en cours de vérification';
+          cardBottom.appendChild(note);
         }
       }
     });
@@ -14625,20 +14850,23 @@ window.KivoApp = {
    * Switch subscription tier : lance SasPay si activé, sinon WhatsApp
    */
   switchSubscriptionTier: async function (tier) {
+    if (this.isTeamMember()) {
+      const company = (this._workspace && this._workspace.companyName) || 'votre entreprise';
+      this.showToast(`L'abonnement est géré par ${company}. Contactez votre directeur pour modifier le forfait.`, 'info', 7000);
+      return;
+    }
+
     const targetPlan = String(tier || '').toLowerCase().trim();
     const biz = (this.state && this.state.business) || {};
     const currentTier = (biz.subscriptionTier || 'Gratuit').toLowerCase().trim();
-
-    if (targetPlan === currentTier) {
-      const planName = targetPlan.charAt(0).toUpperCase() + targetPlan.slice(1);
-      this.showToast(`Vous êtes déjà sur le forfait ${planName}.`, 'info');
-      return;
-    }
 
     if (targetPlan === 'gratuit' || targetPlan === 'free') {
       this.showToast('Le forfait Gratuit est appliqué automatiquement à l\'expiration de votre période en cours.', 'info');
       return;
     }
+
+    // Même forfait : on autorise le renouvellement (prolongation de la période).
+    const isRenewal = targetPlan === currentTier;
 
     const cycle = this._currentPricingCycle || 'monthly';
     const capPlan = targetPlan === 'business' ? 'Business' : 'Pro';
@@ -14650,29 +14878,38 @@ window.KivoApp = {
       return;
     }
 
-    // Si la config a échoué pour une raison transitoire, retenter une fois avant de basculer sur WhatsApp.
+    const btn = document.querySelector(`.pricing-btn[data-tier="${capPlan}"]`);
+    const originalText = btn ? btn.textContent : '';
+
+    // Si la config a échoué pour une raison transitoire, retenter une fois.
     if (!this._saspayEnabled && ['NOT_AUTHENTICATED', 'API_ERROR_401', 'NETWORK_ERROR', 'UNKNOWN', ''].includes(this._saspayReason || '')) {
       await this._refreshSasPayConfig();
     }
 
     if (!this._saspayEnabled) {
       const disabledMessages = {
-        SASPAY_API_KEY_MISSING: 'Paiement en ligne non configuré : la clé SasPay manque sur le serveur. Ouverture de WhatsApp…',
-        SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Paiement en ligne non configuré : la clé service Supabase manque sur le serveur. Ouverture de WhatsApp…',
-        EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Ouverture de WhatsApp…',
-        COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas encore disponible dans votre pays. Ouverture de WhatsApp…'
+        SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
+        SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
+        EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.',
+        COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
       };
-      const msg = disabledMessages[this._saspayReason];
-      this.showToast(msg || "Ouverture de WhatsApp pour activer votre forfait...", msg ? 'warning' : 'info');
-      this.requestPlanActivationWhatsApp(capPlan, cycle);
+      const msg = disabledMessages[this._saspayReason] || 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant.';
+      console.error('[SasPay] Paiement indisponible — motif :', this._saspayReason);
+      this.showToast(msg, 'error', 8000);
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Paiement indisponible';
+        btn.title = msg;
+        setTimeout(() => {
+          if (btn) { btn.textContent = originalText; btn.title = ''; }
+        }, 8000);
+      }
       return;
     }
 
-    const btn = document.querySelector(`.pricing-btn[data-tier="${capPlan}"]`);
-    const originalText = btn ? btn.textContent : '';
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Connexion à SasPay…';
+      btn.textContent = isRenewal ? 'Renouvellement…' : 'Connexion à SasPay…';
     }
 
     let isRedirecting = false;
@@ -14890,6 +15127,10 @@ window.KivoApp = {
    * Ouvre la modale de paiement d'abonnement KIVO MATIQUE
    */
   openSubscriptionCheckout: function (planId, cycle = 'monthly') {
+    if (this.isTeamMember()) {
+      this.showToast('L\'abonnement est géré par le propriétaire de l\'entreprise.', 'info');
+      return;
+    }
     const plansModule = window.KivoPlans;
     const plan = plansModule ? plansModule.getPlan(planId) : { id: planId, name: planId.toUpperCase() };
     const priceInfo = plansModule ? plansModule.calculateSubscriptionPrice(planId, cycle) : { total: planId === 'pro' ? 3990 : 9990, currency: 'FCFA' };
@@ -15052,11 +15293,19 @@ window.KivoApp = {
    * Annulation de l'abonnement à la fin de la période
    */
   cancelSubscriptionAtPeriodEnd: async function () {
+    if (this.isTeamMember()) {
+      this.showToast('Seul le propriétaire de l\'entreprise peut résilier l\'abonnement.', 'info');
+      return;
+    }
     const confirmed = confirm("Êtes-vous sûr de vouloir résilier votre abonnement à la fin de la période en cours ? Vous conserverez vos accès complets jusqu'à la date d'échéance.");
     if (!confirmed) return;
 
     try {
-      const token = (window.KivoAuth && window.KivoAuth.token) || '';
+      const token = await this._getAuthAccessToken();
+      if (!token) {
+        this.showToast('Veuillez vous reconnecter pour gérer votre abonnement.', 'warning');
+        return;
+      }
       const res = await fetch('/api/subscription', {
         method: 'POST',
         headers: {
@@ -15065,22 +15314,57 @@ window.KivoApp = {
         },
         body: JSON.stringify({ action: 'cancel_at_period_end' })
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         if (!this.state.business) this.state.business = {};
+        this.state.business.cancelAtPeriodEnd = true;
         this.state.business.cancel_at_period_end = true;
         this.saveState();
-        this.showToast(data.message, 'info');
+        this.showToast(data.message || 'Résiliation programmée.', 'info');
         this.renderProfilePlanSection();
       } else {
         this.showToast(data.error || 'Erreur lors de la résiliation.', 'error');
       }
     } catch (_) {
-      if (!this.state.business) this.state.business = {};
-      this.state.business.cancel_at_period_end = true;
-      this.saveState();
-      this.showToast("Votre demande de résiliation à la fin de la période a été enregistrée.", 'info');
-      this.renderProfilePlanSection();
+      this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
+    }
+  },
+
+  /**
+   * Annule une résiliation programmée : l'abonnement sera renouvelé normalement.
+   */
+  resumeSubscription: async function () {
+    if (this.isTeamMember()) {
+      this.showToast('Seul le propriétaire de l\'entreprise peut gérer l\'abonnement.', 'info');
+      return;
+    }
+    try {
+      const token = await this._getAuthAccessToken();
+      if (!token) {
+        this.showToast('Veuillez vous reconnecter pour gérer votre abonnement.', 'warning');
+        return;
+      }
+      const res = await fetch('/api/subscription', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ action: 'resume' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        if (!this.state.business) this.state.business = {};
+        this.state.business.cancelAtPeriodEnd = false;
+        this.state.business.cancel_at_period_end = false;
+        this.saveState();
+        this.showToast(data.message || 'Votre abonnement sera renouvelé normalement.', 'success');
+        this.renderProfilePlanSection();
+      } else {
+        this.showToast(data.error || 'Impossible de reprendre l\'abonnement.', 'error');
+      }
+    } catch (_) {
+      this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
     }
   },
 
@@ -15122,7 +15406,18 @@ window.KivoApp = {
     }
 
     if (cancelBtn) {
-      cancelBtn.style.display = (!plan.isGratuit && !plan.cancelAtPeriodEnd) ? 'inline-block' : 'none';
+      const canManage = !this.isTeamMember();
+      if (!canManage || plan.isGratuit) {
+        cancelBtn.style.display = 'none';
+      } else if (plan.cancelAtPeriodEnd) {
+        cancelBtn.style.display = 'inline-block';
+        cancelBtn.textContent = "Reprendre l'abonnement";
+        cancelBtn.onclick = () => this.resumeSubscription();
+      } else {
+        cancelBtn.style.display = 'inline-block';
+        cancelBtn.textContent = "Résilier à la fin de la période";
+        cancelBtn.onclick = () => this.cancelSubscriptionAtPeriodEnd();
+      }
     }
 
     if (docsKpi) {
@@ -15143,7 +15438,11 @@ window.KivoApp = {
     // Historique des paiements (subscription_payments)
     const historyEl = document.getElementById('profile-plan-history-list');
     if (historyEl) {
-      this._loadSubscriptionPaymentHistory(historyEl);
+      if (this.isTeamMember()) {
+        historyEl.innerHTML = '<div style="padding:1rem;text-align:center;font-size:0.85rem;color:var(--text-muted);">Les paiements et factures de l\'abonnement sont gérés par le propriétaire de l\'entreprise.</div>';
+      } else {
+        this._loadSubscriptionPaymentHistory(historyEl);
+      }
     }
   },
 

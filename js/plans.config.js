@@ -240,12 +240,20 @@
   function calculatePeriodEnd(startDate, cycle = 'monthly') {
     const d = startDate ? new Date(startDate) : new Date();
     if (isNaN(d.getTime())) return null;
+
+    // On avance d'abord au 1er du mois cible pour éviter le débordement JS
+    // (31 janvier + 1 mois ne doit pas donner le 3 mars), puis on restaure
+    // le jour d'origine en le bornant au dernier jour du mois cible.
+    const day = d.getDate();
     const end = new Date(d);
+    end.setDate(1);
     if (cycle === 'annual') {
       end.setFullYear(end.getFullYear() + 1);
     } else {
       end.setMonth(end.getMonth() + 1);
     }
+    const lastDay = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
+    end.setDate(Math.min(day, lastDay));
     return end.toISOString();
   }
 

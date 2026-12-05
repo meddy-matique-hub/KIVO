@@ -24,6 +24,17 @@ if (window.KivoDb) {
     // Expose the client for auth operations (KivoAuth.signIn, etc.)
     supabase: _kivoClient,
 
+    // Espace de travail actif : null = espace personnel, sinon id du
+    // propriétaire (un membre d'équipe lit/écrit dans l'espace de l'entreprise).
+    workspaceOwnerId: null,
+
+    /**
+     * Identifiant de l'espace de travail pour les données métier.
+     */
+    dataScopeId: function () {
+      return this.workspaceOwnerId || (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.id : null);
+    },
+
     // ─── Generic CRUD ──────────────────────────────────────────────────
 
     select: async function (table, match = {}) {
@@ -39,11 +50,12 @@ if (window.KivoDb) {
 
     insert: async function (table, data) {
       try {
-        if (window.KivoAuth && window.KivoAuth.user) {
+        const scopeId = this.dataScopeId();
+        if (scopeId) {
           if (Array.isArray(data)) {
-            data = data.map(d => ({ ...d, user_id: window.KivoAuth.user.id }));
+            data = data.map(d => ({ ...d, user_id: scopeId }));
           } else {
-            data.user_id = window.KivoAuth.user.id;
+            data.user_id = scopeId;
           }
         }
         const { data: inserted, error } = await _kivoClient.from(table).insert(data).select();
@@ -57,11 +69,12 @@ if (window.KivoDb) {
 
     upsert: async function (table, data) {
       try {
-        if (window.KivoAuth && window.KivoAuth.user) {
+        const scopeId = this.dataScopeId();
+        if (scopeId) {
           if (Array.isArray(data)) {
-            data = data.map(d => ({ ...d, user_id: window.KivoAuth.user.id }));
+            data = data.map(d => ({ ...d, user_id: scopeId }));
           } else {
-            data.user_id = window.KivoAuth.user.id;
+            data.user_id = scopeId;
           }
         }
         const { data: upserted, error } = await _kivoClient.from(table).upsert(data).select();
@@ -118,14 +131,17 @@ if (window.KivoDb) {
         };
       }
 
+      // Un membre d'équipe travaille dans l'espace du propriétaire.
+      const scopeId = this.workspaceOwnerId || user.id;
+
       // Parallel execution with 10s safety timeout (guarantees boot never hangs)
       try {
         const fetchAllPromise = Promise.all([
-          _kivoClient.from('business_settings').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(1),
-          _kivoClient.from('clients').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-          _kivoClient.from('catalog').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
-          _kivoClient.from('documents').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
-          _kivoClient.from('activities').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50)
+          _kivoClient.from('business_settings').select('*').eq('user_id', scopeId).order('created_at', { ascending: false }).limit(1),
+          _kivoClient.from('clients').select('*').eq('user_id', scopeId).order('created_at', { ascending: false }),
+          _kivoClient.from('catalog').select('*').eq('user_id', scopeId).order('created_at', { ascending: true }),
+          _kivoClient.from('documents').select('*').eq('user_id', scopeId).order('created_at', { ascending: false }),
+          _kivoClient.from('activities').select('*').eq('user_id', scopeId).order('created_at', { ascending: false }).limit(50)
         ]);
 
         const [
@@ -253,7 +269,7 @@ if (window.KivoDb) {
 
       // Strict mapping to valid Supabase columns:
       const payload = {
-        user_id: user.id,
+        user_id: this.workspaceOwnerId || user.id,
         number: doc.number || ('FAC-' + Date.now().toString().slice(-6)),
         type: doc.type || 'invoice',
         status: doc.status || 'draft',
@@ -312,7 +328,7 @@ if (window.KivoDb) {
 
       const payload = {
         id: client.id,
-        user_id: user.id,
+        user_id: this.workspaceOwnerId || user.id,
         name: client.name,
         type: dbType,
         company: client.company || '',
@@ -339,6 +355,13 @@ if (window.KivoDb) {
         } catch (_) {}
       }
       if (!user) throw new Error("Utilisateur non authentifié.");
+
+      // Les paramètres de l'entreprise sont gérés par son propriétaire : un
+      // membre ne doit jamais créer/modifier une ligne business_settings.
+      if (this.workspaceOwnerId && this.workspaceOwnerId !== user.id) {
+        console.warn('[KivoDb] saveSettings ignoré pour un membre d\'équipe.');
+        return { skipped: true, reason: 'TEAM_MEMBER' };
+      }
 
       const payload = { ...settings, user_id: user.id };
       delete payload.current_plan;

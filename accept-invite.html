@@ -105,7 +105,10 @@
       </svg>
     </div>
     <h1>Rejoindre l'équipe</h1>
-    <p>Pour accepter cette invitation, connectez-vous ou créez votre compte KIVO avec l'adresse e-mail invitée.</p>
+    <p id="login-intro">Pour accepter cette invitation, connectez-vous ou créez votre compte KIVO avec l'adresse e-mail invitée.</p>
+    <p id="invite-company-line" style="display:none;font-size:0.9rem;color:#C7D2FE;">
+      Invitation de <strong id="invite-company-name"></strong>
+    </p>
     
     <div id="auth-error-msg" class="error-box" style="display:none;"></div>
 
@@ -144,6 +147,11 @@
       <label for="member-name-input">Votre nom complet *</label>
       <input type="text" id="member-name-input" placeholder="Ex: Marie Fall" required autofocus>
 
+      <div id="set-password-group" style="display:none;">
+        <label for="member-password-input">Mot de passe (optionnel, pour vous reconnecter plus tard)</label>
+        <input type="password" id="member-password-input" placeholder="6 caractères minimum" autocomplete="new-password">
+      </div>
+
       <button class="btn btn-primary" style="width:100%;margin-top:0.5rem;" onclick="submitAcceptWithName()">Accepter et rejoindre l'équipe</button>
     </div>
   </div>
@@ -156,7 +164,7 @@
       </svg>
     </div>
     <h1>Bienvenue dans l'équipe !</h1>
-    <p>Votre invitation a été validée. Vous avez désormais accès à l'espace d'entreprise KIVO MATIQUE.</p>
+    <p id="success-company-text">Votre invitation a été validée. Vous avez désormais accès à l'espace d'entreprise KIVO MATIQUE.</p>
     <a href="index.html#dashboard" class="btn btn-primary">Accéder à mon espace</a>
   </div>
 
@@ -184,11 +192,13 @@
   var params       = new URLSearchParams(window.location.search);
   var inviteToken  = params.get('token') || '';
   var inviteEmail  = params.get('email') || '';
+  var inviteInfo   = null;
   var isRegisterMode = false;
 
   function showState(id) {
     ['state-loading','state-needs-login','state-enter-name','state-success','state-error'].forEach(function(s) {
-      document.getElementById(s).style.display = (s === id) ? '' : 'none';
+      var el = document.getElementById(s);
+      if (el) el.style.display = (s === id) ? '' : 'none';
     });
   }
 
@@ -200,48 +210,69 @@
 
   function mapErrorMessage(rawErr) {
     var str = String(rawErr || '').toUpperCase();
+    if (str.includes('INVITATION_DEJA_UTILISEE')) {
+      return ['Invitation déjà utilisée', 'Cette invitation a déjà été acceptée. Connectez-vous à votre espace équipe.'];
+    }
     if (str.includes('INVITATION_INTROUVABLE') || str.includes('TOKEN_INVALID') || str.includes('NOT_FOUND')) {
-      return ['Invitation introuvable', 'Invitation introuvable ou déjà utilisée. Demandez une nouvelle invitation.'];
+      return ['Invitation introuvable', 'Invitation introuvable ou expirée. Demandez une nouvelle invitation.'];
     }
     if (str.includes('EMAIL_DIFFERENT') || str.includes('EMAIL_MISMATCH')) {
       return ['Adresse e-mail différente', 'Cette invitation est réservée à une autre adresse e-mail. Veuillez vous connecter avec le bon compte.'];
     }
     if (str.includes('LIMITE_SIEGES_ATTEINTE') || str.includes('SEATS_FULL')) {
-      return ['Limite de sièges atteinte', 'Les 5 sièges de l\'équipe sont déjà occupés. Contactez le Directeur de votre entreprise.'];
+      return ['Limite de sièges atteinte', 'Les sièges de l\'équipe sont déjà occupés. Contactez le Directeur de votre entreprise.'];
     }
     if (str.includes('EQUIPE_RESERVEE_BUSINESS') || str.includes('PLAN_BUSINESS')) {
-      return ['Forfait insuffisant', 'L\'équipe est réservée au forfait Business.'];
+      return ['Forfait insuffisant', 'L\'espace équipe est réservé au forfait Business actif. Contactez le Directeur de l\'entreprise.'];
     }
     if (str.includes('NOT_AUTHENTICATED')) {
       return ['Connexion requise', 'Vous devez être connecté pour accepter cette invitation.'];
     }
+    if (str.includes('ACCEPTATION_ECHOUEE')) {
+      return ['Acceptation impossible', 'L\'invitation n\'a pas pu être activée. Réessayez ou demandez une nouvelle invitation.'];
+    }
+    if (str.includes('USER_ALREADY_REGISTERED') || str.includes('ALREADY REGISTERED')) {
+      return ['Compte déjà existant', 'Un compte existe déjà avec cette adresse. Utilisez « Se connecter » ou le lien par e-mail.'];
+    }
     return ['Erreur', rawErr || 'Impossible de valider l\'invitation. Demandez un nouveau lien.'];
   }
 
-  async function callAcceptRpc(name) {
-    if (!inviteToken) {
-      showError('Lien invalide', 'Aucun jeton d\'invitation valide trouvé dans le lien.');
-      return;
+  async function waitForSession(maxMs) {
+    var start = Date.now();
+    while (Date.now() - start < maxMs) {
+      try {
+        var r = await sb.auth.getSession();
+        if (r.data && r.data.session) return r.data.session;
+      } catch (_) {}
+      await new Promise(function(res) { setTimeout(res, 250); });
     }
-    showState('state-loading');
+    return null;
+  }
 
-    // Appel officiel conforme : sb.rpc('accept_team_invite', { p_token, p_name })
-    var res = await sb.rpc('accept_team_invite', { p_token: inviteToken, p_name: name });
-    
-    if (res.error) {
-      var mapped = mapErrorMessage(res.error.message);
-      showError(mapped[0], mapped[1]);
-      return;
+  async function loadInviteInfo() {
+    if (!inviteToken) return false;
+    try {
+      var res = await fetch('/api/team/invite-info?token=' + encodeURIComponent(inviteToken));
+      var data = await res.json().catch(function() { return {}; });
+      if (!res.ok || !data.valid) {
+        var mapped = mapErrorMessage(data.error);
+        showError(mapped[0], mapped[1]);
+        return false;
+      }
+      inviteInfo = data;
+      if (!inviteEmail && data.email) inviteEmail = data.email;
+      var ei = document.getElementById('invite-email-input');
+      if (ei && inviteEmail) ei.value = inviteEmail;
+      var companyLine = document.getElementById('invite-company-line');
+      var companyName = document.getElementById('invite-company-name');
+      if (companyName && data.companyName) companyName.textContent = data.companyName;
+      if (companyLine) companyLine.style.display = data.companyName ? 'block' : 'none';
+      return true;
+    } catch (_) {
+      // Le serveur d'invitation peut être indisponible : on laisse l'utilisateur
+      // se connecter, l'acceptation finale vérifiera le jeton.
+      return true;
     }
-
-    var result = res.data;
-    if (result && result.error) {
-      var mappedData = mapErrorMessage(result.error);
-      showError(mappedData[0], mappedData[1]);
-      return;
-    }
-
-    showState('state-success');
   }
 
   function promptMemberName(defaultName) {
@@ -251,9 +282,11 @@
       if (defaultName) input.value = defaultName;
       setTimeout(function() { input.focus(); }, 100);
     }
+    var pwdGroup = document.getElementById('set-password-group');
+    if (pwdGroup) pwdGroup.style.display = 'block';
   }
 
-  function submitAcceptWithName() {
+  async function submitAcceptWithName() {
     var input = document.getElementById('member-name-input');
     var name = input ? input.value.trim() : '';
     var errBox = document.getElementById('name-error-msg');
@@ -262,7 +295,57 @@
       return;
     }
     if (errBox) errBox.style.display = 'none';
-    callAcceptRpc(name);
+
+    var pwdInput = document.getElementById('member-password-input');
+    var pwd = pwdInput ? pwdInput.value : '';
+    if (pwd && pwd.length < 6) {
+      if (errBox) { errBox.textContent = 'Le mot de passe doit contenir au moins 6 caractères.'; errBox.style.display = 'block'; }
+      return;
+    }
+
+    showState('state-loading');
+
+    var session = await waitForSession(4000);
+    if (!session || !session.user) {
+      showState('state-needs-login');
+      var authErr = document.getElementById('auth-error-msg');
+      if (authErr) { authErr.textContent = 'Votre session a expiré. Reconnectez-vous pour accepter l\'invitation.'; authErr.style.display = 'block'; }
+      return;
+    }
+
+    // Permet à un compte créé par lien magique de définir un mot de passe.
+    if (pwd) {
+      var up = await sb.auth.updateUser({ password: pwd });
+      if (up.error) {
+        showState('state-enter-name');
+        if (errBox) { errBox.textContent = 'Mot de passe refusé : ' + up.error.message; errBox.style.display = 'block'; }
+        return;
+      }
+    }
+
+    try {
+      var res = await fetch('/api/team/accept', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + session.access_token
+        },
+        body: JSON.stringify({ token: inviteToken, name: name })
+      });
+      var data = await res.json().catch(function() { return {}; });
+      if (!res.ok) {
+        var mapped = mapErrorMessage(data.error);
+        showError(mapped[0], mapped[1]);
+        return;
+      }
+      var successText = document.getElementById('success-company-text');
+      if (successText && data.companyName) {
+        successText.textContent = 'Vous avez rejoint l\'espace de ' + data.companyName + '.';
+      }
+      showState('state-success');
+    } catch (_) {
+      showError('Connexion impossible', 'Impossible de joindre le serveur KIVO. Vérifiez votre connexion puis réessayez.');
+    }
   }
 
   function toggleRegisterMode() {
@@ -296,21 +379,34 @@
 
     if (isRegisterMode) {
       var regName = (document.getElementById('invite-reg-name')?.value || '').trim() || email.split('@')[0];
+      var appRedirect = window.location.origin + '/?invite_token=' + encodeURIComponent(inviteToken) +
+        '&invite_email=' + encodeURIComponent(email);
       var signRes = await sb.auth.signUp({
         email: email,
         password: pwd,
-        options: { data: { full_name: regName } }
+        options: {
+          data: { full_name: regName, invite_token: inviteToken },
+          emailRedirectTo: appRedirect
+        }
       });
       if (signRes.error) {
         showState('state-needs-login');
-        if (errBox) { errBox.textContent = signRes.error.message || 'Erreur lors de l\'inscription.'; errBox.style.display = 'block'; }
+        var mappedSignup = mapErrorMessage(signRes.error.message);
+        if (errBox) {
+          errBox.textContent = mappedSignup[0] === 'Erreur'
+            ? (signRes.error.message || 'Erreur lors de l\'inscription.')
+            : mappedSignup[1];
+          errBox.style.display = 'block';
+        }
         return;
       }
-      // Si connecté directement ou confirmation requise
       if (signRes.data && signRes.data.session) {
         promptMemberName(regName);
       } else {
-        showError('Compte créé', 'Un e-mail de confirmation vous a été envoyé. Veuillez cliquer sur le lien puis revenir accepter l\'invitation.');
+        showError(
+          'Compte créé',
+          'Un e-mail de confirmation vous a été envoyé. Cliquez sur le lien reçu, puis revenez sur cette invitation pour la valider.'
+        );
       }
     } else {
       var res = await sb.auth.signInWithPassword({ email: email, password: pwd });
@@ -327,38 +423,49 @@
   async function doMagicLink() {
     var email = document.getElementById('invite-email-input').value.trim();
     if (!email) { alert('Adresse e-mail requise.'); return; }
-    var redirectUrl = window.location.href;
-    var res = await sb.auth.signInWithOtp({ email: email, options: { emailRedirectTo: redirectUrl } });
+    // On redirige vers l'application principale (URL déjà autorisée dans Supabase),
+    // puis app.js renvoie vers cette page d'invitation.
+    var redirectUrl = window.location.origin + '/?invite_token=' + encodeURIComponent(inviteToken) +
+      '&invite_email=' + encodeURIComponent(email);
+    var res = await sb.auth.signInWithOtp({
+      email: email,
+      options: {
+        emailRedirectTo: redirectUrl,
+        shouldCreateUser: true,
+        data: { invite_token: inviteToken }
+      }
+    });
     if (res.error) { alert('Erreur : ' + res.error.message); return; }
-    alert('Lien de connexion envoyé à ' + email + '. Cliquez dessus pour revenir ici.');
+    alert('Lien de connexion envoyé à ' + email + '. Cliquez dessus pour revenir accepter l\'invitation.');
   }
 
   async function init() {
+    // Le jeton peut venir de l'URL ou des métadonnées de l'utilisateur
+    // (retour de lien magique / confirmation d'inscription).
+    if (!inviteToken) {
+      var s0 = await waitForSession(3000);
+      var meta = s0 && s0.user && s0.user.user_metadata;
+      if (meta && meta.invite_token) inviteToken = meta.invite_token;
+    }
+
     if (!inviteToken) {
       showError('Lien invalide', 'Le jeton d\'invitation est manquant dans l\'adresse URL.');
       return;
     }
 
-    // Cas: retour après magic-link
-    if (window.location.hash && window.location.hash.includes('access_token')) {
-      await new Promise(function(r){ setTimeout(r, 800); });
-      var s2 = await sb.auth.getSession();
-      if (s2.data && s2.data.session) {
-        var uName = (s2.data.session.user && s2.data.session.user.user_metadata && s2.data.session.user.user_metadata.full_name) || '';
-        promptMemberName(uName);
-        return;
-      }
+    var ok = await loadInviteInfo();
+    if (!ok) return;
+
+    var session = await waitForSession(6000);
+    if (session && session.user) {
+      var uName = (session.user.user_metadata && session.user.user_metadata.full_name) || '';
+      promptMemberName(uName);
+      return;
     }
 
-    var sessionRes = await sb.auth.getSession();
-    if (sessionRes.data && sessionRes.data.session) {
-      var uName = (sessionRes.data.session.user && sessionRes.data.session.user.user_metadata && sessionRes.data.session.user.user_metadata.full_name) || '';
-      promptMemberName(uName);
-    } else {
-      showState('state-needs-login');
-      var ei = document.getElementById('invite-email-input');
-      if (ei && inviteEmail) ei.value = inviteEmail;
-    }
+    showState('state-needs-login');
+    var ei = document.getElementById('invite-email-input');
+    if (ei && inviteEmail) ei.value = inviteEmail;
   }
 
   init();

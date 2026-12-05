@@ -27,16 +27,21 @@ module.exports = async function handler(req, res) {
   let suspendedMembersCount = 0;
 
   try {
-    // 1. Récupérer tous les business_settings ayant un plan payant
+    // 1. Récupérer tous les business_settings (le plan peut être stocké
+    //    « Pro »/« Business » ou en minuscules selon l'historique).
     const resSettings = await supabaseFetch(
-      `/business_settings?current_plan=neq.gratuit&select=id,user_id,current_plan,plan_period_end,plan_expires_at,subscription_status`
+      `/business_settings?select=id,user_id,current_plan,subscription_tier,plan_period_end,plan_expires_at,subscription_status`
     );
 
-    const accounts = (resSettings.status === 200 && Array.isArray(resSettings.data)) ? resSettings.data : [];
+    const allAccounts = (resSettings.status === 200 && Array.isArray(resSettings.data)) ? resSettings.data : [];
+    const accounts = allAccounts.filter(acc =>
+      plansConfig.normalizePlanId(acc.current_plan || acc.subscription_tier) !== 'gratuit'
+    );
 
     for (const acc of accounts) {
+      const planId = plansConfig.normalizePlanId(acc.current_plan || acc.subscription_tier);
       const evaluation = plansConfig.evaluateSubscriptionStatus({
-        plan: acc.current_plan,
+        plan: planId,
         period_end: acc.plan_expires_at || acc.plan_period_end,
         status: acc.subscription_status
       });
@@ -54,7 +59,7 @@ module.exports = async function handler(req, res) {
       }
 
       // Cas 2 : Période de grâce terminée -> Expiré -> Rétrogradation en 'gratuit'
-      if (evaluation.isExpired && acc.current_plan !== 'gratuit') {
+      if (evaluation.isExpired) {
         await supabaseFetch(`/business_settings?id=eq.${acc.id}`, {
           method: 'PATCH',
           body: {
@@ -68,7 +73,7 @@ module.exports = async function handler(req, res) {
 
         // Si l'ancien plan était Business et qu'il y a des membres d'équipe :
         // SUSPENDRE les membres (sans les supprimer)
-        if (acc.current_plan === 'business') {
+        if (planId === 'business') {
           const memRes = await supabaseFetch(
             `/team_members?user_id=eq.${encodeURIComponent(acc.user_id)}&status=neq.suspended`
           );

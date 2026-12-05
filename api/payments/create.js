@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
 const { getUserSubscription } = require('../_lib/quota');
 const { getServerPrice, isUserEnabledForSasPay, createCheckoutSession } = require('../_lib/saspay');
+const plansConfig = require('../../js/plans.config');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -22,6 +23,25 @@ module.exports = async function handler(req, res) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return res.status(500).json({ error: 'Configuration serveur incomplète.' });
   }
+
+  // Un membre d'équipe ne souscrit pas : l'abonnement appartient à l'entreprise.
+  try {
+    const ownRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&limit=1&select=current_plan,subscription_tier`
+    );
+    const ownSettings = (ownRes.status === 200 && Array.isArray(ownRes.data) && ownRes.data[0]) ? ownRes.data[0] : null;
+    const ownPlan = plansConfig.normalizePlanId(ownSettings && (ownSettings.current_plan || ownSettings.subscription_tier));
+    if (ownPlan === 'gratuit') {
+      const memRes = await supabaseFetch(
+        `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id,user_id`
+      );
+      if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
+        return res.status(403).json({
+          error: 'Votre abonnement est géré par votre entreprise. Contactez votre directeur pour modifier le forfait.'
+        });
+      }
+    }
+  } catch (_) { }
 
   const { planId, cycle } = req.body || {};
   const price = getServerPrice(planId, cycle);
@@ -46,11 +66,19 @@ module.exports = async function handler(req, res) {
     return res.status(403).json({ error: 'Le paiement en ligne n\'est pas encore disponible pour votre compte.' });
   }
 
-  // Refuser si le compte a déjà un Business actif et demande Pro
+  // Un changement de forfait est autorisé (Pro -> Business immédiat, même forfait =
+  // renouvellement). Seule une rétrogradation Business -> Pro pendant une période
+  // active est refusée, avec la date exacte de fin pour éviter un double paiement.
   try {
     const sub = await getUserSubscription(userId);
     if (sub.planId === 'business' && !sub.isExpired && price.planId === 'pro') {
-      return res.status(400).json({ error: 'Vous disposez déjà d\'un forfait Business actif.' });
+      const end = sub.periodEnd ? new Date(sub.periodEnd) : null;
+      const endLabel = (end && !isNaN(end.getTime()))
+        ? end.toLocaleDateString('fr-FR')
+        : 'la fin de votre période actuelle';
+      return res.status(400).json({
+        error: `Votre forfait Business est actif jusqu'au ${endLabel}. Le passage à Pro sera possible à cette date.`
+      });
     }
   } catch (_) { }
 
@@ -124,7 +152,7 @@ module.exports = async function handler(req, res) {
         cycle: price.cycle
       },
       fee_charge_mode: feeMode
-    });
+    }, paymentId);
 
     const checkoutUrl = session?.checkout_url;
     const providerSessionId = session?.id;
@@ -155,18 +183,38 @@ module.exports = async function handler(req, res) {
       body: { status: 'failed', updated_at: new Date().toISOString() }
     }).catch(() => { });
 
+    // Extraire un motif lisible de la réponse SasPay (sans jamais renvoyer la clé).
+    let providerMessage = '';
+    let providerCode = '';
+    try {
+      const body = err && err.providerBody;
+      if (body && typeof body === 'object') {
+        const e = body.error && typeof body.error === 'object' ? body.error : body;
+        providerMessage = String(e.message || body.message || body.detail || '').slice(0, 300);
+        providerCode = String(e.code || body.code || '').slice(0, 80);
+      }
+    } catch (_) {}
+
     let message = 'Le service de paiement est momentanément indisponible. Veuillez réessayer.';
     if (err && err.status === 400) {
-      message = 'Les informations de paiement ont été refusées par SasPay. Vérifiez la configuration du compte marchand.';
+      message = 'Les informations de paiement ont été refusées par SasPay.';
     } else if (err && err.status === 401) {
-      message = 'Configuration de paiement invalide : la clé SasPay est refusée. Vérifiez SASPAY_API_KEY sur Vercel.';
+      message = 'Configuration de paiement invalide : la clé SasPay est refusée.';
     } else if (err && err.status === 403) {
-      message = 'Le compte SasPay n\'autorise pas encore ce paiement. Contactez le support.';
+      message = 'Le compte SasPay n\'autorise pas encore ce paiement (vérification du compte marchand).';
     } else if (err && err.status === 422) {
-      message = 'Paiement impossible pour ce compte (vérifiez le pays et la devise). Contactez le support.';
+      message = 'Paiement impossible pour ce compte (pays ou devise non autorisés par SasPay).';
+    } else if (err && err.status === 429) {
+      message = 'Trop de tentatives de paiement. Réessayez dans une minute.';
     } else if (err && err.message === 'SASPAY_API_KEY_MISSING') {
-      message = 'Le paiement en ligne n\'est pas configuré sur le serveur. Contactez le support.';
+      message = 'Le paiement en ligne n\'est pas configuré sur le serveur.';
     }
-    return res.status(502).json({ error: message });
+
+    if (providerMessage) {
+      message += ` Motif SasPay : ${providerMessage}`;
+      if (providerCode) message += ` (${providerCode})`;
+    }
+
+    return res.status(502).json({ error: message, providerCode, providerMessage });
   }
 };
