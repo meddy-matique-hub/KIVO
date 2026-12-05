@@ -54,11 +54,16 @@ module.exports = async function handler(req, res) {
     }
   } catch (_) { }
 
+  // La table subscription_payments utilise les valeurs historiques :
+  // plan = 'Pro' | 'Business' et cycle = 'monthly' | 'yearly'.
+  const dbPlan = price.planId === 'business' ? 'Business' : 'Pro';
+  const dbCycle = price.cycle === 'annual' ? 'yearly' : 'monthly';
+
   // Réutiliser un paiement pending de moins de 10 minutes pour le même forfait et cycle
   try {
     const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const existingRes = await supabaseFetch(
-      `/subscription_payments?user_id=eq.${encodeURIComponent(userId)}&plan=eq.${encodeURIComponent(price.planId)}&cycle=eq.${encodeURIComponent(price.cycle)}&status=eq.pending&created_at=gte.${encodeURIComponent(tenMinAgo)}&order=created_at.desc&limit=1&select=id,checkout_url`
+      `/subscription_payments?user_id=eq.${encodeURIComponent(userId)}&plan=eq.${encodeURIComponent(dbPlan)}&cycle=eq.${encodeURIComponent(dbCycle)}&status=eq.pending&created_at=gte.${encodeURIComponent(tenMinAgo)}&order=created_at.desc&limit=1&select=id,checkout_url`
     );
     if (existingRes.status === 200 && Array.isArray(existingRes.data) && existingRes.data.length > 0) {
       const existing = existingRes.data[0];
@@ -79,8 +84,8 @@ module.exports = async function handler(req, res) {
     body: {
       id: paymentId,
       user_id: userId,
-      plan: price.planId,
-      cycle: price.cycle,
+      plan: dbPlan,
+      cycle: dbCycle,
       amount: price.amountNum,
       currency: price.currency,
       status: 'pending'
