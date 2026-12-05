@@ -88,8 +88,18 @@ module.exports = async function handler(req, res) {
   });
 
   if (insertRes.status < 200 || insertRes.status >= 300) {
-    console.error('[SasPay Create] Insert subscription_payments échoué:', insertRes.status, insertRes.data);
-    return res.status(500).json({ error: 'Impossible d\'initier le paiement.' });
+    const dbError = insertRes.data || {};
+    const dbMessage = typeof dbError === 'string' ? dbError : (dbError.message || '');
+    const constraint = (dbMessage.match(/check constraint "([^"]+)"/i) || [])[1] || '';
+    console.error('[SasPay Create] Insert subscription_payments échoué:', insertRes.status, JSON.stringify(dbError));
+    if (constraint) {
+      console.error('[SasPay Create] Contrainte CHECK en cause:', constraint);
+    }
+    return res.status(500).json({
+      error: constraint
+        ? `Le paiement est bloqué par une règle de la base (${constraint}).`
+        : 'Impossible d\'initier le paiement.'
+    });
   }
 
   try {
