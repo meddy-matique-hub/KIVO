@@ -14676,6 +14676,10 @@ window.KivoApp = {
     }
 
     let isRedirecting = false;
+    let errorText = '';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+
     try {
       this.showToast('Préparation de votre session de paiement sécurisée…', 'info');
 
@@ -14685,24 +14689,47 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ planId: targetPlan, cycle })
+        body: JSON.stringify({ planId: targetPlan, cycle }),
+        signal: controller.signal
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkoutUrl) {
-        this.showToast(data.error || 'Impossible de démarrer le paiement. Veuillez réessayer.', 'error');
+        const msg = data.error || `Impossible de démarrer le paiement (HTTP ${res.status}).`;
+        console.error('[SasPay] /api/payments/create a échoué :', res.status, data);
+        errorText = msg;
+        this.showToast(msg, 'error', 8000);
         return;
       }
 
+      console.log('[SasPay] Session de paiement créée :', data.checkoutUrl);
       if (btn) btn.textContent = 'Redirection vers SasPay…';
       isRedirecting = true;
       window.location.href = data.checkoutUrl;
-    } catch (_) {
-      this.showToast('Impossible de joindre le serveur de paiement. Veuillez réessayer.', 'error');
+    } catch (err) {
+      const isTimeout = err && err.name === 'AbortError';
+      errorText = isTimeout
+        ? 'Le serveur de paiement ne répond pas. Réessayez dans un instant.'
+        : 'Impossible de joindre le serveur de paiement. Veuillez réessayer.';
+      console.error('[SasPay] Erreur appel /api/payments/create :', err);
+      this.showToast(errorText, 'error', 8000);
     } finally {
+      clearTimeout(timeoutId);
       if (btn && !isRedirecting) {
         btn.disabled = false;
-        btn.textContent = originalText;
+        btn.textContent = errorText
+          ? (errorText.length > 80 ? errorText.slice(0, 77) + '…' : errorText)
+          : originalText;
+        if (errorText) {
+          btn.title = errorText;
+          setTimeout(() => {
+            if (btn) {
+              btn.disabled = false;
+              btn.textContent = originalText;
+              btn.title = '';
+            }
+          }, 8000);
+        }
       }
     }
   },

@@ -115,6 +115,8 @@ async function saspayRequest(method, path, body = null) {
     if (!res.ok) {
       const err = new Error(`SASPAY_HTTP_${res.status}`);
       err.status = res.status;
+      // Conserver le corps pour les logs serveur (jamais renvoyé tel quel au client).
+      err.providerBody = parsed;
       throw err;
     }
 

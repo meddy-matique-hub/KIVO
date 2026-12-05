@@ -88,6 +88,7 @@ module.exports = async function handler(req, res) {
   });
 
   if (insertRes.status < 200 || insertRes.status >= 300) {
+    console.error('[SasPay Create] Insert subscription_payments échoué:', insertRes.status, insertRes.data);
     return res.status(500).json({ error: 'Impossible d\'initier le paiement.' });
   }
 
@@ -129,13 +130,20 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ checkoutUrl, ref: paymentId });
   } catch (err) {
     console.error('[SasPay Create] Échec initialisation:', err.message, err.status ? `(HTTP ${err.status})` : '');
+    if (err && err.providerBody) {
+      try {
+        console.error('[SasPay Create] Réponse SasPay:', JSON.stringify(err.providerBody).slice(0, 800));
+      } catch (_) { }
+    }
     await supabaseFetch(`/subscription_payments?id=eq.${encodeURIComponent(paymentId)}&status=eq.pending`, {
       method: 'PATCH',
       body: { status: 'failed', updated_at: new Date().toISOString() }
     }).catch(() => { });
 
     let message = 'Le service de paiement est momentanément indisponible. Veuillez réessayer.';
-    if (err && err.status === 401) {
+    if (err && err.status === 400) {
+      message = 'Les informations de paiement ont été refusées par SasPay. Vérifiez la configuration du compte marchand.';
+    } else if (err && err.status === 401) {
       message = 'Configuration de paiement invalide : la clé SasPay est refusée. Vérifiez SASPAY_API_KEY sur Vercel.';
     } else if (err && err.status === 403) {
       message = 'Le compte SasPay n\'autorise pas encore ce paiement. Contactez le support.';
