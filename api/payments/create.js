@@ -210,7 +210,12 @@ module.exports = async function handler(req, res) {
     if (err && err.status === 400) {
       message = 'Les informations de paiement ont été refusées par SasPay.';
     } else if (err && err.status === 401) {
-      message = 'La clé SasPay est refusée (401). Vérifiez SASPAY_API_KEY dans Vercel (clé sk_test_ ou sk_live_ valide, sans guillemets ni espaces), puis redéployez.';
+      const keyInfo = (getSasPayStatus(userEmail, country) || {}).keyInfo || {};
+      if (keyInfo.keyType === 'unknown') {
+        message = 'La valeur de SASPAY_API_KEY n\'est pas une clé SasPay valide : elle doit commencer par sk_live_ ou sk_test_. Vérifiez la variable dans Vercel puis redéployez.';
+      } else {
+        message = 'SasPay refuse la clé API (401). La clé est peut-être révoquée, régénérée ou issue d\'un autre compte : copiez la clé secrète active depuis app.saspay.me, mettez-la dans SASPAY_API_KEY sur Vercel, puis redéployez.';
+      }
     } else if (err && err.status === 403) {
       message = 'Le compte SasPay n\'autorise pas encore ce paiement (vérification du compte marchand).';
     } else if (err && err.status === 422) {

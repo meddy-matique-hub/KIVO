@@ -14820,16 +14820,14 @@ window.KivoApp = {
       } else if (tLow === 'pro' || tLow === 'business') {
         // Toujours proposer SasPay : plus de repli silencieux vers WhatsApp.
         btn.textContent = 'Payer avec SasPay';
-        if (cardBottom) {
+        // On n'affiche la mention de paiement sécurisé que lorsque le paiement
+        // est réellement disponible. Aucun message technique (« en cours de
+        // vérification ») n'est montré aux visiteurs.
+        if (cardBottom && saspayOn) {
           const note = document.createElement('p');
           note.className = 'pricing-saspay-note';
           note.style.cssText = 'font-size:0.75rem;color:var(--text-secondary,#64748B);text-align:center;margin-top:0.5rem;margin-bottom:0;';
-          if (saspayOn) {
-            note.textContent = 'Paiement sécurisé par MTN Mobile Money, Airtel Money ou carte';
-          } else {
-            // WhatsApp reste une alternative explicite : jamais ouverte automatiquement.
-            note.innerHTML = 'Paiement en ligne en cours de vérification — <a href="#" onclick="KivoApp.contactSupportWhatsApp(); return false;" style="color:#4F46E5;font-weight:600;text-decoration:none;">payer via WhatsApp</a>';
-          }
+          note.textContent = 'Paiement sécurisé par MTN Mobile Money, Airtel Money ou carte';
           cardBottom.appendChild(note);
         }
       }

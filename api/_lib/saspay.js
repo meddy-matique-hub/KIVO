@@ -28,11 +28,16 @@ const SERVER_PRICES = {
  * d'enrobage, préfixe « Bearer » dupliqué. Sans jamais exposer la clé.
  */
 function sanitizeApiKey(raw) {
-  let key = String(raw == null ? '' : raw).trim();
+  let key = String(raw == null ? '' : raw);
+  // Retirer BOM, espaces insécables, caractères « zero-width » et tout
+  // caractère de contrôle : une clé copiée depuis un navigateur ou un
+  // gestionnaire de mots de passe peut en contenir d'invisibles.
+  key = key.replace(/[\u0000-\u0020\u007F-\u009F\u200B-\u200D\uFEFF]/g, '');
   if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
-    key = key.slice(1, -1).trim();
+    key = key.slice(1, -1);
   }
-  key = key.replace(/^Bearer\s+/i, '').trim();
+  // Un « Bearer » déjà collé dans la valeur serait doublé par l'en-tête.
+  key = key.replace(/^Bearer/i, '');
   return key;
 }
 
