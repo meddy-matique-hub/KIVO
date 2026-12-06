@@ -14649,7 +14649,10 @@ window.KivoApp = {
 
       if (data.role === 'member') {
         this._memberInactive = data.active === false;
-        if (data.ownerId && window.KivoDb) {
+        // Membre actif : accès aux données de l'entreprise. Membre inactif
+        // (Business expiré) : on ne scope PAS sur le propriétaire, la coupure
+        // est donc immédiate sans attendre le passage du cron.
+        if (!this._memberInactive && data.ownerId && window.KivoDb) {
           window.KivoDb.workspaceOwnerId = data.ownerId;
         }
       }
