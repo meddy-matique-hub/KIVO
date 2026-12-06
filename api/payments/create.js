@@ -5,7 +5,7 @@
 const crypto = require('crypto');
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
 const { getUserSubscription } = require('../_lib/quota');
-const { getServerPrice, isUserEnabledForSasPay, createCheckoutSession } = require('../_lib/saspay');
+const { getServerPrice, getSasPayStatus, createCheckoutSession } = require('../_lib/saspay');
 const plansConfig = require('../../js/plans.config');
 
 module.exports = async function handler(req, res) {
@@ -62,8 +62,19 @@ module.exports = async function handler(req, res) {
     }
   } catch (_) { }
 
-  if (!isUserEnabledForSasPay(userEmail, country)) {
-    return res.status(403).json({ error: 'Le paiement en ligne n\'est pas encore disponible pour votre compte.' });
+  const saspayStatus = getSasPayStatus(userEmail, country);
+  if (!saspayStatus.enabled) {
+    console.warn('[SasPay Create] Paiement désactivé:', saspayStatus.reason, '| pays entreprise =', country || '(vide)');
+    const disabledMessages = {
+      SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas configuré sur le serveur. Contactez le support KIVO.',
+      SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas configuré sur le serveur. Contactez le support KIVO.',
+      COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est disponible que pour les comptes au Congo (XAF). Vérifiez le pays de votre entreprise dans vos paramètres.',
+      EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.'
+    };
+    return res.status(403).json({
+      error: disabledMessages[saspayStatus.reason] || 'Le paiement en ligne n\'est pas disponible pour votre compte.',
+      reason: saspayStatus.reason
+    });
   }
 
   // Un changement de forfait est autorisé (Pro -> Business immédiat, même forfait =
