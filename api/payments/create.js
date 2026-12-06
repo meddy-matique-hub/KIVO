@@ -210,7 +210,7 @@ module.exports = async function handler(req, res) {
     if (err && err.status === 400) {
       message = 'Les informations de paiement ont été refusées par SasPay.';
     } else if (err && err.status === 401) {
-      message = 'Configuration de paiement invalide : la clé SasPay est refusée.';
+      message = 'La clé SasPay est refusée (401). Vérifiez SASPAY_API_KEY dans Vercel (clé sk_test_ ou sk_live_ valide, sans guillemets ni espaces), puis redéployez.';
     } else if (err && err.status === 403) {
       message = 'Le compte SasPay n\'autorise pas encore ce paiement (vérification du compte marchand).';
     } else if (err && err.status === 422) {

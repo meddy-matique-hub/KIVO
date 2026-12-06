@@ -22,6 +22,37 @@ const SERVER_PRICES = {
   }
 };
 
+/**
+ * Nettoie une clé API telle qu'elle peut être collée dans une variable
+ * d'environnement : espaces/retours à la ligne parasites, guillemets
+ * d'enrobage, préfixe « Bearer » dupliqué. Sans jamais exposer la clé.
+ */
+function sanitizeApiKey(raw) {
+  let key = String(raw == null ? '' : raw).trim();
+  if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
+    key = key.slice(1, -1).trim();
+  }
+  key = key.replace(/^Bearer\s+/i, '').trim();
+  return key;
+}
+
+/**
+ * Métadonnées de diagnostic non sensibles sur la clé configurée.
+ */
+function getApiKeyInfo(raw) {
+  const original = String(raw == null ? '' : raw);
+  const key = sanitizeApiKey(original);
+  const trimmed = original.trim();
+  return {
+    present: key.length > 0,
+    length: key.length,
+    keyType: /^sk_live_/i.test(key) ? 'live' : (/^sk_test_/i.test(key) ? 'test' : 'unknown'),
+    hadSurroundingWhitespace: original !== trimmed,
+    hadQuotes: /^["']/.test(trimmed),
+    hadBearerPrefix: /^Bearer\s+/i.test(trimmed)
+  };
+}
+
 function getServerPrice(planId, cycle) {
   const p = String(planId || '').toLowerCase().trim();
   const c = cycle === 'annual' ? 'annual' : (cycle === 'monthly' ? 'monthly' : null);
@@ -59,19 +90,20 @@ function isEmailInRollout(email) {
  * Le motif est renvoyé sans secret pour faciliter le diagnostic côté client.
  */
 function getSasPayStatus(email, country) {
-  if (!process.env.SASPAY_API_KEY) {
-    return { enabled: false, reason: 'SASPAY_API_KEY_MISSING' };
+  const keyInfo = getApiKeyInfo(process.env.SASPAY_API_KEY);
+  if (!keyInfo.present) {
+    return { enabled: false, reason: 'SASPAY_API_KEY_MISSING', keyInfo };
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return { enabled: false, reason: 'SUPABASE_SERVICE_ROLE_KEY_MISSING' };
+    return { enabled: false, reason: 'SUPABASE_SERVICE_ROLE_KEY_MISSING', keyInfo };
   }
   if (!isCountryCongo(country)) {
-    return { enabled: false, reason: 'COUNTRY_NOT_SUPPORTED' };
+    return { enabled: false, reason: 'COUNTRY_NOT_SUPPORTED', keyInfo };
   }
   if (!isEmailInRollout(email)) {
-    return { enabled: false, reason: 'EMAIL_NOT_ALLOWED' };
+    return { enabled: false, reason: 'EMAIL_NOT_ALLOWED', keyInfo };
   }
-  return { enabled: true, reason: 'OK' };
+  return { enabled: true, reason: 'OK', keyInfo };
 }
 
 function isUserEnabledForSasPay(email, country) {
@@ -79,7 +111,7 @@ function isUserEnabledForSasPay(email, country) {
 }
 
 async function saspayRequest(method, path, body = null, extraHeaders = null) {
-  const apiKey = process.env.SASPAY_API_KEY;
+  const apiKey = sanitizeApiKey(process.env.SASPAY_API_KEY);
   if (!apiKey) {
     throw new Error('SASPAY_API_KEY_MISSING');
   }
@@ -119,6 +151,10 @@ async function saspayRequest(method, path, body = null, extraHeaders = null) {
       err.status = res.status;
       // Conserver le corps pour les logs serveur (jamais renvoyé tel quel au client).
       err.providerBody = parsed;
+      if (res.status === 401) {
+        // Diagnostic non sensible : type de clé, longueur, parasites éventuels.
+        console.error('[SasPay] HTTP 401 — clé API refusée.', JSON.stringify(getApiKeyInfo(process.env.SASPAY_API_KEY)));
+      }
       throw err;
     }
 

@@ -27,6 +27,7 @@ module.exports = async function handler(req, res) {
   } catch (_) {}
 
   const status = getSasPayStatus(auth.user.email, country);
-  return res.status(200).json(status);
+  // Ne jamais exposer les métadonnées internes de la clé, même non sensibles.
+  return res.status(200).json({ enabled: !!status.enabled, reason: status.reason });
 };
 
