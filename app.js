@@ -337,6 +337,18 @@ window.KivoApp = {
     window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
   },
 
+  /**
+   * Alternative EXPLICITE au paiement en ligne (jamais automatique) :
+   * l'utilisateur choisit volontairement de contacter le support sur WhatsApp.
+   */
+  contactSupportWhatsApp: function () {
+    const biz   = (this.state && this.state.business) || {};
+    const owner = biz.owner || biz.name || '';
+    const email = (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '') || biz.email || '';
+    const msg   = encodeURIComponent(`Bonjour KIVO MATIQUE ! Je souhaite souscrire à un forfait.${owner ? ` Je suis ${owner}.` : ''}${email ? ` Mon compte : ${email}.` : ''}`);
+    window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
+  },
+
   /** Ouvre la modale de paiement pour ajouter un siège supplémentaire */
   openAddSeatModal: function () {
     // Réinitialiser la modale à l'étape 1
@@ -14800,9 +14812,12 @@ window.KivoApp = {
           const note = document.createElement('p');
           note.className = 'pricing-saspay-note';
           note.style.cssText = 'font-size:0.75rem;color:var(--text-secondary,#64748B);text-align:center;margin-top:0.5rem;margin-bottom:0;';
-          note.textContent = saspayOn
-            ? 'Paiement sécurisé par MTN Mobile Money, Airtel Money ou carte'
-            : 'Paiement en ligne en cours de vérification';
+          if (saspayOn) {
+            note.textContent = 'Paiement sécurisé par MTN Mobile Money, Airtel Money ou carte';
+          } else {
+            // WhatsApp reste une alternative explicite : jamais ouverte automatiquement.
+            note.innerHTML = 'Paiement en ligne en cours de vérification — <a href="#" onclick="KivoApp.contactSupportWhatsApp(); return false;" style="color:#4F46E5;font-weight:600;text-decoration:none;">payer via WhatsApp</a>';
+          }
           cardBottom.appendChild(note);
         }
       }
