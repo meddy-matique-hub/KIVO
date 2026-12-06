@@ -9,8 +9,8 @@
 -- affiche celles qui ont été retirées.
 --
 -- Les valeurs envoyées par l'application sont :
---   plan     = 'pro' | 'business'
---   cycle    = 'monthly' | 'annual'
+--   plan     = 'Pro' | 'Business'
+--   cycle    = 'monthly' | 'yearly'
 --   currency = 'XAF'
 --   status   = 'pending'
 --   amount   = 3990 | 9990 | 38280 | 95880
