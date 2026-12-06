@@ -8172,8 +8172,9 @@ window.KivoApp = {
     // dans Supabase), qui redirige ensuite vers accept-invite.html avec le jeton.
     const magicRedirectUrl = `${window.location.origin}/?invite_token=${encodeURIComponent(inviteToken)}&invite_email=${encodeURIComponent(email)}`;
 
+    let mailSent = true;
     try {
-      await _kivoClient.auth.signInWithOtp({
+      const otpRes = await _kivoClient.auth.signInWithOtp({
         email: email,
         options: {
           emailRedirectTo: magicRedirectUrl,
@@ -8181,7 +8182,14 @@ window.KivoApp = {
           data: { invite_token: inviteToken, invited_by: user.email }
         }
       });
-    } catch (_) { /* non bloquant */ }
+      if (otpRes && otpRes.error) {
+        mailSent = false;
+        console.warn('[Team] Envoi du lien magique impossible :', otpRes.error.message);
+      }
+    } catch (err) {
+      mailSent = false;
+      console.warn('[Team] Envoi du lien magique exception :', err && err.message);
+    }
 
     // Rétablir le bouton
     if (sendBtn) sendBtn.disabled = false;
@@ -8197,7 +8205,11 @@ window.KivoApp = {
     if (formBody) formBody.style.display = 'none';
     if (successBody) successBody.style.display = 'block';
     if (linkInput) linkInput.value = acceptUrl;
-    if (subtitleEl) subtitleEl.textContent = `L'invitation a été enregistrée pour ${email}. Vous pouvez lui transmettre ce lien directement.`;
+    if (subtitleEl) {
+      subtitleEl.textContent = mailSent
+        ? `Un e-mail d'invitation a été envoyé à ${email}. Vous pouvez aussi copier ce lien.`
+        : `L'invitation est créée pour ${email}. L'e-mail n'a pas pu être envoyé : transmettez ce lien.`;
+    }
 
     this.showToast(`Invitation créée pour ${email}.`, 'success');
 
