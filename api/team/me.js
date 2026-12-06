@@ -7,6 +7,10 @@
  *   les données doivent être lues/écrites dans l'espace du propriétaire.
  *
  * Le client utilise `ownerId` pour scoper ses requêtes Supabase.
+ *
+ * Les réglages renvoyés sont filtrés sur une liste blanche de colonnes non
+ * sensibles : aucun secret de paiement / paramètre bancaire ne doit atteindre
+ * le navigateur d'un membre.
  */
 
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
@@ -14,6 +18,48 @@ const plansConfig = require('../../js/plans.config');
 
 function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
+}
+
+// Colonnes utiles à l'affichage (identité, marque, forfait). Volontairement
+// sans secrets : les clés/paramètres de paiement restent côté propriétaire.
+const SAFE_SETTINGS_KEYS = [
+  'id', 'company_name', 'owner', 'email', 'phone', 'website', 'industry',
+  'country', 'currency', 'default_vat_rate', 'address', 'fiscal_id',
+  'logo_url', 'invoice_prefix', 'quote_prefix', 'next_invoice_number',
+  'next_quote_number', 'current_plan', 'subscription_tier',
+  'subscription_status', 'subscription_cycle', 'plan_expires_at',
+  'plan_period_end', 'plan_period_start', 'extra_seats',
+  'cancel_at_period_end', 'visual_template', 'primary_color',
+  'secondary_color', 'logo_size', 'logo_position', 'invoice_page_size',
+  'custom_templates', 'onboarding_completed', 'created_at'
+];
+
+/**
+ * Réduit une ligne business_settings à sa projection non sensible.
+ * `select=*` est utilisé en amont pour rester tolérant aux schémas anciens
+ * (une colonne absente ne fait jamais échouer la requête).
+ */
+function sanitizeSettings(row) {
+  if (!row || typeof row !== 'object') return null;
+  const out = {};
+  for (const key of SAFE_SETTINGS_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(row, key)) {
+      out[key] = row[key];
+    }
+  }
+  return out;
+}
+
+async function fetchLatestSettings(userId) {
+  try {
+    const res = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`
+    );
+    if (res.status === 200 && Array.isArray(res.data) && res.data[0]) {
+      return res.data[0];
+    }
+  } catch (_) {}
+  return null;
 }
 
 module.exports = async function handler(req, res) {
@@ -29,33 +75,12 @@ module.exports = async function handler(req, res) {
   const userId = auth.user.id;
   const userEmail = normalizeEmail(auth.user.email);
 
-  // 1) Réglages personnels éventuels
-  //    Colonnes non sensibles uniquement : le client les utilise pour l'affichage
-  //    (identité, marque, forfait). Aucun secret de paiement n'est exposé.
-  const SAFE_SETTINGS_COLUMNS = [
-    'id', 'company_name', 'owner', 'email', 'phone', 'website', 'industry',
-    'country', 'currency', 'default_vat_rate', 'address', 'fiscal_id',
-    'logo_url', 'invoice_prefix', 'quote_prefix', 'next_invoice_number',
-    'next_quote_number', 'current_plan', 'subscription_tier',
-    'subscription_status', 'subscription_cycle', 'plan_expires_at',
-    'plan_period_end', 'plan_period_start', 'extra_seats',
-    'cancel_at_period_end', 'visual_template', 'primary_color',
-    'secondary_color', 'logo_size', 'logo_position', 'invoice_page_size',
-    'custom_templates', 'onboarding_completed', 'created_at'
-  ].join(',');
+  // 1) Réglages personnels éventuels (projection non sensible)
+  const ownRow = await fetchLatestSettings(userId);
+  const ownSettings = sanitizeSettings(ownRow);
 
-  let ownSettings = null;
-  try {
-    const ownRes = await supabaseFetch(
-      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=${SAFE_SETTINGS_COLUMNS}`
-    );
-    if (ownRes.status === 200 && Array.isArray(ownRes.data) && ownRes.data[0]) {
-      ownSettings = ownRes.data[0];
-    }
-  } catch (_) {}
-
-  const ownPlan = ownSettings
-    ? plansConfig.normalizePlanId(ownSettings.current_plan || ownSettings.subscription_tier)
+  const ownPlan = ownRow
+    ? plansConfig.normalizePlanId(ownRow.current_plan || ownRow.subscription_tier)
     : 'gratuit';
 
   // 2) Appartenance à une équipe (invitation acceptée)
@@ -72,20 +97,13 @@ module.exports = async function handler(req, res) {
   // Un propriétaire qui a déjà un forfait payant garde son propre espace.
   // Sinon, une appartenance active fait de lui un membre de l'entreprise.
   if (membership && ownPlan === 'gratuit') {
-    let ownerSettings = null;
-    try {
-      const bRes = await supabaseFetch(
-        `/business_settings?user_id=eq.${encodeURIComponent(membership.user_id)}&order=created_at.desc&limit=1&select=${SAFE_SETTINGS_COLUMNS}`
-      );
-      if (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) {
-        ownerSettings = bRes.data[0];
-      }
-    } catch (_) {}
+    const ownerRow = await fetchLatestSettings(membership.user_id);
+    const ownerSettings = sanitizeSettings(ownerRow);
 
     const evaluation = plansConfig.evaluateSubscriptionStatus({
-      plan: ownerSettings && (ownerSettings.current_plan || ownerSettings.subscription_tier),
-      period_end: ownerSettings && (ownerSettings.plan_expires_at || ownerSettings.plan_period_end),
-      status: ownerSettings && ownerSettings.subscription_status
+      plan: ownerRow && (ownerRow.current_plan || ownerRow.subscription_tier),
+      period_end: ownerRow && (ownerRow.plan_expires_at || ownerRow.plan_period_end),
+      status: ownerRow && ownerRow.subscription_status
     });
 
     if (evaluation.effectivePlan !== 'business' || evaluation.isExpired) {
