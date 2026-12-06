@@ -12426,6 +12426,17 @@ window.KivoApp = {
 
     const target = (tabKey && tabMap[tabKey.toLowerCase()]) || tabMap['identity'];
 
+    // Un membre d'équipe ne gère pas la facturation, les moyens de paiement,
+    // l'apparence de l'entreprise ni le forfait : on le renvoie vers son profil.
+    const companyOnlyTabs = ['billing', 'payments', 'appearance', 'plan'];
+    if (this.isTeamMember() && companyOnlyTabs.includes(target.key)) {
+      if (pushHash && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '#settings/identite');
+      }
+      this.showToast("Cette section est gérée par le propriétaire de l'entreprise.", 'info', 6000);
+      return this.switchProfileTab('identity', false);
+    }
+
     // Cacher toutes les cartes du profil
     const allCards = document.querySelectorAll('.profile-card');
     allCards.forEach(card => {
@@ -14664,6 +14675,12 @@ window.KivoApp = {
     document.body.classList.toggle('kivo-team-member', member);
     ['pricing', 'team', 'integrations'].forEach(view => {
       document.querySelectorAll(`.nav-item[data-view="${view}"], .nav-sub-item[data-view="${view}"]`).forEach(el => {
+        el.style.display = member ? 'none' : '';
+      });
+    });
+    // Onglets de profil réservés à l'entreprise (facturation, paiement, marque, forfait).
+    ['billing', 'payments', 'appearance', 'plan'].forEach(tab => {
+      document.querySelectorAll(`.profile-nav-link[data-tab="${tab}"]`).forEach(el => {
         el.style.display = member ? 'none' : '';
       });
     });
