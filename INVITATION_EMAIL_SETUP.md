@@ -26,6 +26,8 @@ Réponse attendue :
 {
   "ok": true,
   "supabaseKeyRole": "service_role",
+  "supabaseHost": "fzdtdfymvhydtoyqpdxd.supabase.co",
+  "projectMatches": true,
   "emailProvider": "brevo",
   "appUrlConfigured": true
 }
@@ -34,6 +36,8 @@ Réponse attendue :
 - `supabaseKeyRole` doit valoir **`service_role`**.
   S'il vaut `anon`, c'est la cause des « données introuvables » : la variable
   `SUPABASE_SERVICE_ROLE_KEY` contient la mauvaise clé.
+- `projectMatches` doit valoir **`true`** : la clé et l'URL Supabase pointent
+  vers le même projet.
 - `emailProvider` vaut `null` tant qu'aucun fournisseur n'est configuré.
 
 ## Activer l'e-mail designé (5 minutes)

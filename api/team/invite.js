@@ -166,7 +166,8 @@ module.exports = async function handler(req, res) {
       to: email,
       ownerName,
       companyName,
-      inviteUrl
+      inviteUrl,
+      replyTo: auth.user.email || undefined
     });
   } catch (err) {
     console.error('[Team Invite] Erreur d\'envoi e-mail:', err && err.message);

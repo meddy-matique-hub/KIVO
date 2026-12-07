@@ -156,21 +156,23 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
  * Envoie l'e-mail d'invitation via le premier fournisseur configuré.
  * Ne lève jamais d'exception : retourne toujours un résultat exploitable.
  */
-async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
+async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo }) {
   const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl });
 
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {
     const from = (process.env.INVITE_FROM_EMAIL || '').trim() || FROM_FALLBACK;
-    const result = await postJson('https://api.resend.com/emails', {
-      'Authorization': `Bearer ${resendKey}`
-    }, {
+    const payload = {
       from,
       to: [to],
       subject,
       html,
       text
-    });
+    };
+    if (replyTo) payload.reply_to = replyTo;
+    const result = await postJson('https://api.resend.com/emails', {
+      'Authorization': `Bearer ${resendKey}`
+    }, payload);
     if (result.ok) {
       return { sent: true, provider: 'resend' };
     }
@@ -185,15 +187,17 @@ async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
       return { sent: false, provider: 'brevo', reason: 'SENDER_NOT_CONFIGURED' };
     }
     const senderName = (process.env.BREVO_SENDER_NAME || 'KIVO MATIQUE').trim();
-    const result = await postJson('https://api.brevo.com/v3/smtp/email', {
-      'api-key': brevoKey
-    }, {
+    const payload = {
       sender: { name: senderName, email: senderEmail },
       to: [{ email: to }],
       subject,
       htmlContent: html,
       textContent: text
-    });
+    };
+    if (replyTo) payload.replyTo = { email: replyTo };
+    const result = await postJson('https://api.brevo.com/v3/smtp/email', {
+      'api-key': brevoKey
+    }, payload);
     if (result.ok) {
       return { sent: true, provider: 'brevo' };
     }
