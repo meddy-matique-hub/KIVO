@@ -134,11 +134,31 @@ function getServiceKeyRole(key) {
   return 'unknown';
 }
 
+/**
+ * Projet Supabase (ref) encodé dans une clé legacy, sans exposer la clé.
+ * Permet de vérifier que SUPABASE_URL et la clé service pointent bien vers
+ * le MÊME projet (une incohérence rend toutes les lignes « introuvables »).
+ */
+function getKeyProjectRef(key) {
+  const value = String(key || '').trim();
+  const parts = value.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')
+    );
+    return payload && payload.ref ? String(payload.ref) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   SUPABASE_URL,
   SUPABASE_KEY,
   supabaseFetch,
   authenticateUser,
-  getServiceKeyRole
+  getServiceKeyRole,
+  getKeyProjectRef
 };
 
