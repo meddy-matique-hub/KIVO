@@ -358,7 +358,8 @@ window.KivoApp = {
     }
 
     const biz = (this.state && this.state.business) || {};
-    const cycle = String(biz.subscriptionCycle || 'monthly').toLowerCase() === 'annual' ? 'annual' : 'monthly';
+    const rawCycle = String(biz.subscriptionCycle || 'monthly').toLowerCase();
+    const cycle = (rawCycle === 'annual' || rawCycle === 'yearly') ? 'annual' : 'monthly';
     const plansMod = window.KivoPlans;
     const bizPlan = plansMod ? plansMod.getPlan('business') : null;
     const seatAmount = cycle === 'annual'

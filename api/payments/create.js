@@ -75,7 +75,7 @@ module.exports = async function handler(req, res) {
   }
 
   const billingCycle = isSeatPurchase
-    ? (subscription && subscription.cycle === 'annual' ? 'annual' : 'monthly')
+    ? ((subscription && (subscription.cycle === 'annual' || subscription.cycle === 'yearly')) ? 'annual' : 'monthly')
     : cycle;
 
   // Renouvellement Business : les sièges supplémentaires déjà actifs sont
