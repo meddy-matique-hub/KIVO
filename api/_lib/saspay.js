@@ -43,22 +43,41 @@ function sanitizeApiKey(raw) {
   return key;
 }
 
+let _resolvedBase = { key: '', url: '' };
+
+function normalizeBaseUrl(value) {
+  return String(value || '').trim().replace(/\/+$/, '');
+}
+
+function getApiBaseOverride() {
+  return normalizeBaseUrl(process.env.SASPAY_BASE_URL);
+}
+
 /**
- * Détermine l'URL de base SasPay à utiliser.
+ * Environnements SasPay (deux bases distinctes, deux comptes distincts) :
+ * - LIVE    : https://api.saspay.me/api/v1
+ * - SANDBOX : https://sandbox-api.saspay.me/api/v1
  *
- * SasPay a DEUX environnements distincts (deux bases, deux clés) :
- * - LIVE    : https://api.saspay.me/api/v1          (clé sk_live_...)
- * - SANDBOX : https://sandbox-api.saspay.me/api/v1  (clé sk_test_...)
- *
- * Envoyer une clé de test sur l'URL live renvoie « Clé API invalide » (401).
- * On choisit donc l'URL d'après le préfixe de la clé configurée, avec
- * possibilité de forcer via SASPAY_BASE_URL.
+ * Le préfixe sk_test_/sk_live_ n'est qu'une étiquette : une clé sk_test_ d'un
+ * compte live peut très bien fonctionner sur l'URL live. On essaie donc
+ * l'environnement le plus probable d'après le préfixe, puis l'autre en cas
+ * de 401. L'environnement qui accepte la clé est mémorisé.
  */
+function getApiBaseCandidates() {
+  const override = getApiBaseOverride();
+  if (override) return [override];
+  const key = sanitizeApiKey(process.env.SASPAY_API_KEY);
+  const preferred = /^sk_test_/i.test(key) ? SASPAY_SANDBOX_URL : SASPAY_LIVE_URL;
+  const other = preferred === SASPAY_SANDBOX_URL ? SASPAY_LIVE_URL : SASPAY_SANDBOX_URL;
+  return [preferred, other];
+}
+
 function getApiBaseUrl() {
-  const override = String(process.env.SASPAY_BASE_URL || '').trim().replace(/\/+$/, '');
+  const override = getApiBaseOverride();
   if (override) return override;
   const key = sanitizeApiKey(process.env.SASPAY_API_KEY);
-  return /^sk_test_/i.test(key) ? SASPAY_SANDBOX_URL : SASPAY_LIVE_URL;
+  if (_resolvedBase.key === key && _resolvedBase.url) return _resolvedBase.url;
+  return getApiBaseCandidates()[0];
 }
 
 function getApiKeyInfo(raw) {
@@ -67,12 +86,13 @@ function getApiKeyInfo(raw) {
   const trimmed = original.trim();
   const isTest = /^sk_test_/i.test(key);
   const isLive = /^sk_live_/i.test(key);
+  const baseUrl = getApiBaseUrl();
   return {
     present: key.length > 0,
     length: key.length,
     keyType: isLive ? 'live' : (isTest ? 'test' : 'unknown'),
-    environment: isLive ? 'live' : (isTest ? 'sandbox' : 'unknown'),
-    baseUrl: getApiBaseUrl(),
+    environment: baseUrl.includes('sandbox') ? 'sandbox' : 'live',
+    baseUrl,
     hadSurroundingWhitespace: original !== trimmed,
     hadQuotes: /^["']/.test(trimmed),
     hadBearerPrefix: /^Bearer\s+/i.test(trimmed)
@@ -142,34 +162,50 @@ async function saspayRequest(method, path, body = null, extraHeaders = null) {
     throw new Error('SASPAY_API_KEY_MISSING');
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const headers = {
+    'Authorization': `Bearer ${apiKey}`,
+    'Accept': 'application/json',
+    ...(extraHeaders || {})
+  };
+  let bodyJson = null;
+  if (body !== null) {
+    headers['Content-Type'] = 'application/json';
+    bodyJson = JSON.stringify(body);
+  }
 
-  try {
-    const headers = {
-      'Authorization': `Bearer ${apiKey}`,
-      'Accept': 'application/json',
-      ...(extraHeaders || {})
-    };
-    const fetchOpts = {
-      method,
-      headers,
-      signal: controller.signal
-    };
-    if (body !== null) {
-      headers['Content-Type'] = 'application/json';
-      fetchOpts.body = JSON.stringify(body);
+  const cachedBase = _resolvedBase.key === apiKey && _resolvedBase.url ? _resolvedBase.url : null;
+  const candidates = cachedBase ? [cachedBase] : getApiBaseCandidates();
+
+  let lastError = null;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const base = candidates[i];
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let res;
+    let parsed = null;
+
+    try {
+      const fetchOpts = { method, headers, signal: controller.signal };
+      if (bodyJson !== null) fetchOpts.body = bodyJson;
+      res = await fetch(`${base}${path}`, fetchOpts);
+      const text = await res.text();
+      if (text) {
+        try {
+          parsed = JSON.parse(text);
+        } catch (_) {
+          parsed = null;
+        }
+      }
+    } finally {
+      clearTimeout(timer);
     }
 
-    const res = await fetch(`${getApiBaseUrl()}${path}`, fetchOpts);
-    const text = await res.text();
-    let parsed = null;
-    if (text) {
-      try {
-        parsed = JSON.parse(text);
-      } catch (_) {
-        parsed = null;
-      }
+    // 401 = clé inconnue de CET environnement. Le préfixe sk_test_/sk_live_
+    // n'étant qu'une étiquette, on essaie l'autre base avant d'abandonner.
+    if (res.status === 401 && i < candidates.length - 1) {
+      console.warn('[SasPay] Clé refusée sur', base, '— nouvel essai sur l\'autre environnement.');
+      continue;
     }
 
     if (!res.ok) {
@@ -177,54 +213,21 @@ async function saspayRequest(method, path, body = null, extraHeaders = null) {
       err.status = res.status;
       // Conserver le corps pour les logs serveur (jamais renvoyé tel quel au client).
       err.providerBody = parsed;
+      err.baseUrl = base;
       if (res.status === 401) {
         // Diagnostic non sensible : type de clé, longueur, parasites éventuels.
         console.error('[SasPay] HTTP 401 — clé API refusée.', JSON.stringify(getApiKeyInfo(process.env.SASPAY_API_KEY)));
-      }      throw err;
+      }
+      lastError = err;
+      throw err;
     }
 
+    // Mémoriser l'environnement qui accepte cette clé.
+    _resolvedBase = { key: apiKey, url: base };
     return (parsed && parsed.data !== undefined) ? parsed.data : parsed;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-let _keyProbeCache = { at: 0, key: '', result: null };
-
-/**
- * Teste réellement la clé configurée auprès du bon environnement SasPay.
- * Aucun secret n'est renvoyé : seulement un état et le motif fournisseur.
- * Résultat mis en cache 60 s pour ne pas ralentir chaque chargement.
- */
-async function probeSasPayKey() {
-  const key = sanitizeApiKey(process.env.SASPAY_API_KEY);
-  if (!key) {
-    return { ok: false, status: 0, detail: 'SASPAY_API_KEY_MISSING' };
-  }
-  const now = Date.now();
-  if (_keyProbeCache.key === key && (now - _keyProbeCache.at) < 60000 && _keyProbeCache.result) {
-    return _keyProbeCache.result;
   }
 
-  let result;
-  try {
-    // Endpoint authentifié léger : valide la clé sans créer d'opération.
-    await saspayRequest('GET', '/pricing/my-rates/');
-    result = { ok: true, status: 200, detail: '' };
-  } catch (err) {
-    let detail = '';
-    try {
-      const body = err && err.providerBody;
-      if (body && typeof body === 'object') {
-        const e = body.error && typeof body.error === 'object' ? body.error : body;
-        detail = String(e.message || e.detail || body.message || body.detail || '').slice(0, 200);
-      }
-    } catch (_) {}
-    result = { ok: false, status: (err && err.status) || 0, detail };
-  }
-
-  _keyProbeCache = { at: now, key, result };
-  return result;
+  throw lastError || new Error('SASPAY_UNAVAILABLE');
 }
 
 async function createCheckoutSession(payload, idempotencyKey = null) {
@@ -602,7 +605,6 @@ module.exports = {
   isEmailInRollout,
   getSasPayStatus,
   isUserEnabledForSasPay,
-  probeSasPayKey,
   createCheckoutSession,
   getCheckoutSessionStatus,
   verifyPayment,

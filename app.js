@@ -14972,7 +14972,7 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ planId: targetPlan, cycle }),
+        body: JSON.stringify({ planId: targetPlan, cycle, forceNew: true }),
         signal: controller.signal
       });
 

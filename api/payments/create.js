@@ -43,7 +43,7 @@ module.exports = async function handler(req, res) {
     }
   } catch (_) { }
 
-  const { planId, cycle } = req.body || {};
+  const { planId, cycle, forceNew } = req.body || {};
   const price = getServerPrice(planId, cycle);
   if (!price) {
     return res.status(400).json({ error: 'Forfait ou période invalide.' });
@@ -98,19 +98,24 @@ module.exports = async function handler(req, res) {
   const dbPlan = price.planId === 'business' ? 'Business' : 'Pro';
   const dbCycle = price.cycle === 'annual' ? 'yearly' : 'monthly';
 
-  // Réutiliser un paiement pending de moins de 10 minutes pour le même forfait et cycle
-  try {
-    const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const existingRes = await supabaseFetch(
-      `/subscription_payments?user_id=eq.${encodeURIComponent(userId)}&plan=eq.${encodeURIComponent(dbPlan)}&cycle=eq.${encodeURIComponent(dbCycle)}&status=eq.pending&created_at=gte.${encodeURIComponent(tenMinAgo)}&order=created_at.desc&limit=1&select=id,checkout_url`
-    );
-    if (existingRes.status === 200 && Array.isArray(existingRes.data) && existingRes.data.length > 0) {
-      const existing = existingRes.data[0];
-      if (existing.checkout_url) {
-        return res.status(200).json({ checkoutUrl: existing.checkout_url, ref: existing.id });
+  // Réutiliser un paiement pending de moins de 10 minutes pour le même forfait
+  // et cycle — sauf si le client demande explicitement une nouvelle tentative
+  // (sinon, après une session annulée, on le renvoie indéfiniment vers la même
+  // page de paiement morte).
+  if (!forceNew) {
+    try {
+      const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const existingRes = await supabaseFetch(
+        `/subscription_payments?user_id=eq.${encodeURIComponent(userId)}&plan=eq.${encodeURIComponent(dbPlan)}&cycle=eq.${encodeURIComponent(dbCycle)}&status=eq.pending&created_at=gte.${encodeURIComponent(tenMinAgo)}&order=created_at.desc&limit=1&select=id,checkout_url`
+      );
+      if (existingRes.status === 200 && Array.isArray(existingRes.data) && existingRes.data.length > 0) {
+        const existing = existingRes.data[0];
+        if (existing.checkout_url) {
+          return res.status(200).json({ checkoutUrl: existing.checkout_url, ref: existing.id });
+        }
       }
-    }
-  } catch (_) { }
+    } catch (_) { }
+  }
 
   const paymentId = crypto.randomUUID();
   const appUrl = (process.env.APP_URL || 'https://kivo-68rg.vercel.app').replace(/\/+$/, '');
