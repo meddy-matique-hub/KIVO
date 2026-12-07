@@ -4,7 +4,7 @@
  */
 
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
-const { getSasPayStatus } = require('../_lib/saspay');
+const { getSasPayStatus, probeSasPayKey } = require('../_lib/saspay');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -27,6 +27,16 @@ module.exports = async function handler(req, res) {
   } catch (_) {}
 
   const status = getSasPayStatus(auth.user.email, country);
+
+  // Vérifie réellement la clé auprès du bon environnement SasPay : une clé
+  // présente mais invalide/révoquée ne doit pas afficher « paiement sécurisé ».
+  if (status.enabled) {
+    const probe = await probeSasPayKey();
+    if (!probe.ok && (probe.status === 401 || probe.status === 403)) {
+      return res.status(200).json({ enabled: false, reason: 'SASPAY_KEY_INVALID' });
+    }
+  }
+
   // Ne jamais exposer les métadonnées internes de la clé, même non sensibles.
   return res.status(200).json({ enabled: !!status.enabled, reason: status.reason });
 };

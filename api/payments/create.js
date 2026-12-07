@@ -214,7 +214,7 @@ module.exports = async function handler(req, res) {
       if (keyInfo.keyType === 'unknown') {
         message = 'La valeur de SASPAY_API_KEY n\'est pas une clé SasPay valide : elle doit commencer par sk_live_ ou sk_test_.';
       } else {
-        message = 'SasPay refuse la clé API (401). Attention : le secret complet d\'une clé n\'est affiché qu\'une seule fois, à sa création. Si vous avez copié une clé depuis la liste, ce n\'est que son début : générez une NOUVELLE clé dans SasPay → Clés API, copiez le secret complet immédiatement, puis remplacez SASPAY_API_KEY dans Vercel.';
+        message = 'SasPay refuse la clé API (401). La clé est invalide, révoquée ou incomplète. Vérifiez qu\'elle est active dans SasPay (environnement Test → clé sk_test_, environnement Live → clé sk_live_). Au besoin, générez une NOUVELLE clé et copiez immédiatement le secret complet, affiché une seule fois.';
       }
     } else if (err && err.status === 403) {
       message = 'Le compte SasPay n\'autorise pas encore ce paiement (vérification du compte marchand).';

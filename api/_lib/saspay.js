@@ -1,12 +1,14 @@
 /**
- * KIVO MATIQUE — Client SasPay Serveur (https://api.saspay.me/api/v1)
+ * KIVO MATIQUE — Client SasPay Serveur
+ * Live : https://api.saspay.me/api/v1 — Sandbox : https://sandbox-api.saspay.me/api/v1
  * Aucun secret dans les logs ni les réponses. Montants en chaînes décimales.
  */
 
 const crypto = require('crypto');
 const plansConfig = require('../../js/plans.config');
 
-const SASPAY_BASE_URL = 'https://api.saspay.me/api/v1';
+const SASPAY_LIVE_URL = 'https://api.saspay.me/api/v1';
+const SASPAY_SANDBOX_URL = 'https://sandbox-api.saspay.me/api/v1';
 const REQUEST_TIMEOUT_MS = 10000;
 
 const SERVER_PRICES = {
@@ -42,16 +44,35 @@ function sanitizeApiKey(raw) {
 }
 
 /**
- * Métadonnées de diagnostic non sensibles sur la clé configurée.
+ * Détermine l'URL de base SasPay à utiliser.
+ *
+ * SasPay a DEUX environnements distincts (deux bases, deux clés) :
+ * - LIVE    : https://api.saspay.me/api/v1          (clé sk_live_...)
+ * - SANDBOX : https://sandbox-api.saspay.me/api/v1  (clé sk_test_...)
+ *
+ * Envoyer une clé de test sur l'URL live renvoie « Clé API invalide » (401).
+ * On choisit donc l'URL d'après le préfixe de la clé configurée, avec
+ * possibilité de forcer via SASPAY_BASE_URL.
  */
+function getApiBaseUrl() {
+  const override = String(process.env.SASPAY_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (override) return override;
+  const key = sanitizeApiKey(process.env.SASPAY_API_KEY);
+  return /^sk_test_/i.test(key) ? SASPAY_SANDBOX_URL : SASPAY_LIVE_URL;
+}
+
 function getApiKeyInfo(raw) {
   const original = String(raw == null ? '' : raw);
   const key = sanitizeApiKey(original);
   const trimmed = original.trim();
+  const isTest = /^sk_test_/i.test(key);
+  const isLive = /^sk_live_/i.test(key);
   return {
     present: key.length > 0,
     length: key.length,
-    keyType: /^sk_live_/i.test(key) ? 'live' : (/^sk_test_/i.test(key) ? 'test' : 'unknown'),
+    keyType: isLive ? 'live' : (isTest ? 'test' : 'unknown'),
+    environment: isLive ? 'live' : (isTest ? 'sandbox' : 'unknown'),
+    baseUrl: getApiBaseUrl(),
     hadSurroundingWhitespace: original !== trimmed,
     hadQuotes: /^["']/.test(trimmed),
     hadBearerPrefix: /^Bearer\s+/i.test(trimmed)
@@ -140,7 +161,7 @@ async function saspayRequest(method, path, body = null, extraHeaders = null) {
       fetchOpts.body = JSON.stringify(body);
     }
 
-    const res = await fetch(`${SASPAY_BASE_URL}${path}`, fetchOpts);
+    const res = await fetch(`${getApiBaseUrl()}${path}`, fetchOpts);
     const text = await res.text();
     let parsed = null;
     if (text) {
@@ -159,14 +180,51 @@ async function saspayRequest(method, path, body = null, extraHeaders = null) {
       if (res.status === 401) {
         // Diagnostic non sensible : type de clé, longueur, parasites éventuels.
         console.error('[SasPay] HTTP 401 — clé API refusée.', JSON.stringify(getApiKeyInfo(process.env.SASPAY_API_KEY)));
-      }
-      throw err;
+      }      throw err;
     }
 
     return (parsed && parsed.data !== undefined) ? parsed.data : parsed;
   } finally {
     clearTimeout(timer);
   }
+}
+
+let _keyProbeCache = { at: 0, key: '', result: null };
+
+/**
+ * Teste réellement la clé configurée auprès du bon environnement SasPay.
+ * Aucun secret n'est renvoyé : seulement un état et le motif fournisseur.
+ * Résultat mis en cache 60 s pour ne pas ralentir chaque chargement.
+ */
+async function probeSasPayKey() {
+  const key = sanitizeApiKey(process.env.SASPAY_API_KEY);
+  if (!key) {
+    return { ok: false, status: 0, detail: 'SASPAY_API_KEY_MISSING' };
+  }
+  const now = Date.now();
+  if (_keyProbeCache.key === key && (now - _keyProbeCache.at) < 60000 && _keyProbeCache.result) {
+    return _keyProbeCache.result;
+  }
+
+  let result;
+  try {
+    // Endpoint authentifié léger : valide la clé sans créer d'opération.
+    await saspayRequest('GET', '/pricing/my-rates/');
+    result = { ok: true, status: 200, detail: '' };
+  } catch (err) {
+    let detail = '';
+    try {
+      const body = err && err.providerBody;
+      if (body && typeof body === 'object') {
+        const e = body.error && typeof body.error === 'object' ? body.error : body;
+        detail = String(e.message || e.detail || body.message || body.detail || '').slice(0, 200);
+      }
+    } catch (_) {}
+    result = { ok: false, status: (err && err.status) || 0, detail };
+  }
+
+  _keyProbeCache = { at: now, key, result };
+  return result;
 }
 
 async function createCheckoutSession(payload, idempotencyKey = null) {
@@ -539,10 +597,12 @@ async function verifyAndFulfillPayment(paymentRow, supabaseFetch) {
 module.exports = {
   SERVER_PRICES,
   getServerPrice,
+  getApiBaseUrl,
   isCountryCongo,
   isEmailInRollout,
   getSasPayStatus,
   isUserEnabledForSasPay,
+  probeSasPayKey,
   createCheckoutSession,
   getCheckoutSessionStatus,
   verifyPayment,

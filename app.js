@@ -14935,6 +14935,7 @@ window.KivoApp = {
       const disabledMessages = {
         SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
         SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
+        SASPAY_KEY_INVALID: 'La clé de paiement SasPay est invalide ou révoquée. Générez une nouvelle clé dans SasPay et mettez-la à jour sur le serveur.',
         EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.',
         COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
       };
