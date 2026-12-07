@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.26">
+  <link rel="stylesheet" href="styles.css?v=3.27">
 </head>
 
 <body>
@@ -6420,8 +6420,9 @@
         <button class="btn btn-primary" onclick="KivoApp.saveNewClient()">Enregistrer le client</button>
       </div>
     </div>
-    <!-- Modal Sélecteur de Catalogue pour le Builder avec Recherche en direct -->
-    <div class="modal-overlay" id="modal-builder-catalog"
+  </div>
+  <!-- Modal Sélecteur de Catalogue pour le Builder avec Recherche en direct -->
+  <div class="modal-overlay" id="modal-builder-catalog"
       onclick="if(event.target===this)KivoApp.closeModal('modal-builder-catalog')">
       <div class="modal-card"
         style="max-width: 540px; width: 95%; max-height: 85vh; display: flex; flex-direction: column;">
@@ -6529,14 +6530,12 @@
     <!-- Legacy openAuthModal redirector to canonical view-auth -->
     <script>
     window.openAuthModal = function(mode) {
+      const isRegister = (mode === 'signup' || mode === 'register');
       if (window.KivoApp) {
-        if (mode === 'signup' || mode === 'register') {
-          KivoApp.switchAuthTab('register');
-        } else {
-          KivoApp.switchAuthTab('login');
-           KivoApp.navigate('auth');
+        KivoApp.switchAuthTab(isRegister ? 'register' : 'login');
+        KivoApp.navigate('auth');
       } else {
-        window.location.hash = (mode === 'signup' || mode === 'register') ? '#auth?tab=register' : '#auth';
+        window.location.hash = isRegister ? '#auth?tab=register' : '#auth';
       }
     };
     </script>
@@ -6898,6 +6897,7 @@
 
         <!-- Paiement en ligne SasPay -->
         <div id="add-seat-step-method">
+          <p id="add-seat-error" style="display:none;margin:0 0 0.85rem;padding:0.7rem 0.85rem;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;color:#B91C1C;font-size:0.82rem;line-height:1.45;"></p>
           <button class="btn btn-primary" id="btn-add-seat-pay" style="width:100%;"
             onclick="KivoApp.startSeatPayment()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
@@ -7185,7 +7185,7 @@
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
     <script defer src="js/doc-templates.js?v=3.9"></script>
-    <script defer src="app.js?v=3.53"></script>
+    <script defer src="app.js?v=3.54"></script>
 </body>
 
 </html>

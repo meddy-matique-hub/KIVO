@@ -350,6 +350,24 @@ window.KivoApp = {
     window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
   },
 
+  /** Affiche un message dans la modale d'ajout de siège (toujours visible) + toast. */
+  _seatError: function (message, type) {
+    const el = document.getElementById('add-seat-error');
+    if (el) {
+      el.textContent = message;
+      el.style.display = 'block';
+    }
+    if (message) this.showToast(message, type || 'warning', 7000);
+  },
+
+  _clearSeatError: function () {
+    const el = document.getElementById('add-seat-error');
+    if (el) {
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  },
+
   /** Ouvre la modale de paiement SasPay pour ajouter un siège supplémentaire */
   openAddSeatModal: function () {
     if (this.isTeamMember()) {
@@ -357,6 +375,7 @@ window.KivoApp = {
       return;
     }
 
+    this._clearSeatError();
     const biz = (this.state && this.state.business) || {};
     const rawCycle = String(biz.subscriptionCycle || 'monthly').toLowerCase();
     const cycle = (rawCycle === 'annual' || rawCycle === 'yearly') ? 'annual' : 'monthly';
@@ -388,16 +407,21 @@ window.KivoApp = {
   /** Lance un vrai paiement SasPay pour un siège supplémentaire */
   startSeatPayment: async function () {
     if (this.isTeamMember()) {
-      this.showToast('Les sièges sont gérés par le propriétaire de l\'entreprise.', 'info');
+      this._seatError('Les sièges sont gérés par le propriétaire de l\'entreprise.', 'info');
       return;
     }
 
     const planInfo = this.getPlan();
     if (!planInfo.isBusiness || planInfo.isExpired) {
-      this.showToast('L\'ajout d\'un siège est réservé à un forfait Business actif.', 'warning', 7000);
+      const currentName = (planInfo.planDef && planInfo.planDef.name) || planInfo.name || 'Gratuit';
+      const reason = planInfo.isExpired
+        ? 'Votre abonnement Business est expiré. Renouvelez-le depuis la page Forfaits pour pouvoir ajouter un siège.'
+        : `Votre forfait actuel (${currentName}) ne permet pas d'ajouter un siège. Les sièges supplémentaires sont réservés au forfait Business actif.`;
+      this._seatError(reason, 'warning');
       return;
     }
 
+    this._clearSeatError();
     const btn = document.getElementById('btn-add-seat-pay');
     const originalText = btn ? btn.textContent : '';
     const setBtn = (text, disabled) => {
@@ -408,7 +432,7 @@ window.KivoApp = {
 
     const token = await this._getAuthAccessToken();
     if (!token) {
-      this.showToast('Veuillez vous connecter pour ajouter un siège.', 'warning');
+      this._seatError('Veuillez vous connecter pour ajouter un siège.', 'warning');
       this.navigate('auth');
       return;
     }
@@ -425,7 +449,7 @@ window.KivoApp = {
         COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
       };
       const msg = disabledMessages[this._saspayReason] || 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant.';
-      this.showToast(msg, 'error', 8000);
+      this._seatError(msg, 'error');
       return;
     }
 
@@ -451,7 +475,7 @@ window.KivoApp = {
       if (!res.ok || !data.checkoutUrl) {
         errorText = data.error || `Impossible de démarrer le paiement (HTTP ${res.status}).`;
         console.error('[SasPay] Achat de siège échoué :', res.status, data);
-        this.showToast(errorText, 'error', 8000);
+        this._seatError(errorText, 'error');
         return;
       }
 
@@ -464,14 +488,11 @@ window.KivoApp = {
         ? 'Le serveur de paiement ne répond pas. Réessayez dans un instant.'
         : 'Impossible de joindre le serveur de paiement. Veuillez réessayer.';
       console.error('[SasPay] Erreur achat de siège :', err);
-      this.showToast(errorText, 'error', 8000);
+      this._seatError(errorText, 'error');
     } finally {
       clearTimeout(timeoutId);
       if (!isRedirecting) {
         setBtn(originalText, false);
-        if (errorText) {
-          setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = originalText; } }, 8000);
-        }
       }
     }
   },
