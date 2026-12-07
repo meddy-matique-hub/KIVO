@@ -107,10 +107,38 @@ async function authenticateUser(req) {
   });
 }
 
+/**
+ * Détermine le rôle porté par une clé Supabase, sans exposer la clé.
+ * - clé legacy JWT : lit le claim "role" (service_role / anon)
+ * - nouvelle clé secrète : sb_secret_...
+ * - nouvelle clé publique : sb_publishable_...
+ * Utile pour détecter une clé anon copiée par erreur dans
+ * SUPABASE_SERVICE_ROLE_KEY (cause classique de « données introuvables »).
+ */
+function getServiceKeyRole(key) {
+  const value = String(key || '').trim();
+  if (!value) return 'missing';
+  if (value.startsWith('sb_secret_')) return 'service_role';
+  if (value.startsWith('sb_publishable_')) return 'anon';
+  const parts = value.split('.');
+  if (parts.length === 3) {
+    try {
+      const payload = JSON.parse(
+        Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')
+      );
+      return payload && payload.role ? String(payload.role) : 'unknown';
+    } catch (_) {
+      return 'unknown';
+    }
+  }
+  return 'unknown';
+}
+
 module.exports = {
   SUPABASE_URL,
   SUPABASE_KEY,
   supabaseFetch,
-  authenticateUser
+  authenticateUser,
+  getServiceKeyRole
 };
 

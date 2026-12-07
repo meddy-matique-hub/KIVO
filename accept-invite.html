@@ -231,8 +231,20 @@
     if (str.includes('ACCEPTATION_ECHOUEE')) {
       return ['Acceptation impossible', 'L\'invitation n\'a pas pu être activée. Réessayez ou demandez une nouvelle invitation.'];
     }
-    if (str.includes('USER_ALREADY_REGISTERED') || str.includes('ALREADY REGISTERED')) {
+    if (str.includes('USER_ALREADY_REGISTERED') || str.includes('ALREADY REGISTERED') || str.includes('EMAIL_EXISTS')) {
       return ['Compte déjà existant', 'Un compte existe déjà avec cette adresse. Utilisez « Se connecter » ou le lien par e-mail.'];
+    }
+    if (str.includes('ACCOUNT_EXISTS')) {
+      return ['Compte déjà existant', 'Un compte KIVO existe déjà avec cette adresse. Cliquez sur « J\'ai déjà un compte (se connecter) » et saisissez votre mot de passe.'];
+    }
+    if (str.includes('PASSWORD_TOO_SHORT')) {
+      return ['Mot de passe trop court', 'Choisissez un mot de passe d\'au moins 6 caractères.'];
+    }
+    if (str.includes('SERVICE_ROLE_INVALID')) {
+      return ['Service indisponible', 'La configuration serveur de KIVO est incomplète. Contactez le support KIVO.'];
+    }
+    if (str.includes('ACCOUNT_CREATION_FAILED')) {
+      return ['Création impossible', 'Votre compte n\'a pas pu être créé. Réessayez ou utilisez le lien par e-mail.'];
     }
     return ['Erreur', rawErr || 'Impossible de valider l\'invitation. Demandez un nouveau lien.'];
   }
@@ -379,35 +391,39 @@
 
     if (isRegisterMode) {
       var regName = (document.getElementById('invite-reg-name')?.value || '').trim() || email.split('@')[0];
-      var appRedirect = window.location.origin + '/?invite_token=' + encodeURIComponent(inviteToken) +
-        '&invite_email=' + encodeURIComponent(email);
-      var signRes = await sb.auth.signUp({
-        email: email,
-        password: pwd,
-        options: {
-          data: { full_name: regName, invite_token: inviteToken },
-          emailRedirectTo: appRedirect
-        }
+
+      // Le compte est créé côté serveur (e-mail déjà confirmé) : pas d'e-mail
+      // de confirmation générique Supabase, et l'invitation reste valable.
+      var joinRes = await fetch('/api/team/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: inviteToken, email: email, password: pwd, name: regName })
       });
-      if (signRes.error) {
+      var joinData = await joinRes.json().catch(function() { return {}; });
+
+      if (!joinRes.ok) {
         showState('state-needs-login');
-        var mappedSignup = mapErrorMessage(signRes.error.message);
+        var mappedJoin = mapErrorMessage(joinData.error);
         if (errBox) {
-          errBox.textContent = mappedSignup[0] === 'Erreur'
-            ? (signRes.error.message || 'Erreur lors de l\'inscription.')
-            : mappedSignup[1];
+          errBox.textContent = mappedJoin[0] === 'Erreur'
+            ? (joinData.message || joinData.error || 'Erreur lors de la création du compte.')
+            : mappedJoin[1];
           errBox.style.display = 'block';
         }
         return;
       }
-      if (signRes.data && signRes.data.session) {
-        promptMemberName(regName);
-      } else {
-        showError(
-          'Compte créé',
-          'Un e-mail de confirmation vous a été envoyé. Cliquez sur le lien reçu, puis revenez sur cette invitation pour la valider.'
-        );
+
+      var signInRes = await sb.auth.signInWithPassword({ email: email, password: pwd });
+      if (signInRes.error) {
+        showState('state-needs-login');
+        if (errBox) {
+          errBox.textContent = 'Votre compte est créé, mais la connexion automatique a échoué. Cliquez sur « Se connecter » et saisissez votre mot de passe.';
+          errBox.style.display = 'block';
+        }
+        return;
       }
+
+      promptMemberName(regName);
     } else {
       var res = await sb.auth.signInWithPassword({ email: email, password: pwd });
       if (res.error) {
@@ -465,7 +481,16 @@
 
     showState('state-needs-login');
     var ei = document.getElementById('invite-email-input');
-    if (ei && inviteEmail) ei.value = inviteEmail;
+    if (ei) {
+      if (inviteEmail) {
+        ei.value = inviteEmail;
+        ei.readOnly = true;
+      } else {
+        ei.value = '';
+        ei.readOnly = false;
+        ei.placeholder = 'votre@email.com';
+      }
+    }
   }
 
   init();

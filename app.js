@@ -8105,122 +8105,97 @@ window.KivoApp = {
 
     const emailInput = document.getElementById('invite-member-email');
     const email = (emailInput ? emailInput.value : '').trim();
-    const role  = 'membre'; // Rôle unique comme spécifié
-    
+
     if (!email || !email.includes('@') || !email.includes('.')) {
       showError("Veuillez saisir une adresse e-mail valide.");
       return;
     }
 
-    // Vérifier le quota
-    const extraSeats = parseInt((this.state.business && this.state.business.extraSeats) || 0, 10);
-    const maxAllowedSeats = 5 + extraSeats;
-    const totalOccupied = 1 + (this._teamMembers ? this._teamMembers.length : 0);
-    if (totalOccupied >= maxAllowedSeats) {
-      showError(`Tous vos ${maxAllowedSeats} sièges sont déjà occupés.`);
+    // Vérification d'affichage : le serveur reste l'autorité finale.
+    const existing = (this._teamMembers || []).find(m => String(m.email || '').toLowerCase() === email.toLowerCase());
+    if (existing && existing.status === 'active') {
+      showError("Ce collaborateur fait déjà partie de votre équipe.");
       return;
     }
 
     const user = window.KivoAuth && window.KivoAuth.user;
     if (!user) { showError("Vous devez être connecté pour envoyer une invitation."); return; }
 
-    // Vérifier doublon
-    const existing = (this._teamMembers || []).find(m => m.email.toLowerCase() === email.toLowerCase());
-    if (existing) {
-      showError("Ce collaborateur est déjà invité ou membre de votre équipe.");
-      return;
-    }
-
     // Spinner sur le bouton
     const sendBtn = document.getElementById('btn-send-member-invite');
     const btnText = document.getElementById('btn-send-invite-text');
     const btnSpinner = document.getElementById('btn-send-invite-spinner');
+    const wasSendBtnDisabled = sendBtn ? sendBtn.disabled : false;
     if (sendBtn) sendBtn.disabled = true;
     if (btnText) btnText.textContent = "Envoi en cours...";
     if (btnSpinner) btnSpinner.style.display = 'inline-block';
 
-    const inviteToken = this.generateUUID();
-    const row = {
-      id:           this.generateUUID(),
-      user_id:      user.id,
-      email:        email.toLowerCase(),
-      role:         role,
-      name:         email.split('@')[0],
-      status:       'pending',
-      invite_token: inviteToken,
-      invited_at:   new Date().toISOString()
-    };
-
-    const _kivoClient = window.KivoDb && window.KivoDb.supabase;
-    if (!_kivoClient) {
-      if (sendBtn) sendBtn.disabled = false;
-      if (btnText) btnText.textContent = "Envoyer l'invitation";
-      if (btnSpinner) btnSpinner.style.display = 'none';
-      showError("Impossible d'accéder au service de base de données.");
-      return;
-    }
-
-    const { error: insertErr } = await _kivoClient.from('team_members').insert(row);
-    if (insertErr) {
-      if (sendBtn) sendBtn.disabled = false;
-      if (btnText) btnText.textContent = "Envoyer l'invitation";
-      if (btnSpinner) btnSpinner.style.display = 'none';
-      showError("Erreur lors de l'enregistrement de l'invitation : " + (insertErr.message || 'veuillez réessayer.'));
-      return;
-    }
-
-    const siteBase = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '');
-    const acceptUrl = `${siteBase}/accept-invite.html?token=${encodeURIComponent(inviteToken)}&email=${encodeURIComponent(email)}`;
-    this._lastInviteUrl = acceptUrl;
-
-    // Le lien magique revient sur la racine de l'app (Site URL toujours autorisée
-    // dans Supabase), qui redirige ensuite vers accept-invite.html avec le jeton.
-    const magicRedirectUrl = `${window.location.origin}/?invite_token=${encodeURIComponent(inviteToken)}&invite_email=${encodeURIComponent(email)}`;
-
-    let mailSent = true;
     try {
-      const otpRes = await _kivoClient.auth.signInWithOtp({
-        email: email,
-        options: {
-          emailRedirectTo: magicRedirectUrl,
-          shouldCreateUser: true,
-          data: { invite_token: inviteToken, invited_by: user.email }
-        }
-      });
-      if (otpRes && otpRes.error) {
-        mailSent = false;
-        console.warn('[Team] Envoi du lien magique impossible :', otpRes.error.message);
+      const token = await this._getAuthAccessToken();
+      if (!token) {
+        showError("Votre session a expiré. Reconnectez-vous puis réessayez.");
+        return;
       }
+
+      const res = await fetch('/api/team/invite', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const messages = {
+          NOT_AUTHENTICATED: "Votre session a expiré. Reconnectez-vous puis réessayez.",
+          TEAM_MEMBER: "Seul le propriétaire de l'entreprise peut inviter des membres.",
+          PLAN_BUSINESS_REQUIRED: "Les invitations d'équipe sont réservées au forfait Business actif.",
+          SEATS_FULL: `Tous vos ${data.totalSeats || 5} sièges sont déjà occupés. Ajoutez un siège supplémentaire pour inviter ce collaborateur.`,
+          ALREADY_MEMBER: "Ce collaborateur fait déjà partie de votre équipe.",
+          EMAIL_INVALIDE: "Veuillez saisir une adresse e-mail valide.",
+          SERVICE_ROLE_INVALID: "La configuration serveur est incomplète (clé Supabase). Contactez le support KIVO.",
+          INVITATION_ECHOUEE: "L'invitation n'a pas pu être enregistrée. Réessayez dans un instant.",
+          APP_URL_MISSING: "La configuration du serveur est incomplète. Contactez le support KIVO."
+        };
+        showError(messages[data.error] || data.message || "L'invitation n'a pas pu être créée. Réessayez.");
+        return;
+      }
+
+      this._lastInviteUrl = data.inviteUrl;
+
+      // Afficher la section de succès avec le lien d'invitation
+      const formBody = document.getElementById('invite-form-body');
+      const successBody = document.getElementById('invite-success-body');
+      const linkInput = document.getElementById('invite-success-link');
+      const subtitleEl = document.getElementById('invite-success-subtitle');
+
+      if (formBody) formBody.style.display = 'none';
+      if (successBody) successBody.style.display = 'block';
+      if (linkInput) linkInput.value = data.inviteUrl || '';
+      if (subtitleEl) {
+        subtitleEl.textContent = data.emailSent
+          ? `Un e-mail d'invitation a été envoyé à ${email}. Vous pouvez aussi copier ce lien.`
+          : `L'invitation est créée pour ${email}. L'envoi automatique d'e-mail n'est pas encore configuré : partagez ce lien par WhatsApp ou copiez-le.`;
+      }
+
+      this.showToast(
+        data.emailSent ? `Invitation envoyée à ${email}.` : `Invitation créée pour ${email}.`,
+        'success'
+      );
+
+      // Rafraîchir la liste et la vue équipe
+      await this.loadTeamMembers();
+      this.renderTeam();
     } catch (err) {
-      mailSent = false;
-      console.warn('[Team] Envoi du lien magique exception :', err && err.message);
+      console.error('[Team] Erreur invitation:', err);
+      showError("Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.");
+    } finally {
+      if (sendBtn) sendBtn.disabled = wasSendBtnDisabled;
+      if (btnText) btnText.textContent = "Envoyer l'invitation";
+      if (btnSpinner) btnSpinner.style.display = 'none';
     }
-
-    // Rétablir le bouton
-    if (sendBtn) sendBtn.disabled = false;
-    if (btnText) btnText.textContent = "Envoyer l'invitation";
-    if (btnSpinner) btnSpinner.style.display = 'none';
-
-    // Afficher la section de succès avec le lien d'invitation
-    const formBody = document.getElementById('invite-form-body');
-    const successBody = document.getElementById('invite-success-body');
-    const linkInput = document.getElementById('invite-success-link');
-    const subtitleEl = document.getElementById('invite-success-subtitle');
-    
-    if (formBody) formBody.style.display = 'none';
-    if (successBody) successBody.style.display = 'block';
-    if (linkInput) linkInput.value = acceptUrl;
-    if (subtitleEl) {
-      subtitleEl.textContent = mailSent
-        ? `Un e-mail d'invitation a été envoyé à ${email}. Vous pouvez aussi copier ce lien.`
-        : `L'invitation est créée pour ${email}. L'e-mail n'a pas pu être envoyé : transmettez ce lien.`;
-    }
-
-    this.showToast(`Invitation créée pour ${email}.`, 'success');
-
-    // Rafraîchir la liste et la vue équipe
-    await this.loadTeamMembers();
-    this.renderTeam();
   },
 
   copyInviteLink: function () {

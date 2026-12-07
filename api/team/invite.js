@@ -1,0 +1,184 @@
+/**
+ * KIVO MATIQUE — Création et envoi d'une invitation d'équipe (/api/team/invite)
+ *
+ * Remplace l'ancien flux (insertion côté navigateur + e-mail générique Supabase).
+ * Avantages :
+ *  - l'invitation est créée côté serveur (service role) : le jeton existe
+ *    forcément quand le lien est ouvert ;
+ *  - l'e-mail est designé et rédigé en français (Resend ou Brevo) ;
+ *  - si aucun fournisseur n'est configuré, on ne spamme pas l'invité avec
+ *    l'e-mail générique de Supabase : le lien est renvoyé pour partage.
+ */
+
+const crypto = require('crypto');
+const { authenticateUser, supabaseFetch, getServiceKeyRole } = require('../_lib/supabase');
+const { getUserSubscription, countTeamMembers } = require('../_lib/quota');
+const { sendInvitationEmail } = require('../_lib/mailer');
+
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Méthode non autorisée' });
+  }
+
+  const serviceKeyRole = getServiceKeyRole(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  if (serviceKeyRole === 'missing' || serviceKeyRole === 'anon') {
+    console.error('[Team Invite] SUPABASE_SERVICE_ROLE_KEY invalide (rôle:', serviceKeyRole + ')');
+    return res.status(500).json({
+      error: 'SERVICE_ROLE_INVALID',
+      message: 'La clé Supabase du serveur n\'est pas une clé service_role.'
+    });
+  }
+
+  const auth = await authenticateUser(req);
+  if (!auth || !auth.user) {
+    return res.status(401).json({ error: 'NOT_AUTHENTICATED' });
+  }
+
+  const userId = auth.user.id;
+  const email = normalizeEmail(req.body && req.body.email);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'EMAIL_INVALIDE' });
+  }
+
+  // Un membre d'équipe ne gère pas les invitations : c'est le propriétaire.
+  try {
+    const memRes = await supabaseFetch(
+      `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id`
+    );
+    if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
+      return res.status(403).json({ error: 'TEAM_MEMBER' });
+    }
+  } catch (_) {}
+
+  // Le propriétaire doit avoir un forfait Business actif.
+  const subscription = await getUserSubscription(userId);
+  if (subscription.planId !== 'business' || subscription.isExpired) {
+    return res.status(403).json({ error: 'PLAN_BUSINESS_REQUIRED' });
+  }
+
+  // Récupère le nom de l'entreprise et du propriétaire pour l'e-mail.
+  let settings = null;
+  try {
+    const bRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=company_name,owner,email`
+    );
+    if (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) settings = bRes.data[0];
+  } catch (_) {}
+  const companyName = (settings && (settings.company_name || settings.owner)) || 'votre entreprise';
+  const ownerName = (settings && (settings.owner || settings.company_name)) || auth.user.email || 'Votre direction';
+
+  // Invitation existante pour cette adresse ?
+  let existing = null;
+  try {
+    const dupRes = await supabaseFetch(
+      `/team_members?user_id=eq.${encodeURIComponent(userId)}&email=ilike.${encodeURIComponent(email)}&limit=1&select=id,email,status,invite_token`
+    );
+    if (dupRes.status === 200 && Array.isArray(dupRes.data) && dupRes.data[0]) existing = dupRes.data[0];
+  } catch (_) {}
+
+  if (existing && existing.status === 'active') {
+    return res.status(409).json({ error: 'ALREADY_MEMBER' });
+  }
+
+  let token = crypto.randomUUID();
+  let memberRow = null;
+
+  if (existing && existing.status === 'pending') {
+    // Renvoi : on renouvelle le jeton pour invalider l'ancien lien.
+    const patchRes = await supabaseFetch(
+      `/team_members?id=eq.${encodeURIComponent(existing.id)}&status=eq.pending`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          invite_token: token,
+          invited_at: new Date().toISOString(),
+          name: email.split('@')[0]
+        }
+      }
+    );
+    if (patchRes.status === 401 || patchRes.status === 403) {
+      return res.status(500).json({ error: 'SERVICE_ROLE_INVALID' });
+    }
+    if (patchRes.status < 200 || patchRes.status >= 300 || !Array.isArray(patchRes.data) || !patchRes.data[0]) {
+      console.error('[Team Invite] Échec mise à jour invitation:', patchRes.status, JSON.stringify(patchRes.data || {}));
+      return res.status(500).json({ error: 'INVITATION_ECHOUEE' });
+    }
+    memberRow = patchRes.data[0];
+  } else {
+    // Nouvelle invitation : vérifie qu'il reste un siège.
+    const occupied = await countTeamMembers(userId);
+    const totalSeats = 5 + (subscription.extraSeats || 0);
+    if (occupied >= totalSeats) {
+      return res.status(403).json({
+        error: 'SEATS_FULL',
+        totalSeats,
+        occupied
+      });
+    }
+
+    const insertRes = await supabaseFetch('/team_members', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        email,
+        role: 'membre',
+        name: email.split('@')[0],
+        status: 'pending',
+        invite_token: token,
+        invited_at: new Date().toISOString()
+      }
+    });
+
+    if (insertRes.status === 401 || insertRes.status === 403) {
+      console.error('[Team Invite] Insertion refusée (clé service invalide?):', insertRes.status, JSON.stringify(insertRes.data || {}));
+      return res.status(500).json({ error: 'SERVICE_ROLE_INVALID' });
+    }
+    if (insertRes.status < 200 || insertRes.status >= 300 || !Array.isArray(insertRes.data) || !insertRes.data[0]) {
+      console.error('[Team Invite] Échec création invitation:', insertRes.status, JSON.stringify(insertRes.data || {}));
+      return res.status(500).json({ error: 'INVITATION_ECHOUEE' });
+    }
+    memberRow = insertRes.data[0];
+  }
+
+  // Lien d'acceptation. APP_URL est la source fiable ; sinon on déduit l'hôte.
+  let appUrl = '';
+  if (process.env.APP_URL) {
+    appUrl = process.env.APP_URL.trim().replace(/\/+$/, '');
+  } else if (req.headers && req.headers.host) {
+    appUrl = `https://${req.headers.host}`;
+  }
+  if (!appUrl) {
+    return res.status(500).json({ error: 'APP_URL_MISSING' });
+  }
+
+  const inviteUrl = `${appUrl}/accept-invite.html?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+
+  let mail = { sent: false, reason: 'NOT_CONFIGURED' };
+  try {
+    mail = await sendInvitationEmail({
+      to: email,
+      ownerName,
+      companyName,
+      inviteUrl
+    });
+  } catch (err) {
+    console.error('[Team Invite] Erreur d\'envoi e-mail:', err && err.message);
+    mail = { sent: false, reason: 'PROVIDER_ERROR' };
+  }
+
+  return res.status(200).json({
+    success: true,
+    inviteUrl,
+    emailSent: !!mail.sent,
+    provider: mail.provider || null,
+    emailReason: mail.sent ? null : (mail.reason || 'NOT_CONFIGURED'),
+    companyName
+  });
+};

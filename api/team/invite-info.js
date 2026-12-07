@@ -19,6 +19,10 @@ module.exports = async function handler(req, res) {
   const inviteRes = await supabaseFetch(
     `/team_members?invite_token=eq.${encodeURIComponent(token)}&limit=1&select=id,email,role,status,user_id`
   );
+  if (inviteRes.status === 401 || inviteRes.status === 403) {
+    console.error('[Team Invite Info] Lecture refusée (clé service invalide?):', inviteRes.status);
+    return res.status(500).json({ valid: false, error: 'SERVICE_ROLE_INVALID' });
+  }
   if (inviteRes.status !== 200 || !Array.isArray(inviteRes.data) || inviteRes.data.length === 0) {
     return res.status(404).json({ valid: false, error: 'INVITATION_INTROUVABLE' });
   }
