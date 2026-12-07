@@ -44,7 +44,49 @@ module.exports = async function handler(req, res) {
   } catch (_) { }
 
   const { planId, cycle, forceNew } = req.body || {};
-  const price = getServerPrice(planId, cycle);
+  const requestedPlanId = String(planId || '').toLowerCase().trim();
+  const isSeatPurchase = requestedPlanId === 'seat';
+
+  // Abonnement courant : sert à valider l'achat de siège et à facturer les
+  // sièges déjà actifs lors d'un renouvellement Business.
+  let subscription = null;
+  try {
+    subscription = await getUserSubscription(userId);
+  } catch (_) { }
+
+  if (isSeatPurchase) {
+    if (!subscription || subscription.planId !== 'business' || subscription.isExpired) {
+      return res.status(400).json({
+        error: 'L\'ajout d\'un siège supplémentaire est réservé à un forfait Business actif.'
+      });
+    }
+    // Le siège est facturé au rythme de l'abonnement en cours (mensuel/annuel).
+    // On vérifie la colonne AVANT tout encaissement : un paiement débité sans
+    // pouvoir enregistrer le siège serait impossible à réconcilier.
+    const seatColRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&limit=1&select=extra_seats`
+    );
+    if (seatColRes.status !== 200) {
+      console.error('[SasPay Create] Colonne extra_seats indisponible:', seatColRes.status, JSON.stringify(seatColRes.data || {}));
+      return res.status(500).json({
+        error: 'La configuration des sièges supplémentaires n\'est pas prête sur le serveur. Exécutez SEATS_SASPAY_FIX.sql dans Supabase puis réessayez.'
+      });
+    }
+  }
+
+  const billingCycle = isSeatPurchase
+    ? (subscription && subscription.cycle === 'annual' ? 'annual' : 'monthly')
+    : cycle;
+
+  // Renouvellement Business : les sièges supplémentaires déjà actifs sont
+  // facturés en même temps que le forfait (1 500 FCFA/mois ou 14 400 FCFA/an
+  // par siège, selon le cycle).
+  const extraSeatsToBill = (!isSeatPurchase && requestedPlanId === 'business' &&
+    subscription && subscription.planId === 'business' && !subscription.isExpired)
+    ? Math.max(0, parseInt(subscription.extraSeats || 0, 10) || 0)
+    : 0;
+
+  const price = getServerPrice(isSeatPurchase ? 'seat' : requestedPlanId, billingCycle, extraSeatsToBill);
   if (!price) {
     return res.status(400).json({ error: 'Forfait ou période invalide.' });
   }
@@ -81,9 +123,8 @@ module.exports = async function handler(req, res) {
   // renouvellement). Seule une rétrogradation Business -> Pro pendant une période
   // active est refusée, avec la date exacte de fin pour éviter un double paiement.
   try {
-    const sub = await getUserSubscription(userId);
-    if (sub.planId === 'business' && !sub.isExpired && price.planId === 'pro') {
-      const end = sub.periodEnd ? new Date(sub.periodEnd) : null;
+    if (subscription && subscription.planId === 'business' && !subscription.isExpired && price.planId === 'pro') {
+      const end = subscription.periodEnd ? new Date(subscription.periodEnd) : null;
       const endLabel = (end && !isNaN(end.getTime()))
         ? end.toLocaleDateString('fr-FR')
         : 'la fin de votre période actuelle';
@@ -94,8 +135,8 @@ module.exports = async function handler(req, res) {
   } catch (_) { }
 
   // La table subscription_payments utilise les valeurs historiques :
-  // plan = 'Pro' | 'Business' et cycle = 'monthly' | 'yearly'.
-  const dbPlan = price.planId === 'business' ? 'Business' : 'Pro';
+  // plan = 'Pro' | 'Business' | 'Seat' et cycle = 'monthly' | 'yearly'.
+  const dbPlan = isSeatPurchase ? 'Seat' : (price.planId === 'business' ? 'Business' : 'Pro');
   const dbCycle = price.cycle === 'annual' ? 'yearly' : 'monthly';
 
   // Réutiliser un paiement pending de moins de 10 minutes pour le même forfait
@@ -153,19 +194,27 @@ module.exports = async function handler(req, res) {
 
   try {
     const cycleLabel = price.cycle === 'annual' ? 'Annuel' : 'Mensuel';
+    const seatSuffix = (!isSeatPurchase && price.extraSeats > 0)
+      ? ` + ${price.extraSeats} siège${price.extraSeats > 1 ? 's' : ''} supplémentaire${price.extraSeats > 1 ? 's' : ''}`
+      : '';
+    const description = isSeatPurchase
+      ? `KIVO MATIQUE — Siège supplémentaire Business (${cycleLabel})`
+      : `KIVO MATIQUE — Forfait ${price.label} (${cycleLabel})${seatSuffix}`;
+
     const session = await createCheckoutSession({
       amount: price.amountStr,
       currency: price.currency,
       country: 'CG',
       customer_email: userEmail,
       customer_name: customerName,
-      description: `KIVO MATIQUE — Forfait ${price.label} (${cycleLabel})`,
+      description,
       return_url: `${appUrl}/?ref=${encodeURIComponent(paymentId)}#subscription-return`,
       metadata: {
         payment_ref: paymentId,
         user_id: userId,
-        plan: price.planId,
-        cycle: price.cycle
+        plan: isSeatPurchase ? 'seat' : price.planId,
+        cycle: price.cycle,
+        extra_seats: price.extraSeats || 0
       },
       fee_charge_mode: feeMode
     }, paymentId);

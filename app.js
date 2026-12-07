@@ -328,12 +328,13 @@ window.KivoApp = {
     this.openModal('modal-upgrade-prompt');
   },
 
-  /** Ouvre WhatsApp pour demander un siège Business supplémentaire (fallback) */
+  /** Alternative EXPLICITE au paiement en ligne : support WhatsApp (jamais automatique) */
   requestAdditionalSeatWhatsApp: function () {
     const biz   = (this.state && this.state.business) || {};
     const owner = biz.owner || biz.name || 'Client Business';
     const email = (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '') || biz.email || '';
-    const msg   = encodeURIComponent(`Bonjour KIVO MATIQUE ! Je suis ${owner} (${email}), abonné au forfait Business (5 sièges). Tous mes sièges sont occupés et je souhaite commander un siège supplémentaire (+1 500 FCFA/mois). Pouvez-vous m'aider ?`);
+    const extra = Math.max(0, parseInt(biz.extraSeats || 0, 10) || 0);
+    const msg   = encodeURIComponent(`Bonjour KIVO MATIQUE ! Je suis ${owner} (${email}), abonné au forfait Business. Je souhaite ajouter un siège supplémentaire (+1 500 FCFA/mois)${extra > 0 ? ` — j'ai déjà ${extra} siège(s) supplémentaire(s)` : ''}. Pouvez-vous m'aider ?`);
     window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
   },
 
@@ -349,126 +350,129 @@ window.KivoApp = {
     window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
   },
 
-  /** Ouvre la modale de paiement pour ajouter un siège supplémentaire */
+  /** Ouvre la modale de paiement SasPay pour ajouter un siège supplémentaire */
   openAddSeatModal: function () {
-    // Réinitialiser la modale à l'étape 1
-    const stepMethod  = document.getElementById('add-seat-step-method');
-    const stepConfirm = document.getElementById('add-seat-step-confirm');
-    const stepSuccess = document.getElementById('add-seat-step-success');
-    if (stepMethod)  stepMethod.style.display  = '';
-    if (stepConfirm) stepConfirm.style.display = 'none';
-    if (stepSuccess) stepSuccess.style.display = 'none';
-    // Réinitialiser sélection bouton
-    document.querySelectorAll('.add-seat-method-btn').forEach(function(b) {
-      b.style.borderColor = 'var(--border-color,#E5E7EB)';
-      b.style.background  = 'var(--bg-card,#fff)';
-    });
-    const phoneInput = document.getElementById('add-seat-phone-input');
-    if (phoneInput) phoneInput.value = '';
-    this.openModal('modal-add-seat');
-  },
-
-  /** Sélectionne le moyen de paiement pour le siège */
-  selectSeatPayMethod: function (method) {
-    this._seatPayMethod = method;
-    // Highlight sélectionné
-    document.querySelectorAll('.add-seat-method-btn').forEach(function(b) {
-      const isSelected = b.dataset.method === method;
-      b.style.borderColor = isSelected ? 'var(--primary,#4F46E5)' : 'var(--border-color,#E5E7EB)';
-      b.style.background  = isSelected ? 'var(--primary-lightest,#EEF2FF)' : 'var(--bg-card,#fff)';
-    });
-    // Passer à l'étape 2
-    const stepMethod  = document.getElementById('add-seat-step-method');
-    const stepConfirm = document.getElementById('add-seat-step-confirm');
-    if (stepMethod)  stepMethod.style.display  = 'none';
-    if (stepConfirm) stepConfirm.style.display = '';
-    // Label adaptatif
-    const labelEl = document.getElementById('add-seat-input-label');
-    const phoneInput = document.getElementById('add-seat-phone-input');
-    if (method === 'stripe') {
-      if (labelEl)     labelEl.textContent  = 'Numéro de carte bancaire';
-      if (phoneInput)  phoneInput.placeholder = '4242 4242 4242 4242';
-      if (phoneInput)  phoneInput.type = 'text';
-    } else {
-      const labels = { wave: 'Numéro Wave', orange: 'Numéro Orange Money', mtn: 'Numéro MTN MoMo' };
-      if (labelEl)     labelEl.textContent  = labels[method] || 'Numéro Mobile Money';
-      if (phoneInput)  phoneInput.placeholder = '+221 77 000 00 00';
-      if (phoneInput)  phoneInput.type = 'tel';
-    }
-  },
-
-  /** Retour à l'étape 1 (choix méthode) */
-  backToSeatMethod: function () {
-    const stepMethod  = document.getElementById('add-seat-step-method');
-    const stepConfirm = document.getElementById('add-seat-step-confirm');
-    if (stepMethod)  stepMethod.style.display  = '';
-    if (stepConfirm) stepConfirm.style.display = 'none';
-  },
-
-  /** Confirme le paiement du siège et active le siège automatiquement */
-  confirmSeatPayment: function () {
-    const phoneInput = document.getElementById('add-seat-phone-input');
-    const value = phoneInput ? phoneInput.value.trim() : '';
-    if (!value) {
-      this.showToast('Veuillez saisir votre numéro de paiement.', 'error');
-      if (phoneInput) phoneInput.focus();
+    if (this.isTeamMember()) {
+      this.showToast('L\'abonnement et les sièges sont gérés par le propriétaire de l\'entreprise.', 'info');
       return;
     }
-    const btn = document.querySelector('#add-seat-step-confirm .btn-primary');
-    if (btn) { btn.disabled = true; btn.textContent = 'Traitement en cours…'; }
 
-    const self = this;
-    // Simulation du délai de confirmation paiement (2s) → activation automatique du siège
-    setTimeout(function() {
-      // Activer le siège : incrémenter le compteur de sièges dans l'état
-      if (!self.state.business) self.state.business = {};
-      const currentExtra = parseInt(self.state.business.extraSeats || 0, 10);
-      self.state.business.extraSeats = currentExtra + 1;
-      self.saveState();
+    const biz = (this.state && this.state.business) || {};
+    const cycle = String(biz.subscriptionCycle || 'monthly').toLowerCase() === 'annual' ? 'annual' : 'monthly';
+    const plansMod = window.KivoPlans;
+    const bizPlan = plansMod ? plansMod.getPlan('business') : null;
+    const seatAmount = cycle === 'annual'
+      ? Number((bizPlan && bizPlan.pricing && bizPlan.pricing.extraSeatAnnual) || 14400)
+      : Number((bizPlan && bizPlan.pricing && bizPlan.pricing.extraSeatMonthly) || 1500);
+    const seatLabel = seatAmount.toLocaleString('fr-FR') + ' FCFA';
+    const periodLabel = cycle === 'annual' ? ' / an' : ' / mois';
 
-      // Mettre à jour le compteur affiché
-      const members = self._teamMembers || (self.state.business && self.state.business.teamMembers) || [];
-      const totalOccupied = 1 + members.length;
-      const totalSeats = 5 + self.state.business.extraSeats;
-      const badgeEl = document.getElementById('invite-seats-badge');
-      if (badgeEl) {
-        badgeEl.textContent = totalOccupied + ' / ' + totalSeats + ' sièges';
-        badgeEl.style.background = '#F1F5F9';
-        badgeEl.style.color = '#334155';
+    const amountEl = document.getElementById('add-seat-amount');
+    const periodEl = document.getElementById('add-seat-period');
+    const badgeEl = document.getElementById('add-seat-cycle-badge');
+    const payBtn = document.getElementById('btn-add-seat-pay');
+    if (amountEl) amountEl.textContent = seatLabel;
+    if (periodEl) periodEl.textContent = periodLabel;
+    if (badgeEl) badgeEl.textContent = cycle === 'annual' ? 'Paiement pour 12 mois' : 'Paiement pour 1 mois';
+    if (payBtn) {
+      payBtn.disabled = false;
+      payBtn.textContent = `Payer ${seatLabel} avec SasPay`;
+    }
+
+    this.openModal('modal-add-seat');
+    // Rafraîchit l'état du paiement en arrière-plan (sans bloquer l'ouverture).
+    this._refreshSasPayConfig();
+  },
+
+  /** Lance un vrai paiement SasPay pour un siège supplémentaire */
+  startSeatPayment: async function () {
+    if (this.isTeamMember()) {
+      this.showToast('Les sièges sont gérés par le propriétaire de l\'entreprise.', 'info');
+      return;
+    }
+
+    const planInfo = this.getPlan();
+    if (!planInfo.isBusiness || planInfo.isExpired) {
+      this.showToast('L\'ajout d\'un siège est réservé à un forfait Business actif.', 'warning', 7000);
+      return;
+    }
+
+    const btn = document.getElementById('btn-add-seat-pay');
+    const originalText = btn ? btn.textContent : '';
+    const setBtn = (text, disabled) => {
+      if (!btn) return;
+      btn.disabled = !!disabled;
+      if (text) btn.textContent = text;
+    };
+
+    const token = await this._getAuthAccessToken();
+    if (!token) {
+      this.showToast('Veuillez vous connecter pour ajouter un siège.', 'warning');
+      this.navigate('auth');
+      return;
+    }
+
+    if (!this._saspayEnabled) {
+      await this._refreshSasPayConfig();
+    }
+    if (!this._saspayEnabled) {
+      const disabledMessages = {
+        SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
+        SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
+        SASPAY_KEY_INVALID: 'La clé de paiement SasPay est invalide ou révoquée. Contactez le support KIVO.',
+        EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.',
+        COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
+      };
+      const msg = disabledMessages[this._saspayReason] || 'Le paiement en ligne est momentanément indisponible. Réessayez dans un instant.';
+      this.showToast(msg, 'error', 8000);
+      return;
+    }
+
+    setBtn('Connexion à SasPay…', true);
+    let isRedirecting = false;
+    let errorText = '';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+
+    try {
+      this.showToast('Préparation du paiement du siège…', 'info');
+      const res = await fetch('/api/payments/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ planId: 'seat', forceNew: true }),
+        signal: controller.signal
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.checkoutUrl) {
+        errorText = data.error || `Impossible de démarrer le paiement (HTTP ${res.status}).`;
+        console.error('[SasPay] Achat de siège échoué :', res.status, data);
+        this.showToast(errorText, 'error', 8000);
+        return;
       }
-      const seatsEl = document.getElementById('team-kpi-seats');
-      if (seatsEl) seatsEl.innerHTML = totalOccupied + ' <span style="font-size:1rem;color:var(--text-muted);font-weight:normal;">/ ' + totalSeats + ' (Plan Business)</span>';
 
-      // Masquer la bannière limite si le plafond n'est plus atteint
-      const limitBanner = document.getElementById('invite-seats-limit-banner');
-      if (limitBanner && totalOccupied < totalSeats) limitBanner.style.display = 'none';
-
-      // Réactiver le formulaire d'invitation
-      const sendBtn = document.getElementById('btn-send-member-invite');
-      if (sendBtn) {
-        sendBtn.disabled = false;
-        sendBtn.style.opacity = '1';
-        sendBtn.style.cursor = 'pointer';
+      isRedirecting = true;
+      setBtn('Redirection vers SasPay…', true);
+      window.location.href = data.checkoutUrl;
+    } catch (err) {
+      const isTimeout = err && err.name === 'AbortError';
+      errorText = isTimeout
+        ? 'Le serveur de paiement ne répond pas. Réessayez dans un instant.'
+        : 'Impossible de joindre le serveur de paiement. Veuillez réessayer.';
+      console.error('[SasPay] Erreur achat de siège :', err);
+      this.showToast(errorText, 'error', 8000);
+    } finally {
+      clearTimeout(timeoutId);
+      if (!isRedirecting) {
+        setBtn(originalText, false);
+        if (errorText) {
+          setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = originalText; } }, 8000);
+        }
       }
-      const emailInput = document.getElementById('invite-member-email');
-      if (emailInput) {
-        emailInput.disabled = false;
-      }
-
-      // Re-rendre la vue équipe pour mettre à jour tous les éléments
-      if (typeof self.renderTeam === 'function') {
-        self.renderTeam();
-      }
-
-      self.showToast('Nouveau siège activé avec succès !', 'success');
-
-      // Afficher l'étape succès
-      const stepConfirm = document.getElementById('add-seat-step-confirm');
-      const stepSuccess = document.getElementById('add-seat-step-success');
-      if (stepConfirm) stepConfirm.style.display = 'none';
-      if (stepSuccess) stepSuccess.style.display = '';
-      if (btn) { btn.disabled = false; btn.textContent = 'Payer 1 500 FCFA et activer le siège'; }
-    }, 2000);
+    }
   },
 
   updatePlanUsageBadge: function () {
@@ -14915,6 +14919,7 @@ window.KivoApp = {
 
     const cycle = this._currentPricingCycle || 'monthly';
     const capPlan = targetPlan === 'business' ? 'Business' : 'Pro';
+    const extraSeats = Math.max(0, parseInt((biz && biz.extraSeats) || 0, 10) || 0);
 
     const token = await this._getAuthAccessToken();
     if (!token) {
@@ -14964,7 +14969,12 @@ window.KivoApp = {
     const timeoutId = setTimeout(() => controller.abort(), 25000);
 
     try {
-      this.showToast('Préparation de votre session de paiement sécurisée…', 'info');
+      this.showToast(
+        (isRenewal && targetPlan === 'business' && extraSeats > 0)
+          ? `Renouvellement Business incluant ${extraSeats} siège${extraSeats > 1 ? 's' : ''} supplémentaire${extraSeats > 1 ? 's' : ''}…`
+          : 'Préparation de votre session de paiement sécurisée…',
+        'info'
+      );
 
       const res = await fetch('/api/payments/create', {
         method: 'POST',
@@ -15089,6 +15099,20 @@ window.KivoApp = {
           if (typeof this.syncFromSupabase === 'function') {
             await this.syncFromSupabase();
           }
+
+          if (data.kind === 'seat') {
+            const extra = Number(data.extraSeats || 0);
+            const total = 5 + extra;
+            renderScreen(
+              'Siège supplémentaire ajouté !',
+              `Votre forfait Business compte désormais ${total} sièges (5 inclus + ${extra} supplémentaire${extra > 1 ? 's' : ''}).`,
+              '#D1FAE5',
+              '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
+              `<button class="btn btn-primary" onclick="KivoApp.navigate('team')">Retour à l'équipe</button>`
+            );
+            return;
+          }
+
           const rawEnd = data.periodEnd || (this.state && this.state.business && (this.state.business.plan_expires_at || this.state.business.plan_period_end));
           let dateFormatted = '';
           if (rawEnd) {
@@ -15156,6 +15180,11 @@ window.KivoApp = {
       const data = await res.json().catch(() => ({}));
       if (data.status === 'SUCCESS') {
         if (typeof this.syncFromSupabase === 'function') await this.syncFromSupabase();
+        if (data.kind === 'seat') {
+          this.showToast('Siège supplémentaire ajouté !', 'success');
+          this.navigate('team');
+          return;
+        }
         this.showToast('Votre forfait est désormais actif !', 'success');
         this.navigate('dashboard');
       } else if (data.status === 'FAILED') {

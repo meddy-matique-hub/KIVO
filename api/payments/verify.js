@@ -34,15 +34,29 @@ module.exports = async function handler(req, res) {
 
   const payment = pRes.data[0];
   const currentStatus = String(payment.status || '').toLowerCase();
+  const isSeat = String(payment.plan || '').toLowerCase().trim() === 'seat';
 
-  if (currentStatus === 'succeeded' || currentStatus === 'success') {
+  const buildSuccessPayload = async () => {
+    if (isSeat) {
+      const sRes = await supabaseFetch(
+        `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=extra_seats`
+      );
+      const extraSeats = (sRes.status === 200 && Array.isArray(sRes.data) && sRes.data[0])
+        ? (parseInt(sRes.data[0].extra_seats || 0, 10) || 0)
+        : null;
+      return { status: 'SUCCESS', kind: 'seat', extraSeats };
+    }
     const bRes = await supabaseFetch(
       `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=plan_expires_at,plan_period_end`
     );
     const periodEnd = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0])
       ? (bRes.data[0].plan_expires_at || bRes.data[0].plan_period_end || null)
       : null;
-    return res.status(200).json({ status: 'SUCCESS', periodEnd });
+    return { status: 'SUCCESS', kind: 'subscription', periodEnd };
+  };
+
+  if (currentStatus === 'succeeded' || currentStatus === 'success') {
+    return res.status(200).json(await buildSuccessPayload());
   }
 
   if (currentStatus === 'failed') {
@@ -61,13 +75,7 @@ module.exports = async function handler(req, res) {
   const result = await verifyAndFulfillPayment(payment, supabaseFetch);
 
   if (result.outcome === 'SUCCESS') {
-    const bRes = await supabaseFetch(
-      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=plan_expires_at,plan_period_end`
-    );
-    const periodEnd = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0])
-      ? (bRes.data[0].plan_expires_at || bRes.data[0].plan_period_end || null)
-      : null;
-    return res.status(200).json({ status: 'SUCCESS', periodEnd });
+    return res.status(200).json(await buildSuccessPayload());
   }
 
   return res.status(200).json({ status: result.outcome });

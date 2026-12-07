@@ -21,6 +21,12 @@ const SERVER_PRICES = {
     monthly: '9990.00',
     annual: '95880.00',
     label: 'Business'
+  },
+  // Siège supplémentaire Business : facturé au même rythme que l'abonnement.
+  seat: {
+    monthly: '1500.00',
+    annual: '14400.00',
+    label: 'Siège supplémentaire'
   }
 };
 
@@ -99,15 +105,27 @@ function getApiKeyInfo(raw) {
   };
 }
 
-function getServerPrice(planId, cycle) {
+function getServerPrice(planId, cycle, extraSeats = 0) {
   const p = String(planId || '').toLowerCase().trim();
   const c = cycle === 'annual' ? 'annual' : (cycle === 'monthly' ? 'monthly' : null);
   if (!SERVER_PRICES[p] || !c) return null;
+
+  const baseAmount = Number(SERVER_PRICES[p][c]);
+  const seats = Math.max(0, parseInt(extraSeats, 10) || 0);
+  // Les sièges supplémentaires ne concernent que le forfait Business. Un achat
+  // de siège unitaire n'inclut évidemment aucun autre siège.
+  const billableSeats = (p === 'business') ? seats : 0;
+  const seatAmount = billableSeats * Number(SERVER_PRICES.seat[c]);
+  const total = baseAmount + seatAmount;
+
   return {
     planId: p,
     cycle: c,
-    amountStr: SERVER_PRICES[p][c],
-    amountNum: Number(SERVER_PRICES[p][c]),
+    amountStr: total.toFixed(2),
+    amountNum: total,
+    baseAmountNum: baseAmount,
+    extraSeats: billableSeats,
+    seatAmountNum: seatAmount,
     currency: 'XAF',
     label: SERVER_PRICES[p].label
   };
@@ -281,36 +299,15 @@ function verifyWebhookSignature(rawBodyBuffer, signatureHeader, timestampHeader)
  * L'opération est idempotente : le paiement n'est marqué « succeeded » que
  * s'il était encore « pending ».
  */
-async function activateSubscriptionPayment(paymentRow, providerPaymentId, charged, net, supabaseFetch) {
-  if (!paymentRow || !paymentRow.id || !paymentRow.user_id) {
-    return { outcome: 'FAILED' };
-  }
-
+/**
+ * Verrou idempotent d'un paiement : pending -> succeeded.
+ * Le paiement n'est marqué « succeeded » que s'il était encore « pending »,
+ * ce qui garantit qu'un webhook et une vérification simultanés ne peuvent
+ * pas activer deux fois le même achat.
+ */
+async function claimPendingPayment(paymentRow, providerPaymentId, charged, net, now, supabaseFetch) {
   const paymentId = paymentRow.id;
-  const userId = paymentRow.user_id;
-  const planId = plansConfig.normalizePlanId(paymentRow.plan);
-  const rawCycle = String(paymentRow.cycle || '').toLowerCase();
-  const cycle = (rawCycle === 'yearly' || rawCycle === 'annual') ? 'annual' : 'monthly';
 
-  if (planId === 'gratuit') {
-    return { outcome: 'FAILED' };
-  }
-
-  // 1) Lire les réglages existants (avant le verrou pour pouvoir détecter
-  //    une activation déjà faite lors d'un appel précédent).
-  const bRes = await supabaseFetch(
-    `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`
-  );
-  const settings = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) ? bRes.data[0] : null;
-
-  const now = new Date();
-  const currentPlan = plansConfig.normalizePlanId(settings && (settings.current_plan || settings.subscription_tier));
-  const currentEndRaw = settings && (settings.plan_expires_at || settings.plan_period_end);
-  const currentEnd = currentEndRaw ? new Date(currentEndRaw) : null;
-  const alreadyActiveForThisPlan = currentPlan === planId &&
-    currentEnd && !isNaN(currentEnd.getTime()) && currentEnd > now;
-
-  // 2) Verrou idempotent : pending -> succeeded
   const claimBody = {
     status: 'succeeded',
     provider_payment_id: providerPaymentId ? String(providerPaymentId) : null,
@@ -358,21 +355,121 @@ async function activateSubscriptionPayment(paymentRow, providerPaymentId, charge
   const claimed = claimRes.status >= 200 && claimRes.status < 300 &&
     Array.isArray(claimRes.data) && claimRes.data.length > 0;
 
+  if (claimed) {
+    return { claimed: true, status: 'succeeded' };
+  }
+
+  // Déjà traité par un webhook / un autre appel : relire le statut réel.
+  const checkRes = await supabaseFetch(
+    `/subscription_payments?id=eq.${encodeURIComponent(paymentId)}&select=status&limit=1`
+  );
+  const status = (checkRes.status === 200 && Array.isArray(checkRes.data) && checkRes.data[0])
+    ? String(checkRes.data[0].status || '').toLowerCase()
+    : '';
+
+  return { claimed: false, status };
+}
+
+/**
+ * Active un achat de siège supplémentaire : incrémente extra_seats sur le
+ * compte Business du propriétaire. Idempotent grâce au verrou paiement.
+ */
+async function activateSeatPayment(paymentRow, providerPaymentId, charged, net, supabaseFetch) {
+  const now = new Date();
+  const claim = await claimPendingPayment(paymentRow, providerPaymentId, charged, net, now, supabaseFetch);
+
+  if (!claim.claimed && claim.status !== 'succeeded' && claim.status !== 'success') {
+    return { outcome: claim.status === 'failed' ? 'FAILED' : 'PENDING', kind: 'seat' };
+  }
+
+  const bRes = await supabaseFetch(
+    `/business_settings?user_id=eq.${encodeURIComponent(paymentRow.user_id)}&order=created_at.desc&limit=1`
+  );
+  const settings = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) ? bRes.data[0] : null;
+  if (!settings || !settings.id) {
+    if (claim.claimed) {
+      await supabaseFetch(
+        `/subscription_payments?id=eq.${encodeURIComponent(paymentRow.id)}&status=eq.succeeded`,
+        { method: 'PATCH', body: { status: 'pending', updated_at: new Date().toISOString() } }
+      ).catch(() => {});
+    }
+    return { outcome: 'PENDING', kind: 'seat' };
+  }
+
+  const currentSeats = Math.max(0, parseInt(settings.extra_seats || 0, 10) || 0);
+  const nextSeats = currentSeats + 1;
+
+  const writeRes = await supabaseFetch(
+    `/business_settings?id=eq.${encodeURIComponent(settings.id)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Prefer': 'return=representation' },
+      body: { extra_seats: nextSeats, updated_at: now.toISOString() }
+    }
+  );
+
+  if (writeRes.status < 200 || writeRes.status >= 300) {
+    console.error('[SasPay Fulfill] Ajout du siège échoué:', writeRes.status, JSON.stringify(writeRes.data || {}));
+    if (claim.claimed) {
+      await supabaseFetch(
+        `/subscription_payments?id=eq.${encodeURIComponent(paymentRow.id)}&status=eq.succeeded`,
+        { method: 'PATCH', body: { status: 'pending', updated_at: new Date().toISOString() } }
+      ).catch(() => {});
+    }
+    return { outcome: 'PENDING', kind: 'seat' };
+  }
+
+  return { outcome: 'SUCCESS', kind: 'seat', extraSeats: nextSeats };
+}
+
+async function activateSubscriptionPayment(paymentRow, providerPaymentId, charged, net, supabaseFetch) {
+  if (!paymentRow || !paymentRow.id || !paymentRow.user_id) {
+    return { outcome: 'FAILED' };
+  }
+
+  // Achat de siège : ne touche pas aux dates d'abonnement.
+  const rawPlan = String(paymentRow.plan || '').toLowerCase().trim();
+  if (rawPlan === 'seat' || rawPlan === 'siège' || rawPlan === 'siege') {
+    return activateSeatPayment(paymentRow, providerPaymentId, charged, net, supabaseFetch);
+  }
+
+  const paymentId = paymentRow.id;
+  const userId = paymentRow.user_id;
+  const planId = plansConfig.normalizePlanId(paymentRow.plan);
+  const rawCycle = String(paymentRow.cycle || '').toLowerCase();
+  const cycle = (rawCycle === 'yearly' || rawCycle === 'annual') ? 'annual' : 'monthly';
+
+  if (planId === 'gratuit') {
+    return { outcome: 'FAILED' };
+  }
+
+  // 1) Lire les réglages existants (avant le verrou pour pouvoir détecter
+  //    une activation déjà faite lors d'un appel précédent).
+  const bRes = await supabaseFetch(
+    `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`
+  );
+  const settings = (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) ? bRes.data[0] : null;
+
+  const now = new Date();
+  const currentPlan = plansConfig.normalizePlanId(settings && (settings.current_plan || settings.subscription_tier));
+  const currentEndRaw = settings && (settings.plan_expires_at || settings.plan_period_end);
+  const currentEnd = currentEndRaw ? new Date(currentEndRaw) : null;
+  const alreadyActiveForThisPlan = currentPlan === planId &&
+    currentEnd && !isNaN(currentEnd.getTime()) && currentEnd > now;
+
+  // 2) Verrou idempotent : pending -> succeeded
+  const claim = await claimPendingPayment(paymentRow, providerPaymentId, charged, net, now, supabaseFetch);
+  const claimed = claim.claimed;
+
   if (!claimed) {
     // Déjà traité par un webhook / un autre appel : ne pas prolonger deux fois.
-    const checkRes = await supabaseFetch(
-      `/subscription_payments?id=eq.${encodeURIComponent(paymentId)}&select=status&limit=1`
-    );
-    const st = (checkRes.status === 200 && Array.isArray(checkRes.data) && checkRes.data[0])
-      ? String(checkRes.data[0].status || '').toLowerCase()
-      : '';
-    if (st === 'succeeded' || st === 'success') {
+    if (claim.status === 'succeeded' || claim.status === 'success') {
       if (alreadyActiveForThisPlan) {
         return { outcome: 'SUCCESS', periodEnd: currentEnd.toISOString() };
       }
       // Paiement encaissé mais abonnement non écrit (échec précédent) :
       // on poursuit l'activation pour une période démarrant maintenant.
-    } else if (st === 'failed') {
+    } else if (claim.status === 'failed') {
       return { outcome: 'FAILED' };
     } else {
       return { outcome: 'PENDING' };

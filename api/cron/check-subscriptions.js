@@ -66,6 +66,9 @@ module.exports = async function handler(req, res) {
             current_plan: 'gratuit',
             subscription_tier: 'gratuit',
             subscription_status: 'expired',
+            // Les sièges supplémentaires sont liés au forfait Business :
+            // ils expirent avec lui (ils seront refacturés à la réactivation).
+            extra_seats: 0,
             updated_at: now.toISOString()
           }
         });
