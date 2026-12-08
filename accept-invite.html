@@ -177,6 +177,7 @@
     </div>
     <h1 id="error-title">Invitation invalide</h1>
     <p id="error-message">Ce lien est invalide ou a expiré. Demandez une nouvelle invitation.</p>
+    <p id="invite-diag" style="font-size:11px;color:#94A3B8;margin:10px 0 0;word-break:break-all;display:none;"></p>
     <a href="index.html" class="btn btn-secondary">Retour à l'accueil</a>
   </div>
 
@@ -202,9 +203,15 @@
     });
   }
 
-  function showError(title, msg) {
+  function showError(title, msg, code) {
     document.getElementById('error-title').textContent   = title || 'Erreur';
     document.getElementById('error-message').textContent = msg   || 'Une erreur est survenue.';
+    var diag = document.getElementById('invite-diag');
+    if (diag) {
+      var tok = inviteToken ? (inviteToken.slice(0, 8) + '…') : '(absent)';
+      diag.textContent = 'Diagnostic — jeton : ' + tok + (code ? ' · code : ' + code : '');
+      diag.style.display = 'block';
+    }
     showState('state-error');
   }
 
@@ -212,6 +219,9 @@
     var str = String(rawErr || '').toUpperCase();
     if (str.includes('INVITATION_DEJA_UTILISEE')) {
       return ['Invitation déjà utilisée', 'Cette invitation a déjà été acceptée. Connectez-vous à votre espace équipe.'];
+    }
+    if (str.includes('INVITATION_LIEN_ANCIEN')) {
+      return ['Lien obsolète', 'Ce lien n\'est plus valide : une invitation plus récente a été envoyée pour cette adresse. Ouvrez le lien du DERNIER e-mail reçu (bouton « Rejoindre l\'équipe »), ou demandez un renvoi depuis KIVO.'];
     }
     if (str.includes('INVITATION_INTROUVABLE') || str.includes('TOKEN_INVALID') || str.includes('NOT_FOUND')) {
       return ['Invitation introuvable', 'Invitation introuvable ou expirée. Demandez une nouvelle invitation.'];
@@ -264,11 +274,13 @@
   async function loadInviteInfo() {
     if (!inviteToken) return false;
     try {
-      var res = await fetch('/api/team/invite-info?token=' + encodeURIComponent(inviteToken));
+      var infoUrl = '/api/team/invite-info?token=' + encodeURIComponent(inviteToken);
+      if (inviteEmail) infoUrl += '&email=' + encodeURIComponent(inviteEmail);
+      var res = await fetch(infoUrl);
       var data = await res.json().catch(function() { return {}; });
       if (!res.ok || !data.valid) {
         var mapped = mapErrorMessage(data.error);
-        showError(mapped[0], mapped[1]);
+        showError(mapped[0], mapped[1], data.error || ('HTTP_' + res.status));
         return false;
       }
       inviteInfo = data;

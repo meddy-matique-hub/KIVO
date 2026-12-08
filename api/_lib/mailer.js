@@ -69,11 +69,12 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function buildInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
+function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }) {
   const safeTo = escapeHtml(to);
   const safeOwner = escapeHtml(ownerName || 'Le propriétaire de l\'entreprise');
   const safeCompany = escapeHtml(companyName || 'votre entreprise');
   const safeUrl = escapeHtml(inviteUrl);
+  const safeLogo = logoUrl ? escapeHtml(logoUrl) : '';
 
   const subject = `Invitation à rejoindre ${companyName || 'une équipe'} sur KIVO MATIQUE`;
 
@@ -104,9 +105,14 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
       <td align="center" style="padding:36px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 10px 30px rgba(15,23,42,0.06);">
           <tr>
-            <td style="background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 100%);padding:28px 32px;">
-              <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">&#187;&nbsp; KIVO MATIQUE</div>
-              <div style="font-size:13px;color:#E0E7FF;margin-top:5px;">Invitation à rejoindre une équipe</div>
+            <td style="background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 100%);padding:${safeLogo ? '22px 32px;text-align:center;' : '28px 32px;'}">
+              ${safeLogo
+                ? `<div style="background:#FFFFFF;border-radius:14px;padding:12px 22px;display:inline-block;">
+                     <img src="${safeLogo}" alt="KIVO MATIQUE" width="220" style="display:block;width:220px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">
+                   </div>
+                   <div style="font-size:13px;color:#E0E7FF;margin-top:12px;">Invitation à rejoindre une équipe</div>`
+                : `<div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">&#187;&nbsp; KIVO MATIQUE</div>
+                   <div style="font-size:13px;color:#E0E7FF;margin-top:5px;">Invitation à rejoindre une équipe</div>`}
             </td>
           </tr>
           <tr>
@@ -156,8 +162,8 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl }) {
  * Envoie l'e-mail d'invitation via le premier fournisseur configuré.
  * Ne lève jamais d'exception : retourne toujours un résultat exploitable.
  */
-async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo }) {
-  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl });
+async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo, logoUrl }) {
+  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl });
 
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {

@@ -225,7 +225,9 @@ module.exports = async function handler(req, res) {
       ownerName,
       companyName,
       inviteUrl,
-      replyTo: auth.user.email || undefined
+      replyTo: auth.user.email || undefined,
+      // Logo hébergé sur le site lui-même : s'affiche dans l'en-tête de l'e-mail.
+      logoUrl: `${appUrl}/assets/kivo-logo-email.png`
     });
   } catch (err) {
     console.error('[Team Invite] Erreur d\'envoi e-mail:', err && err.message);

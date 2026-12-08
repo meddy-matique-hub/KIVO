@@ -12,6 +12,7 @@ module.exports = async function handler(req, res) {
   }
 
   const token = String((req.query && req.query.token) || '').trim();
+  const email = String((req.query && req.query.email) || '').trim().toLowerCase();
   if (!token) {
     return res.status(400).json({ valid: false, error: 'INVITATION_INTROUVABLE' });
   }
@@ -23,11 +24,41 @@ module.exports = async function handler(req, res) {
     console.error('[Team Invite Info] Lecture refusée (clé service invalide?):', inviteRes.status);
     return res.status(500).json({ valid: false, error: 'SERVICE_ROLE_INVALID' });
   }
-  if (inviteRes.status !== 200 || !Array.isArray(inviteRes.data) || inviteRes.data.length === 0) {
+
+  let member = null;
+  if (inviteRes.status === 200 && Array.isArray(inviteRes.data) && inviteRes.data.length > 0) {
+    member = inviteRes.data[0];
+  }
+
+  // Jeton inconnu : si une invitation existe pour cette adresse, le lien
+  // cliqué est probablement un ancien e-mail (le jeton est renouvelé à chaque
+  // renvoi). On renvoie un code distinct pour que l'utilisateur comprenne
+  // qu'il faut ouvrir le DERNIER e-mail reçu.
+  if (!member && email) {
+    let staleRes = null;
+    try {
+      staleRes = await supabaseFetch(
+        `/team_members?email=ilike.${encodeURIComponent(email)}&order=invited_at.desc&limit=1&select=id,status`
+      );
+      if (staleRes.status !== 200) {
+        staleRes = await supabaseFetch(
+          `/team_members?email=ilike.${encodeURIComponent(email)}&limit=1&select=id,status`
+        );
+      }
+    } catch (_) {}
+    if (staleRes && staleRes.status === 200 && Array.isArray(staleRes.data) && staleRes.data.length > 0) {
+      const stale = staleRes.data[0];
+      if (stale.status === 'active') {
+        return res.status(200).json({ valid: false, error: 'INVITATION_DEJA_UTILISEE' });
+      }
+      return res.status(200).json({ valid: false, error: 'INVITATION_LIEN_ANCIEN' });
+    }
     return res.status(404).json({ valid: false, error: 'INVITATION_INTROUVABLE' });
   }
 
-  const member = inviteRes.data[0];
+  if (!member) {
+    return res.status(404).json({ valid: false, error: 'INVITATION_INTROUVABLE' });
+  }
   if (member.status === 'active') {
     return res.status(200).json({ valid: false, error: 'INVITATION_DEJA_UTILISEE' });
   }
