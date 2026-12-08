@@ -1002,6 +1002,9 @@ window.KivoApp = {
       if (this.state.isOnboarded) {
         this.showToast(this._t('toast_login_success'), "success");
         this.navigate('dashboard');
+        // Forfait choisi sur la page d'accueil avant connexion : on ouvre
+        // immédiatement le paiement SasPay.
+        this._consumePendingPlanCheckout();
       } else {
         this.prefillOnboardingWithAuthUser(user);
         this.showToast(this._t('toast_welcome_setup'), "info");
@@ -10636,7 +10639,12 @@ window.KivoApp = {
   fillDemoOnboardingData: function () { this.prefillOnboardingWithAuthUser(window.KivoAuth?.user || null); },
   selectedOnboardPlan: 'Gratuit',
   selectOnboardingPlan: function (tier) { this.selectedOnboardPlan = tier; },
-  completeOnboarding: async function () { await this.wizardFinish(); },
+  completeOnboarding: async function () {
+    await this.wizardFinish();
+    // Forfait choisi avant création de compte : ouvre le paiement SasPay
+    // dès que l'espace est prêt.
+    this._consumePendingPlanCheckout();
+  },
 
   // ─── ONBOARDING WIZARD ENGINE ─────────────────────────────────────────────
 
@@ -15094,6 +15102,8 @@ window.KivoApp = {
       }
 
       console.log('[SasPay] Session de paiement créée :', data.checkoutUrl);
+      // Le paiement démarre : on n'a plus besoin du forfait choisi avant connexion.
+      try { localStorage.removeItem('kivo_pending_plan'); } catch (_) {}
       if (btn) btn.textContent = 'Redirection vers SasPay…';
       isRedirecting = true;
       window.location.href = data.checkoutUrl;
@@ -15732,34 +15742,35 @@ window.KivoApp = {
    *
    * @param {'Pro'|'Business'} plan
    */
-  requestPlanActivationWhatsApp: function (plan, cycleOverride) {
-    const rawCycle = cycleOverride || (this.state && this.state.business && this.state.business.billingCycle) || 'monthly';
-    const isYearly = (rawCycle === 'yearly' || rawCycle === 'annual');
-    const normCycle = isYearly ? 'annual' : 'monthly';
-    const planKey = String(plan || 'Pro').toLowerCase() === 'business' ? 'business' : 'pro';
-    const plansMod = window.KivoPlans;
-    const p = plansMod ? plansMod.getPlan(planKey).pricing : (planKey === 'business' ? { monthly: 9990, annual: 95880 } : { monthly: 3990, annual: 38280 });
-    const amount = isYearly ? p.annual : p.monthly;
-    const priceLabel = `${Number(amount).toLocaleString('fr-FR')} FCFA / ${isYearly ? 'an' : 'mois'}`;
-    const cycleLabel = isYearly ? 'annuel' : 'mensuel';
-    const accountEmail = (window.KivoAuth && window.KivoAuth.user && window.KivoAuth.user.email)
-      || (this.state && this.state.business && this.state.business.email) || '';
-    const emailLine = accountEmail ? `\nE-mail du compte : ${accountEmail}` : '';
+  /**
+   * Bouton d'abonnement de la page d'accueil : TOUS les paiements passent
+   * par SasPay — plus aucune redirection WhatsApp pour souscrire.
+   * Si le visiteur n'est pas connecté, son choix est mémorisé (clef
+   * kivo_pending_plan) puis la page de connexion s'affiche ; le checkout
+   * s'ouvre automatiquement juste après l'authentification.
+   */
+  choosePlanFromLanding: function (plan) {
+    const planKey = String(plan || '').toLowerCase() === 'business' ? 'business' : 'pro';
+    try { localStorage.setItem('kivo_pending_plan', planKey); } catch (_) {}
+    this.switchSubscriptionTier(planKey === 'business' ? 'Business' : 'Pro');
+  },
 
-    const message = `Bonjour,\n\nJe souhaite activer le forfait *${plan}* KIVO MATIQUE (période ${cycleLabel}) : ${priceLabel}.${emailLine}\n\nMerci de me confirmer l'activation.`;
-    const encoded = encodeURIComponent(message);
-    const waUrl = `https://wa.me/242068286376?text=${encoded}`;
-
-    this.showToast('Ouverture de WhatsApp…', 'info');
-
-    try {
-      const win = window.open(waUrl, '_blank');
-      if (!win || win.closed || typeof win.closed === 'undefined') {
-        window.location.href = waUrl;
-      }
-    } catch (_) {
-      window.location.href = waUrl;
-    }
+  /**
+   * Ouvre le checkout SasPay pour un forfait choisi depuis la page d'accueil
+   * avant connexion. Appelé après la connexion ET après l'onboarding.
+   */
+  _consumePendingPlanCheckout: function () {
+    let plan = '';
+    try { plan = localStorage.getItem('kivo_pending_plan') || ''; } catch (_) {}
+    if (!plan) return;
+    try { localStorage.removeItem('kivo_pending_plan'); } catch (_) {}
+    if (!(window.KivoAuth && window.KivoAuth.user)) return;
+    if (this.isTeamMember()) return;
+    const self = this;
+    // Laisse la navigation (tableau de bord) se terminer avant la modale.
+    setTimeout(() => {
+      try { self.switchSubscriptionTier(plan === 'business' ? 'Business' : 'Pro'); } catch (_) {}
+    }, 700);
   }
 };
 
