@@ -6782,6 +6782,12 @@ window.KivoApp = {
   },
 
   confirmDeleteDocument: function (docId) {
+    // Seul le propriétaire peut supprimer une facture, un devis ou un brouillon
+    // de l'entreprise (le contrôle est aussi appliqué côté serveur par RLS).
+    if (this.isTeamMember()) {
+      this.showToast("Seul le propriétaire de l'entreprise peut supprimer une facture ou un brouillon.", 'warning', 6000);
+      return;
+    }
     const doc = this.state.documents.find(d => d.id === docId);
     const num = doc ? doc.number : 'ce document';
     
