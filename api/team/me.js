@@ -6,6 +6,11 @@
  * - membre actif d'une équipe Business (rôle « member »), auquel cas toutes
  *   les données doivent être lues/écrites dans l'espace du propriétaire.
  *
+ * Une personne invitée conserve SON espace personnel : elle peut basculer
+ * entre « Mon espace » et « Entreprise » avec ?workspace=personal|company.
+ * Sans paramètre, on garde l'ancien comportement (l'espace entreprise prime
+ * pour un membre dont le compte personnel est resté gratuit).
+ *
  * Le client utilise `ownerId` pour scoper ses requêtes Supabase.
  *
  * Les réglages renvoyés sont filtrés sur une liste blanche de colonnes non
@@ -74,6 +79,9 @@ module.exports = async function handler(req, res) {
 
   const userId = auth.user.id;
   const userEmail = normalizeEmail(auth.user.email);
+  const requested = String((req.query && req.query.workspace) || '').toLowerCase();
+  const wantsPersonal = requested === 'personal';
+  const wantsCompany = requested === 'company';
 
   // 1) Réglages personnels éventuels (projection non sensible)
   const ownRow = await fetchLatestSettings(userId);
@@ -94,11 +102,13 @@ module.exports = async function handler(req, res) {
     }
   } catch (_) {}
 
-  // Un propriétaire qui a déjà un forfait payant garde son propre espace.
-  // Sinon, une appartenance active fait de lui un membre de l'entreprise.
-  if (membership && ownPlan === 'gratuit') {
+  // 3) État de l'entreprise (pour savoir si l'espace entreprise est utilisable)
+  let companyInfo = null;
+  let ownerSettings = null;
+  let companyActive = false;
+  if (membership) {
     const ownerRow = await fetchLatestSettings(membership.user_id);
-    const ownerSettings = sanitizeSettings(ownerRow);
+    ownerSettings = sanitizeSettings(ownerRow);
 
     const evaluation = plansConfig.evaluateSubscriptionStatus({
       plan: ownerRow && (ownerRow.current_plan || ownerRow.subscription_tier),
@@ -106,38 +116,69 @@ module.exports = async function handler(req, res) {
       status: ownerRow && ownerRow.subscription_status
     });
 
-    if (evaluation.effectivePlan !== 'business' || evaluation.isExpired) {
-      return res.status(200).json({
-        role: 'member',
-        ownerId: membership.user_id,
-        companyName: (ownerSettings && ownerSettings.company_name) || '',
-        ownerName: (ownerSettings && ownerSettings.owner) || '',
-        email: membership.email || userEmail,
-        active: false,
-        reason: 'BUSINESS_INACTIF',
-        settings: ownerSettings
-      });
-    }
+    companyActive = evaluation.effectivePlan === 'business' && !evaluation.isExpired;
+    companyInfo = {
+      available: true,
+      active: companyActive,
+      ownerId: membership.user_id,
+      memberId: membership.id,
+      name: (ownerSettings && ownerSettings.company_name) || '',
+      ownerName: (ownerSettings && ownerSettings.owner) || '',
+      email: membership.email || '',
+      plan: 'business',
+      role: membership.role || 'membre',
+      reason: companyActive ? 'OK' : 'BUSINESS_INACTIF'
+    };
+  }
 
+  // 4) Choix de l'espace
+  //    - ?workspace=company : l'entreprise demandée explicitement ;
+  //    - ?workspace=personal : l'espace personnel demandé explicitement ;
+  //    - sinon : ancien comportement (entreprise si le compte perso est gratuit).
+  let useCompany = false;
+  if (wantsCompany) {
+    if (!membership) {
+      return res.status(404).json({ error: 'NO_COMPANY' });
+    }
+    useCompany = true;
+  } else if (wantsPersonal) {
+    useCompany = false;
+  } else {
+    useCompany = !!(membership && ownPlan === 'gratuit');
+  }
+
+  if (useCompany) {
     return res.status(200).json({
       role: 'member',
+      workspace: 'company',
       ownerId: membership.user_id,
       memberId: membership.id,
       companyName: (ownerSettings && ownerSettings.company_name) || '',
       ownerName: (ownerSettings && ownerSettings.owner) || '',
       email: membership.email || userEmail,
-      active: true,
-      settings: ownerSettings
+      active: companyActive,
+      reason: companyActive ? 'OK' : 'BUSINESS_INACTIF',
+      settings: ownerSettings,
+      personalPlan: ownPlan,
+      personalSettings: ownSettings,
+      company: companyInfo
     });
   }
 
   return res.status(200).json({
     role: 'owner',
+    workspace: 'personal',
     ownerId: userId,
-    companyName: (ownSettings && ownSettings.company_name) || '',
+    companyName: personalCompanyName(ownSettings),
     ownerName: (ownSettings && ownSettings.owner) || '',
     email: userEmail,
     active: true,
-    settings: ownSettings
+    settings: ownSettings,
+    personalPlan: ownPlan,
+    company: companyInfo
   });
 };
+
+function personalCompanyName(settings) {
+  return (settings && settings.company_name) || '';
+}

@@ -8415,24 +8415,42 @@ window.KivoApp = {
       this.showToast("Seul le propriétaire peut retirer un membre.", 'info');
       return;
     }
-    const user = window.KivoAuth && window.KivoAuth.user;
-    if (!user) return;
-    const _kivoClient = window.KivoDb && window.KivoDb.supabase;
-    if (!_kivoClient) return;
-
-    const { error } = await _kivoClient
-      .from('team_members')
-      .delete()
-      .eq('id', memberId)
-      .eq('user_id', user.id); // RLS double-check
-
-    if (error) {
-      this.showToast('Erreur lors de la suppression : ' + (error.message || 'inconnue'), 'error');
+    const token = await this._getAuthAccessToken();
+    if (!token) {
+      this.showToast('Veuillez vous connecter.', 'warning');
       return;
     }
-    this.showToast("Membre retiré de l'équipe.", 'info');
-    this._teamMembers = this._teamMembers.filter(m => m.id !== memberId);
-    this.renderTeam();
+
+    try {
+      const res = await fetch('/api/team/remove', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ memberId })
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const messages = {
+          OWNER_ONLY: "Seul le propriétaire de l'entreprise peut retirer un membre.",
+          MEMBRE_INTROUVABLE: "Ce membre n'existe plus (il a peut-être déjà été retiré).",
+          MEMBRE_INVALIDE: 'Membre invalide.',
+          SERVICE_ROLE_INVALID: 'La configuration serveur est incomplète. Contactez le support.',
+          SUPPRESSION_ECHOUEE: 'La suppression a échoué. Réessayez.'
+        };
+        this.showToast(messages[data.error] || 'Erreur lors de la suppression.', 'error', 7000);
+        return;
+      }
+
+      this.showToast("Membre retiré de l'équipe.", 'success');
+      this._teamMembers = (this._teamMembers || []).filter(m => m.id !== memberId);
+      this.renderTeam();
+    } catch (err) {
+      console.error('[Team] Erreur suppression membre :', err);
+      this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
+    }
   },
 
   /**
@@ -14657,20 +14675,41 @@ window.KivoApp = {
   resolveWorkspaceRole: async function () {
     this._workspace = null;
     this._memberInactive = false;
+    this._company = null;
     if (window.KivoDb) window.KivoDb.workspaceOwnerId = null;
 
     const token = await this._getAuthAccessToken();
     if (!token) return null;
 
+    // Espace choisi par l'utilisateur (mémorisé entre deux visites).
+    // Sans préférence enregistrée, on laisse le serveur décider : un invité
+    // qui vient de créer son compte arrive dans l'entreprise, pas dans un
+    // espace personnel vide.
+    let preferred = '';
     try {
-      const res = await fetch('/api/team/me', {
+      const stored = localStorage.getItem('kivo_workspace');
+      if (stored === 'company' || stored === 'personal') preferred = stored;
+    } catch (_) {}
+    const qs = preferred ? `?workspace=${encodeURIComponent(preferred)}` : '';
+
+    try {
+      const res = await fetch(`/api/team/me${qs}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (res.status === 404 && preferred === 'company') {
+        try { localStorage.setItem('kivo_workspace', 'personal'); } catch (_) {}
+        return this.resolveWorkspaceRole();
+      }
       if (!res.ok) return null;
       const data = await res.json().catch(() => null);
       if (!data || !data.role) return null;
 
+      if (data.workspace) {
+        try { localStorage.setItem('kivo_workspace', data.workspace); } catch (_) {}
+      }
+
       this._workspace = data;
+      this._company = data.company || null;
 
       if (data.role === 'member') {
         this._memberInactive = data.active === false;
@@ -14681,12 +14720,73 @@ window.KivoApp = {
           window.KivoDb.workspaceOwnerId = data.ownerId;
         }
       }
-      console.log('[KivoApp] Espace de travail :', data.role, data.companyName || '');
+      console.log('[KivoApp] Espace de travail :', data.role, data.workspace || '', data.companyName || '');
       return data;
     } catch (err) {
       console.warn('[KivoApp] resolveWorkspaceRole injoignable :', err && err.message);
       return null;
     }
+  },
+
+  /**
+   * Bascule entre l'espace personnel et l'espace entreprise.
+   * Un rechargement complet est volontaire : il remet les données, les
+   * permissions et l'interface dans un état propre, sans risque de mélange.
+   */
+  switchWorkspace: function (type) {
+    const target = type === 'company' ? 'company' : 'personal';
+    if (this._workspace && this._workspace.workspace === target) return;
+
+    if (target === 'company' && this._company && this._company.active === false) {
+      this.showToast(
+        "L'abonnement Business de l'entreprise a expiré. Contactez le propriétaire pour le renouveler.",
+        'warning',
+        7000
+      );
+      return;
+    }
+    if (target === 'company' && !this._company) {
+      this.showToast("Aucun espace entreprise n'est associé à ce compte.", 'info');
+      return;
+    }
+
+    try { localStorage.setItem('kivo_workspace', target); } catch (_) {}
+    window.location.reload();
+  },
+
+  /** Met à jour le sélecteur d'espace dans la barre latérale. */
+  renderWorkspaceSwitcher: function () {
+    const box = document.getElementById('workspace-switcher');
+    if (!box) return;
+    const company = this._company;
+    const hasCompany = !!(company && company.available);
+    const personalPlan = (this._workspace && this._workspace.personalPlan) || 'gratuit';
+    // On n'affiche le sélecteur que si l'utilisateur a réellement deux espaces
+    // (compte personnel avec des données/forfait, ou membre d'une entreprise).
+    const show = hasCompany || this.isTeamMember();
+    box.style.display = show ? 'block' : 'none';
+    if (!show) return;
+
+    const active = (this._workspace && this._workspace.workspace) || 'personal';
+    const companyLabel = (company && company.name) ? company.name : 'Entreprise';
+    const personalLabel = personalPlan && personalPlan !== 'gratuit' ? 'Mon espace' : 'Mon espace';
+
+    box.innerHTML = `
+      <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);margin:0 0 4px 2px;">Espace de travail</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <button type="button" onclick="KivoApp.switchWorkspace('personal')"
+          style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid ${active === 'personal' ? '#C7D2FE' : 'transparent'};background:${active === 'personal' ? '#EEF2FF' : 'transparent'};color:${active === 'personal' ? '#3730A3' : 'var(--text-secondary)'};border-radius:8px;padding:6px 8px;font-size:0.78rem;font-weight:600;cursor:pointer;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          ${escapeHtml(personalLabel)}
+        </button>
+        ${hasCompany ? `
+        <button type="button" onclick="KivoApp.switchWorkspace('company')"
+          style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid ${active === 'company' ? '#C7D2FE' : 'transparent'};background:${active === 'company' ? '#EEF2FF' : 'transparent'};color:${active === 'company' ? '#3730A3' : 'var(--text-secondary)'};border-radius:8px;padding:6px 8px;font-size:0.78rem;font-weight:600;cursor:pointer;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(companyLabel)}</span>
+        </button>` : ''}
+      </div>
+    `;
   },
 
   /** Vrai si l'utilisateur est un membre d'équipe (non propriétaire). */
@@ -14712,6 +14812,7 @@ window.KivoApp = {
         el.style.display = member ? 'none' : '';
       });
     });
+    this.renderWorkspaceSwitcher();
     if (member) this.updatePlanUsageBadge();
   },
 
