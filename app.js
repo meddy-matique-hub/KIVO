@@ -8422,13 +8422,13 @@ window.KivoApp = {
     }
 
     try {
-      const res = await fetch('/api/team/remove', {
+      const res = await fetch('/api/team/invite', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ memberId })
+        body: JSON.stringify({ action: 'remove', memberId })
       });
       const data = await res.json().catch(() => ({}));
 

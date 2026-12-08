@@ -19,6 +19,57 @@ function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
 }
 
+/**
+ * Retrait d'un membre — SEUL LE PROPRIÉTAIRE peut retirer quelqu'un.
+ * Regroupé dans cette fonction pour rester sous la limite de fonctions
+ * serverless de Vercel (12 sur l'offre Hobby).
+ */
+async function removeTeamMember(res, ownerId, memberId) {
+  const id = String(memberId || '').trim();
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return res.status(400).json({ error: 'MEMBRE_INVALIDE' });
+  }
+
+  // Un membre d'équipe ne peut jamais retirer personne.
+  try {
+    const selfRes = await supabaseFetch(
+      `/team_members?member_user_id=eq.${encodeURIComponent(ownerId)}&status=eq.active&limit=1&select=id`
+    );
+    if (selfRes.status === 200 && Array.isArray(selfRes.data) && selfRes.data.length > 0) {
+      return res.status(403).json({ error: 'OWNER_ONLY' });
+    }
+  } catch (_) {}
+
+  // La ligne doit appartenir à l'entreprise de l'appelant.
+  let row = null;
+  try {
+    const rowRes = await supabaseFetch(
+      `/team_members?id=eq.${encodeURIComponent(id)}&limit=1&select=id,user_id,email`
+    );
+    if (rowRes.status === 200 && Array.isArray(rowRes.data) && rowRes.data[0]) {
+      row = rowRes.data[0];
+    }
+  } catch (_) {}
+
+  if (!row) {
+    return res.status(404).json({ error: 'MEMBRE_INTROUVABLE' });
+  }
+  if (String(row.user_id) !== String(ownerId)) {
+    return res.status(403).json({ error: 'OWNER_ONLY' });
+  }
+
+  const delRes = await supabaseFetch(
+    `/team_members?id=eq.${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: { Prefer: 'return=representation' } }
+  );
+  if (delRes.status < 200 || delRes.status >= 300) {
+    console.error('[Team Invite] Échec retrait membre:', delRes.status, JSON.stringify(delRes.data || {}));
+    return res.status(500).json({ error: 'SUPPRESSION_ECHOUEE' });
+  }
+
+  return res.status(200).json({ ok: true, removed: id, email: row.email || '' });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Méthode non autorisée' });
@@ -39,6 +90,13 @@ module.exports = async function handler(req, res) {
   }
 
   const userId = auth.user.id;
+
+  // Action « retirer un membre » (regroupée ici pour rester sous la limite de
+  // fonctions serverless de Vercel). Seul le propriétaire peut retirer.
+  if (String((req.body && req.body.action) || '').toLowerCase() === 'remove') {
+    return removeTeamMember(res, userId, req.body && req.body.memberId);
+  }
+
   const email = normalizeEmail(req.body && req.body.email);
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'EMAIL_INVALIDE' });
