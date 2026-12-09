@@ -146,7 +146,12 @@ module.exports = async function handler(req, res) {
   let memberRow = null;
 
   if (existing && existing.status === 'pending') {
-    // Renvoi : on renouvelle le jeton pour invalider l'ancien lien.
+    // Renvoi : on CONSERVE le jeton existant. Un renvoi ne doit JAMAIS
+    // invalider les liens déjà envoyés à la même adresse — sinon le
+    // destinataire clique sur un e-mail reçu un peu plus tôt et obtient
+    // « lien obsolète ». Tous les e-mails d'une même invitation en attente
+    // restent ainsi cliquables, jusqu'à l'acceptation ou le retrait.
+    if (existing.invite_token) token = existing.invite_token;
     const patchRes = await supabaseFetch(
       `/team_members?id=eq.${encodeURIComponent(existing.id)}&status=eq.pending`,
       {
