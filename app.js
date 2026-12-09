@@ -1516,9 +1516,12 @@ window.KivoApp = {
    * Resets demo data seed
    */
   resetDemoData: function () {
-    if (confirm("Voulez-vous réinitialiser toutes les données avec la démo KIVO MATIQUE ?")) {
-      this.loadDemoData();
-    }
+    this.confirmAction(
+      'Réinitialiser les données ?',
+      'Voulez-vous réinitialiser toutes les données avec la démo KIVO MATIQUE ?',
+      () => this.loadDemoData(),
+      'Réinitialiser'
+    );
   },
 
   /**
@@ -6241,31 +6244,37 @@ window.KivoApp = {
   },
 
   deleteCustomTemplate: async function (idx) {
-    if (!confirm("Supprimer ce modèle personnalisé ?")) return;
     const biz = this.state.business;
     if (!biz || !biz.customTemplates) return;
-    
-    biz.customTemplates.splice(idx, 1);
-    this.saveState();
-    
-    try {
-      if (window.KivoDb && typeof window.KivoDb.saveSettings === 'function') {
-        await window.KivoDb.saveSettings({
-          custom_templates: biz.customTemplates
-        });
-      } else if (window.KivoDb && window.KivoDb.supabase) {
-        const userId = window.KivoAuth?.user?.id;
-        if (userId) {
-          await window.KivoDb.supabase.from('business_settings').update({
-            custom_templates: biz.customTemplates
-          }).eq('user_id', userId);
+
+    this.confirmAction(
+      'Supprimer ce modèle ?',
+      'Voulez-vous vraiment supprimer ce modèle personnalisé ?',
+      async () => {
+        biz.customTemplates.splice(idx, 1);
+        this.saveState();
+
+        try {
+          if (window.KivoDb && typeof window.KivoDb.saveSettings === 'function') {
+            await window.KivoDb.saveSettings({
+              custom_templates: biz.customTemplates
+            });
+          } else if (window.KivoDb && window.KivoDb.supabase) {
+            const userId = window.KivoAuth?.user?.id;
+            if (userId) {
+              await window.KivoDb.supabase.from('business_settings').update({
+                custom_templates: biz.customTemplates
+              }).eq('user_id', userId);
+            }
+          }
+          this.renderTemplateGallery();
+          this.showToast(this._t('toast_template_deleted') || 'Modèle supprimé avec succès.', "success");
+        } catch (e) {
+          console.error('[KivoApp] Error deleting custom template:', e);
         }
-      }
-      this.renderTemplateGallery();
-      this.showToast(this._t('toast_template_deleted') || 'Modèle supprimé avec succès.', "success");
-    } catch (e) {
-      console.error('[KivoApp] Error deleting custom template:', e);
-    }
+      },
+      'Supprimer'
+    );
   },
 
   // ─────────────────────────────────────────────────────────────────────
@@ -6752,24 +6761,30 @@ window.KivoApp = {
     const doc = this.state.documents.find(d => d.id === docId);
     if (!doc) return;
 
-    if (confirm(`Voulez-vous vraiment rembourser la facture ${doc.number} (${doc.total.toLocaleString('fr-FR')} ${doc.currency || 'FCFA'}) ?`)) {
-      window.PaymentProvider.processRefund(doc, "Remboursement demandé par le client", () => {
-        this.showToast(this._t('toast_doc_refunded').replace('{num}', doc.number), "success");
-        this.renderCurrentView();
-      });
-    }
+    this.confirmAction(
+      'Rembourser la facture ?',
+      `Voulez-vous vraiment rembourser la facture ${doc.number} (${doc.total.toLocaleString('fr-FR')} ${doc.currency || 'FCFA'}) ?`,
+      () => {
+        window.PaymentProvider.processRefund(doc, "Remboursement demandé par le client", () => {
+          this.showToast(this._t('toast_doc_refunded').replace('{num}', doc.number), "success");
+          this.renderCurrentView();
+        });
+      },
+      'Rembourser'
+    );
   },
 
   /**
    * Confirmation modal trigger for destructive operations
    */
-  confirmAction: function (title, message, actionCallback) {
+  confirmAction: function (title, message, actionCallback, actionLabel) {
     document.getElementById('confirm-modal-title').textContent = title;
     document.getElementById('confirm-modal-message').textContent = message;
     
     const actionBtn = document.getElementById('confirm-modal-action-btn');
     const newBtn = actionBtn.cloneNode(true);
     actionBtn.parentNode.replaceChild(newBtn, actionBtn);
+    newBtn.textContent = actionLabel || 'Supprimer définitivement';
 
     newBtn.addEventListener('click', () => {
       this.closeModal('modal-confirm-delete');
@@ -7742,23 +7757,26 @@ window.KivoApp = {
     const item = (this.state.catalog || []).find(it => String(it.id) === String(itemId));
     const itemName = item ? item.name : 'cette prestation';
 
-    if (!confirm(this._t('modal_delete_item_confirm').replace('{name}', itemName))) {
-      return;
-    }
+    this.confirmAction(
+      'Supprimer cet élément ?',
+      this._t('modal_delete_item_confirm').replace('{name}', itemName),
+      () => {
+        this.state.catalog = (this.state.catalog || []).filter(it => String(it.id) !== String(itemId));
+        this.saveState();
 
-    this.state.catalog = (this.state.catalog || []).filter(it => String(it.id) !== String(itemId));
-    this.saveState();
+        if (window.KivoDb && this.supabaseConnected) {
+          window.KivoDb.deleteCatalogItem(itemId).catch(e => {
+            console.error('[KivoApp] Supabase deleteCatalogItem error:', e);
+            this.showToast(this.friendlySupabaseError(e, this._t('toast_item_delete_error')), "error");
+          });
+        }
 
-    if (window.KivoDb && this.supabaseConnected) {
-      window.KivoDb.deleteCatalogItem(itemId).catch(e => {
-        console.error('[KivoApp] Supabase deleteCatalogItem error:', e);
-        this.showToast(this.friendlySupabaseError(e, this._t('toast_item_delete_error')), "error");
-      });
-    }
-
-    this.populateBuilderCatalogDropdown();
-    this.renderServices();
-    this.showToast(this._t('toast_item_deleted').replace('{name}', itemName), "info");
+        this.populateBuilderCatalogDropdown();
+        this.renderServices();
+        this.showToast(this._t('toast_item_deleted').replace('{name}', itemName), "info");
+      },
+      'Supprimer'
+    );
   },
 
   renderCatalog: function () {
@@ -8316,10 +8334,10 @@ window.KivoApp = {
     const owner      = biz.owner || biz.name || 'Propriétaire';
     const ownerEmail = biz.email || (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '');
 
-    // Charger depuis Supabase si le cache est vide
-    if (!this._teamMembers || this._teamMembers.length === 0) {
-      await this.loadTeamMembers();
-    }
+    // Recharger TOUJOURS depuis Supabase : le cache mémoire peut être périmé
+    // (membre retiré dans un autre onglet, invitation supprimée…). On ne
+    // s'appuie plus sur un cache éventuellement obsolète.
+    await this.loadTeamMembers();
     const members = this._teamMembers;
     const activeCount = members.filter(m => m.status === 'active').length;
     const extraSeatsKpi = parseInt((this.state.business && this.state.business.extraSeats) || 0, 10);
@@ -8415,8 +8433,12 @@ window.KivoApp = {
   },
 
   confirmRemoveMember: function (memberId, memberEmail) {
-    if (!confirm(`Retirer ${memberEmail} de l'équipe ? Cette action est irréversible.`)) return;
-    this.removeMember(memberId);
+    this.confirmAction(
+      'Retirer ce membre ?',
+      `Voulez-vous vraiment retirer ${memberEmail} de l'équipe ? Cette action est irréversible.`,
+      () => this.removeMember(memberId),
+      'Retirer'
+    );
   },
 
   removeMember: async function (memberId) {
@@ -15486,37 +15508,41 @@ window.KivoApp = {
       this.showToast('Seul le propriétaire de l\'entreprise peut résilier l\'abonnement.', 'info');
       return;
     }
-    const confirmed = confirm("Êtes-vous sûr de vouloir résilier votre abonnement à la fin de la période en cours ? Vous conserverez vos accès complets jusqu'à la date d'échéance.");
-    if (!confirmed) return;
-
-    try {
-      const token = await this._getAuthAccessToken();
-      if (!token) {
-        this.showToast('Veuillez vous reconnecter pour gérer votre abonnement.', 'warning');
-        return;
-      }
-      const res = await fetch('/api/subscription', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ action: 'cancel_at_period_end' })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
-        if (!this.state.business) this.state.business = {};
-        this.state.business.cancelAtPeriodEnd = true;
-        this.state.business.cancel_at_period_end = true;
-        this.saveState();
-        this.showToast(data.message || 'Résiliation programmée.', 'info');
-        this.renderProfilePlanSection();
-      } else {
-        this.showToast(data.error || 'Erreur lors de la résiliation.', 'error');
-      }
-    } catch (_) {
-      this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
-    }
+    this.confirmAction(
+      'Résilier l\'abonnement ?',
+      'Êtes-vous sûr de vouloir résilier votre abonnement à la fin de la période en cours ? Vous conserverez vos accès complets jusqu\'à la date d\'échéance.',
+      async () => {
+        try {
+          const token = await this._getAuthAccessToken();
+          if (!token) {
+            this.showToast('Veuillez vous reconnecter pour gérer votre abonnement.', 'warning');
+            return;
+          }
+          const res = await fetch('/api/subscription', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ action: 'cancel_at_period_end' })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.success) {
+            if (!this.state.business) this.state.business = {};
+            this.state.business.cancelAtPeriodEnd = true;
+            this.state.business.cancel_at_period_end = true;
+            this.saveState();
+            this.showToast(data.message || 'Résiliation programmée.', 'info');
+            this.renderProfilePlanSection();
+          } else {
+            this.showToast(data.error || 'Erreur lors de la résiliation.', 'error');
+          }
+        } catch (_) {
+          this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
+        }
+      },
+      'Résilier'
+    );
   },
 
   /**

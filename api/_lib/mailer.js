@@ -91,6 +91,11 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }
     'KIVO MATIQUE — Devis, factures et gestion d\'entreprise'
   ].join('\n');
 
+  // Dégradé de marque KIVO (cyan → indigo → violet), réutilisé partout.
+  // Les textes en dégradé portent TOUJOURS une couleur de repli (color:) :
+  // les clients qui ignorent background-clip affichent le dégradé en aplat.
+  const BRAND_GRADIENT = 'linear-gradient(135deg,#22D3EE 0%,#6366F1 55%,#A855F7 100%)';
+
   const html = `<!doctype html>
 <html lang="fr">
 <head>
@@ -103,34 +108,40 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F1F5F9;">
     <tr>
       <td align="center" style="padding:36px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 10px 30px rgba(15,23,42,0.06);">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#FFFFFF;border-radius:20px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 12px 34px rgba(15,23,42,0.10);">
+
+          <!-- ══ EN-TÊTE NOIR + LOGO ══════════════════════════════════ -->
           <tr>
-            <td style="background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 100%);padding:${safeLogo ? '22px 32px;text-align:center;' : '28px 32px;'}">
+            <td style="background-color:#0A0A0F;padding:30px 32px 24px;text-align:center;">
               ${safeLogo
-                ? `<div style="background:#FFFFFF;border-radius:14px;padding:12px 22px;display:inline-block;">
-                     <img src="${safeLogo}" alt="KIVO MATIQUE" width="220" style="display:block;width:220px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">
-                   </div>
-                   <div style="font-size:13px;color:#E0E7FF;margin-top:12px;">Invitation à rejoindre une équipe</div>`
-                : `<div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">&#187;&nbsp; KIVO MATIQUE</div>
-                   <div style="font-size:13px;color:#E0E7FF;margin-top:5px;">Invitation à rejoindre une équipe</div>`}
+                ? `<img src="${safeLogo}" alt="KIVO MATIQUE" width="230" style="display:inline-block;width:230px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">`
+                : `<div style="font-size:24px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">&#187;&nbsp; KIVO MATIQUE</div>`}
+              <div style="font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase;color:#8B8B96;margin-top:16px;">Invitation à rejoindre une équipe</div>
             </td>
           </tr>
+
+          <!-- ══ CORPS ════════════════════════════════════════════════ -->
           <tr>
-            <td style="padding:34px 32px 8px;">
-              <div style="width:52px;height:52px;border-radius:14px;background-color:#EEF2FF;text-align:center;line-height:52px;font-size:26px;">&#128231;</div>
-              <h1 style="margin:18px 0 10px;font-size:22px;line-height:1.3;color:#0F172A;font-weight:800;">Vous êtes invité&nbsp;!</h1>
+            <td style="padding:36px 34px 10px;">
+              <h1 style="margin:0 0 16px;font-size:27px;line-height:1.28;color:#0F172A;font-weight:800;letter-spacing:-0.01em;">
+                Vous êtes
+                <span style="background:${BRAND_GRADIENT};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6366F1;">invité</span>&nbsp;!
+              </h1>
               <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#475569;">Bonjour,</p>
-              <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#475569;">
+              <p style="margin:0 0 28px;font-size:15px;line-height:1.65;color:#475569;">
                 <strong style="color:#0F172A;">${safeOwner}</strong> vous invite à rejoindre l'équipe de
                 <strong style="color:#0F172A;">${safeCompany}</strong> sur KIVO MATIQUE.
               </p>
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 24px;">
+
+              <!-- Bouton pilule en dégradé -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 28px;">
                 <tr>
-                  <td align="center" style="border-radius:10px;background:linear-gradient(135deg,#4F46E5 0%,#7C3AED 100%);">
-                    <a href="${safeUrl}" target="_blank" style="display:inline-block;padding:14px 32px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">Rejoindre l'équipe</a>
+                  <td align="center" style="border-radius:999px;background:${BRAND_GRADIENT};box-shadow:0 10px 24px rgba(99,102,241,0.35);">
+                    <a href="${safeUrl}" target="_blank" style="display:inline-block;padding:16px 42px;border-radius:999px;font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;letter-spacing:0.01em;">&#8594;&nbsp; Rejoindre l'équipe</a>
                   </td>
                 </tr>
               </table>
+
               <p style="margin:0 0 6px;font-size:13px;line-height:1.6;color:#64748B;">Le bouton ne fonctionne pas&nbsp;? Copiez ce lien dans votre navigateur&nbsp;:</p>
               <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;">
                 <a href="${safeUrl}" target="_blank" style="color:#4F46E5;text-decoration:underline;">${safeUrl}</a>
@@ -143,11 +154,18 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }
               </div>
             </td>
           </tr>
+
+          <!-- ══ PIED DE PAGE NOIR ════════════════════════════════════ -->
           <tr>
-            <td style="background-color:#F8FAFC;padding:18px 32px;text-align:center;border-top:1px solid #E2E8F0;">
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#94A3B8;">KIVO MATIQUE — Devis, factures et gestion d'entreprise</p>
+            <td style="background-color:#0A0A0F;padding:26px 32px 24px;text-align:center;">
+              <p style="margin:0 0 8px;font-size:15px;font-weight:600;color:#F1F5F9;">Merci d'être avec nous&nbsp;!</p>
+              <p style="margin:0 0 10px;">
+                <span style="background:${BRAND_GRADIENT};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6366F1;font-size:17px;font-weight:800;letter-spacing:0.06em;">KIVO MATIQUE</span>
+              </p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#77778A;">Devis, factures et gestion d'entreprise</p>
             </td>
           </tr>
+
         </table>
       </td>
     </tr>
