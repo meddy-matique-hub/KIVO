@@ -221,7 +221,8 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'APP_URL_MISSING' });
   }
 
-  const inviteUrl = `${appUrl}/accept-invite.html?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`;
+  const activeToken = (memberRow && memberRow.invite_token) || token;
+  const inviteUrl = `${appUrl}/accept-invite.html?token=${encodeURIComponent(activeToken)}&email=${encodeURIComponent(email)}`;
 
   let mail = { sent: false, reason: 'NOT_CONFIGURED' };
   try {
@@ -232,7 +233,8 @@ module.exports = async function handler(req, res) {
       inviteUrl,
       replyTo: auth.user.email || undefined,
       // Logo hébergé sur le site lui-même : s'affiche dans l'en-tête de l'e-mail.
-      logoUrl: `${appUrl}/assets/kivo-logo-dark.png`
+      logoUrl: `${appUrl}/assets/kivo-logo-dark.png`,
+      inviteRef: String(activeToken).slice(0, 8)
     });
   } catch (err) {
     console.error('[Team Invite] Erreur d\'envoi e-mail:', err && err.message);

@@ -69,12 +69,13 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }) {
+function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl, inviteRef }) {
   const safeTo = escapeHtml(to);
   const safeOwner = escapeHtml(ownerName || 'Le propriétaire de l\'entreprise');
   const safeCompany = escapeHtml(companyName || 'votre entreprise');
   const safeUrl = escapeHtml(inviteUrl);
   const safeLogo = logoUrl ? escapeHtml(logoUrl) : '';
+  const safeRef = inviteRef ? escapeHtml(inviteRef) : '';
 
   const subject = `Invitation à rejoindre ${companyName || 'une équipe'} sur KIVO MATIQUE`;
 
@@ -162,7 +163,7 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }
               <p style="margin:0 0 10px;">
                 <span style="background:${BRAND_GRADIENT};-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6366F1;font-size:17px;font-weight:800;letter-spacing:0.06em;">KIVO MATIQUE</span>
               </p>
-              <p style="margin:0;font-size:12px;line-height:1.6;color:#77778A;">Devis, factures et gestion d'entreprise</p>
+              <p style="margin:0;font-size:12px;line-height:1.6;color:#77778A;">Devis, factures et gestion d'entreprise${safeRef ? ` · Réf. #${safeRef}` : ''}</p>
             </td>
           </tr>
 
@@ -180,8 +181,8 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl }
  * Envoie l'e-mail d'invitation via le premier fournisseur configuré.
  * Ne lève jamais d'exception : retourne toujours un résultat exploitable.
  */
-async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo, logoUrl }) {
-  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl });
+async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo, logoUrl, inviteRef }) {
+  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl, inviteRef });
 
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {

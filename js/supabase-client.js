@@ -375,22 +375,47 @@ if (window.KivoDb) {
         .order('created_at', { ascending: false })
         .limit(1);
 
-      if (existing && existing.length > 0) {
-        payload.updated_at = new Date().toISOString();
-        const { data: updated, error } = await _kivoClient
-          .from('business_settings')
-          .update(payload)
-          .eq('id', existing[0].id)
-          .select();
-        if (error) throw error;
-        return updated;
-      } else {
-        const { data: inserted, error } = await _kivoClient
-          .from('business_settings')
-          .insert(payload)
-          .select();
-        if (error) throw error;
-        return inserted;
+      const writePayload = async (dataToWrite) => {
+        if (existing && existing.length > 0) {
+          const updateData = { ...dataToWrite, updated_at: new Date().toISOString() };
+          const { data: updated, error } = await _kivoClient
+            .from('business_settings')
+            .update(updateData)
+            .eq('id', existing[0].id)
+            .select();
+          if (error) throw error;
+          return updated;
+        } else {
+          const { data: inserted, error } = await _kivoClient
+            .from('business_settings')
+            .insert(dataToWrite)
+            .select();
+          if (error) throw error;
+          return inserted;
+        }
+      };
+
+      try {
+        return await writePayload(payload);
+      } catch (err) {
+        const msg = String(err?.message || err?.details || '');
+        const code = String(err?.code || '');
+        // Tolérance schéma : si une colonne optionnelle n'existe pas encore dans la base,
+        // on retente avec le socle minimal pour garantir la persistance (notamment onboarding_completed).
+        if (code === 'PGRST204' || /column/i.test(msg)) {
+          const coreKeys = [
+            'user_id', 'company_name', 'owner', 'email', 'phone',
+            'industry', 'country', 'currency', 'fiscal_id',
+            'onboarding_completed', 'onboarding_answers'
+          ];
+          const minimal = { user_id: user.id };
+          coreKeys.forEach(k => {
+            if (payload[k] !== undefined) minimal[k] = payload[k];
+          });
+          console.warn('[KivoDb] saveSettings fallback minimal suite à erreur colonne:', msg);
+          return await writePayload(minimal);
+        }
+        throw err;
       }
     },
 

@@ -77,6 +77,11 @@
     .divider { height: 1px; background: rgba(99,102,241,0.15); margin: 1.5rem 0; }
     .footer-note { font-size: 0.78rem; color: #475569; margin-top: 1.5rem; }
     .error-box { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 0.75rem 1rem; color: #FCA5A5; font-size: 0.85rem; margin-bottom: 1rem; text-align: left; }
+    .info-box { background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 0.75rem 1rem; color: #6EE7B7; font-size: 0.85rem; margin-bottom: 1rem; text-align: left; }
+    .warn-box { background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px; padding: 0.75rem 1rem; color: #FCD34D; font-size: 0.84rem; margin-bottom: 1rem; text-align: left; }
+    .mode-tabs { display: flex; gap: 6px; background: rgba(15, 23, 42, 0.65); padding: 4px; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.25); margin-bottom: 1rem; }
+    .mode-tab { flex: 1; padding: 0.55rem 0.75rem; border: none; border-radius: 7px; background: transparent; color: #94A3B8; font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .mode-tab.active { background: linear-gradient(135deg, #4F46E5, #7C3AED); color: #fff; box-shadow: 0 2px 8px rgba(79,70,229,0.35); }
   </style>
 </head>
 <body>
@@ -110,13 +115,20 @@
       Invitation de <strong id="invite-company-name"></strong>
     </p>
     
+    <div id="wrong-account-msg" class="warn-box" style="display:none;"></div>
+    <div id="auth-info-msg" class="info-box" style="display:none;"></div>
     <div id="auth-error-msg" class="error-box" style="display:none;"></div>
+
+    <div class="mode-tabs">
+      <button type="button" id="tab-register" class="mode-tab active" onclick="setAuthMode(true)">Créer mon compte</button>
+      <button type="button" id="tab-login" class="mode-tab" onclick="setAuthMode(false)">J'ai déjà un compte</button>
+    </div>
 
     <div class="form-box">
       <label for="invite-email-input">Adresse e-mail invitée</label>
       <input type="email" id="invite-email-input" readonly placeholder="Chargement...">
       
-      <div id="register-name-group" style="display:none;">
+      <div id="register-name-group">
         <label for="invite-reg-name">Votre nom complet</label>
         <input type="text" id="invite-reg-name" placeholder="Ex: Jean Diop">
       </div>
@@ -124,11 +136,10 @@
       <label for="invite-password-input">Mot de passe</label>
       <input type="password" id="invite-password-input" placeholder="Votre mot de passe (min. 6 caractères)">
 
-      <button id="btn-login" class="btn btn-primary" style="width:100%;margin-top:0.25rem;" onclick="doLogin()">Se connecter</button>
-      <button id="btn-register" class="btn btn-secondary" style="width:100%;margin-top:0.5rem;" onclick="toggleRegisterMode()">Créer mon compte</button>
+      <button id="btn-login" class="btn btn-primary" style="width:100%;margin-top:0.25rem;" onclick="doLogin()">Créer mon compte et rejoindre l'équipe</button>
     </div>
     <div class="divider"></div>
-    <p style="font-size:0.85rem;">Mot de passe oublié ? <a href="#" onclick="doMagicLink()" style="color:#818CF8;">Recevoir un lien par email</a></p>
+    <p id="magic-link-row" style="font-size:0.85rem;">Mot de passe oublié ? <a href="#" onclick="doMagicLink(); return false;" style="color:#818CF8;">Recevoir un lien par email</a></p>
   </div>
 
   <!-- 3. État saisie du nom (une fois connecté) -->
@@ -194,7 +205,7 @@
   var inviteToken  = params.get('token') || '';
   var inviteEmail  = params.get('email') || '';
   var inviteInfo   = null;
-  var isRegisterMode = false;
+  var isRegisterMode = true;
 
   function showState(id) {
     ['state-loading','state-needs-login','state-enter-name','state-success','state-error'].forEach(function(s) {
@@ -203,13 +214,15 @@
     });
   }
 
-  function showError(title, msg, code) {
+  function showError(title, msg, code, extraDiag) {
     document.getElementById('error-title').textContent   = title || 'Erreur';
     document.getElementById('error-message').textContent = msg   || 'Une erreur est survenue.';
     var diag = document.getElementById('invite-diag');
     if (diag) {
       var tok = inviteToken ? (inviteToken.slice(0, 8) + '…') : '(absent)';
-      diag.textContent = 'Diagnostic — jeton : ' + tok + (code ? ' · code : ' + code : '');
+      var text = 'Diagnostic — jeton : ' + tok + (code ? ' · code : ' + code : '');
+      if (extraDiag) text += ' · ' + extraDiag;
+      diag.textContent = text;
       diag.style.display = 'block';
     }
     showState('state-error');
@@ -280,7 +293,16 @@
       var data = await res.json().catch(function() { return {}; });
       if (!res.ok || !data.valid) {
         var mapped = mapErrorMessage(data.error);
-        showError(mapped[0], mapped[1], data.error || ('HTTP_' + res.status));
+        var extra = '';
+        if (data.expectedTokenPrefix) {
+          extra = 'jeton attendu : ' + data.expectedTokenPrefix + '…';
+        }
+        if (data.latestInvitedAt) {
+          try {
+            extra += (extra ? ' · ' : '') + 'dernier envoi : ' + new Date(data.latestInvitedAt).toLocaleString('fr-FR');
+          } catch (_) {}
+        }
+        showError(mapped[0], mapped[1], data.error || ('HTTP_' + res.status), extra);
         return false;
       }
       inviteInfo = data;
@@ -375,27 +397,70 @@
     }
   }
 
-  function toggleRegisterMode() {
-    isRegisterMode = !isRegisterMode;
+  function setAuthMode(registerMode) {
+    isRegisterMode = !!registerMode;
     var nameGroup = document.getElementById('register-name-group');
     var btnLogin = document.getElementById('btn-login');
-    var btnReg = document.getElementById('btn-register');
+    var tabReg = document.getElementById('tab-register');
+    var tabLog = document.getElementById('tab-login');
+    if (tabReg) tabReg.classList.toggle('active', isRegisterMode);
+    if (tabLog) tabLog.classList.toggle('active', !isRegisterMode);
     if (isRegisterMode) {
-      nameGroup.style.display = 'block';
-      btnLogin.textContent = 'Créer mon compte et continuer';
-      btnReg.textContent = 'J\'ai déjà un compte (se connecter)';
+      if (nameGroup) nameGroup.style.display = 'block';
+      if (btnLogin) btnLogin.textContent = 'Créer mon compte et rejoindre l\'équipe';
     } else {
-      nameGroup.style.display = 'none';
-      btnLogin.textContent = 'Se connecter';
-      btnReg.textContent = 'Créer mon compte';
+      if (nameGroup) nameGroup.style.display = 'none';
+      if (btnLogin) btnLogin.textContent = 'Se connecter et rejoindre l\'équipe';
     }
+  }
+
+  function toggleRegisterMode() {
+    setAuthMode(!isRegisterMode);
+  }
+
+  async function acceptWithSession(session, memberName) {
+    try {
+      var res = await fetch('/api/team/accept', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + session.access_token
+        },
+        body: JSON.stringify({ token: inviteToken, name: memberName })
+      });
+      var data = await res.json().catch(function() { return {}; });
+      if (!res.ok) {
+        var mapped = mapErrorMessage(data.error);
+        showError(mapped[0], mapped[1], data.error || ('HTTP_' + res.status));
+        return;
+      }
+      var successText = document.getElementById('success-company-text');
+      if (successText && data.companyName) {
+        successText.textContent = 'Vous avez rejoint l\'espace de ' + data.companyName + '.';
+      }
+      try { localStorage.setItem('kivo_workspace', 'company'); } catch (_) {}
+      showState('state-success');
+    } catch (_) {
+      showError('Connexion impossible', 'Impossible de joindre le serveur KIVO. Vérifiez votre connexion puis réessayez.');
+    }
+  }
+
+  async function switchAccountOut() {
+    showState('state-loading');
+    try { await sb.auth.signOut(); } catch (_) {}
+    var warnBox = document.getElementById('wrong-account-msg');
+    if (warnBox) warnBox.style.display = 'none';
+    showState('state-needs-login');
+    setAuthMode(true);
   }
 
   async function doLogin() {
     var email = document.getElementById('invite-email-input').value.trim();
     var pwd   = document.getElementById('invite-password-input').value;
     var errBox = document.getElementById('auth-error-msg');
+    var infoBox = document.getElementById('auth-info-msg');
     if (errBox) errBox.style.display = 'none';
+    if (infoBox) infoBox.style.display = 'none';
 
     if (!email || !pwd) {
       if (errBox) { errBox.textContent = 'Veuillez saisir votre mot de passe.'; errBox.style.display = 'block'; }
@@ -405,7 +470,12 @@
     showState('state-loading');
 
     if (isRegisterMode) {
-      var regName = (document.getElementById('invite-reg-name')?.value || '').trim() || email.split('@')[0];
+      var regName = (document.getElementById('invite-reg-name')?.value || '').trim();
+      if (!regName) {
+        showState('state-needs-login');
+        if (errBox) { errBox.textContent = 'Veuillez renseigner votre nom complet.'; errBox.style.display = 'block'; }
+        return;
+      }
 
       // Le compte est créé côté serveur (e-mail déjà confirmé) : pas d'e-mail
       // de confirmation générique Supabase, et l'invitation reste valable.
@@ -418,6 +488,9 @@
 
       if (!joinRes.ok) {
         showState('state-needs-login');
+        if (joinData.error === 'ACCOUNT_EXISTS') {
+          setAuthMode(false);
+        }
         var mappedJoin = mapErrorMessage(joinData.error);
         if (errBox) {
           errBox.textContent = mappedJoin[0] === 'Erreur'
@@ -429,33 +502,39 @@
       }
 
       var signInRes = await sb.auth.signInWithPassword({ email: email, password: pwd });
-      if (signInRes.error) {
+      if (signInRes.error || !signInRes.data || !signInRes.data.session) {
         showState('state-needs-login');
+        setAuthMode(false);
         if (errBox) {
-          errBox.textContent = 'Votre compte est créé, mais la connexion automatique a échoué. Cliquez sur « Se connecter » et saisissez votre mot de passe.';
+          errBox.textContent = 'Votre compte est créé, mais la connexion automatique a échoué. Cliquez sur « Se connecter » avec votre mot de passe.';
           errBox.style.display = 'block';
         }
         return;
       }
 
-      promptMemberName(regName);
+      await acceptWithSession(signInRes.data.session, regName);
     } else {
       var res = await sb.auth.signInWithPassword({ email: email, password: pwd });
-      if (res.error) {
+      if (res.error || !res.data || !res.data.session) {
         showState('state-needs-login');
-        if (errBox) { errBox.textContent = 'Identifiants incorrects : ' + res.error.message; errBox.style.display = 'block'; }
+        if (errBox) { errBox.textContent = 'Identifiants incorrects : ' + ((res.error && res.error.message) || 'vérifiez votre mot de passe.'); errBox.style.display = 'block'; }
         return;
       }
-      var defaultName = (res.data && res.data.user && res.data.user.user_metadata && res.data.user.user_metadata.full_name) || email.split('@')[0];
+      var defaultName = (res.data.user && res.data.user.user_metadata && res.data.user.user_metadata.full_name) || email.split('@')[0];
       promptMemberName(defaultName);
     }
   }
 
   async function doMagicLink() {
     var email = document.getElementById('invite-email-input').value.trim();
-    if (!email) { alert('Adresse e-mail requise.'); return; }
-    // On redirige vers l'application principale (URL déjà autorisée dans Supabase),
-    // puis app.js renvoie vers cette page d'invitation.
+    var errBox = document.getElementById('auth-error-msg');
+    var infoBox = document.getElementById('auth-info-msg');
+    if (errBox) errBox.style.display = 'none';
+    if (infoBox) infoBox.style.display = 'none';
+    if (!email) {
+      if (errBox) { errBox.textContent = 'Adresse e-mail requise.'; errBox.style.display = 'block'; }
+      return;
+    }
     var redirectUrl = window.location.origin + '/?invite_token=' + encodeURIComponent(inviteToken) +
       '&invite_email=' + encodeURIComponent(email);
     var res = await sb.auth.signInWithOtp({
@@ -466,13 +545,17 @@
         data: { invite_token: inviteToken }
       }
     });
-    if (res.error) { alert('Erreur : ' + res.error.message); return; }
-    alert('Lien de connexion envoyé à ' + email + '. Cliquez dessus pour revenir accepter l\'invitation.');
+    if (res.error) {
+      if (errBox) { errBox.textContent = 'Erreur : ' + res.error.message; errBox.style.display = 'block'; }
+      return;
+    }
+    if (infoBox) {
+      infoBox.textContent = 'Lien de connexion envoyé à ' + email + '. Cliquez dessus pour revenir accepter l\'invitation.';
+      infoBox.style.display = 'block';
+    }
   }
 
   async function init() {
-    // Le jeton peut venir de l'URL ou des métadonnées de l'utilisateur
-    // (retour de lien magique / confirmation d'inscription).
     if (!inviteToken) {
       var s0 = await waitForSession(3000);
       var meta = s0 && s0.user && s0.user.user_metadata;
@@ -487,14 +570,27 @@
     var ok = await loadInviteInfo();
     if (!ok) return;
 
-    var session = await waitForSession(6000);
+    var session = await waitForSession(3500);
     if (session && session.user) {
-      var uName = (session.user.user_metadata && session.user.user_metadata.full_name) || '';
-      promptMemberName(uName);
-      return;
+      var sessEmail = (session.user.email || '').toLowerCase().trim();
+      var targetEmail = (inviteEmail || '').toLowerCase().trim();
+      if (targetEmail && sessEmail && sessEmail !== targetEmail) {
+        // Un autre compte (ex: le directeur) est déjà connecté dans ce navigateur.
+        showState('state-needs-login');
+        var warnBox = document.getElementById('wrong-account-msg');
+        if (warnBox) {
+          warnBox.innerHTML = 'Vous êtes actuellement connecté avec <strong>' + sessEmail.replace(/</g, '&lt;') + '</strong>. Cette invitation est réservée à <strong>' + targetEmail.replace(/</g, '&lt;') + '</strong>. <button type="button" onclick="switchAccountOut()" style="margin-top:0.5rem;display:inline-block;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.5);color:#FDE68A;border-radius:6px;padding:4px 10px;font-size:0.8rem;font-weight:600;cursor:pointer;">Changer de compte</button>';
+          warnBox.style.display = 'block';
+        }
+      } else {
+        var uName = (session.user.user_metadata && session.user.user_metadata.full_name) || '';
+        promptMemberName(uName);
+        return;
+      }
     }
 
     showState('state-needs-login');
+    setAuthMode(true);
     var ei = document.getElementById('invite-email-input');
     if (ei) {
       if (inviteEmail) {

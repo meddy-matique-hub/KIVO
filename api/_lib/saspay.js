@@ -107,7 +107,7 @@ function getApiKeyInfo(raw) {
 
 function getServerPrice(planId, cycle, extraSeats = 0) {
   const p = String(planId || '').toLowerCase().trim();
-  const c = cycle === 'annual' ? 'annual' : (cycle === 'monthly' ? 'monthly' : null);
+  const c = (cycle === 'annual' || cycle === 'yearly') ? 'annual' : (cycle === 'monthly' ? 'monthly' : null);
   if (!SERVER_PRICES[p] || !c) return null;
 
   const baseAmount = Number(SERVER_PRICES[p][c]);

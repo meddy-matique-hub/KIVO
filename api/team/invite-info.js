@@ -38,11 +38,11 @@ module.exports = async function handler(req, res) {
     let staleRes = null;
     try {
       staleRes = await supabaseFetch(
-        `/team_members?email=ilike.${encodeURIComponent(email)}&order=invited_at.desc&limit=1&select=id,status`
+        `/team_members?email=ilike.${encodeURIComponent(email)}&order=invited_at.desc&limit=1&select=id,status,invite_token,invited_at`
       );
       if (staleRes.status !== 200) {
         staleRes = await supabaseFetch(
-          `/team_members?email=ilike.${encodeURIComponent(email)}&limit=1&select=id,status`
+          `/team_members?email=ilike.${encodeURIComponent(email)}&limit=1&select=id,status,invite_token`
         );
       }
     } catch (_) {}
@@ -51,7 +51,12 @@ module.exports = async function handler(req, res) {
       if (stale.status === 'active') {
         return res.status(200).json({ valid: false, error: 'INVITATION_DEJA_UTILISEE' });
       }
-      return res.status(200).json({ valid: false, error: 'INVITATION_LIEN_ANCIEN' });
+      return res.status(200).json({
+        valid: false,
+        error: 'INVITATION_LIEN_ANCIEN',
+        expectedTokenPrefix: stale.invite_token ? String(stale.invite_token).slice(0, 8) : null,
+        latestInvitedAt: stale.invited_at || null
+      });
     }
     return res.status(404).json({ valid: false, error: 'INVITATION_INTROUVABLE' });
   }
