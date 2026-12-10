@@ -8917,30 +8917,28 @@ body.full-width-view .main-content {
 }
 
 /* =========================================================
-   SIDEBAR — PANNEAU CLAIR / RAIL SOMBRE (référence Gemini)
-   Panneau déployé : surface claire, typographie sombre, actifs
-   indigo discrets. Rail replié : fond sombre, icônes claires.
+   SIDEBAR — PANNEAU SOMBRE UNIFIÉ (déployé & rail replié)
    ========================================================= */
 .sidebar {
-  background: #F7F8FB;
-  color: #334155;
-  border-right: 1px solid #E6E9F0;
-  box-shadow: inset -1px 0 0 rgba(15, 23, 42, 0.03);
+  background: linear-gradient(180deg, #091326 0%, #0D1D3A 35%, #0B172E 70%, #070F1E 100%);
+  color: #E2E8F0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 4px 0 24px rgba(5, 11, 24, 0.35);
 }
 
 .sidebar::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .sidebar-brand {
-  border-bottom-color: #E6E9F0;
+  border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 .sidebar-brand-logo {
   position: relative;
   background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%);
   border-color: transparent;
-  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.22);
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.35);
 }
 
 .sidebar-brand-logo > svg {
@@ -8949,7 +8947,7 @@ body.full-width-view .main-content {
 }
 
 .sidebar-brand-name {
-  color: #0F172A;
+  color: #F8FAFC;
   letter-spacing: -0.03em;
 }
 
@@ -8963,14 +8961,14 @@ body.full-width-view .main-content {
   min-width: 16px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid #D8DDE8;
-  background: #FFFFFF;
-  color: #64748B;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: #1E293B;
+  color: #CBD5E1;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 1px 4px rgba(2, 6, 23, 0.45);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.18s ease, color 0.18s ease;
   z-index: 2;
 }
@@ -8982,113 +8980,207 @@ body.full-width-view .main-content {
 }
 
 .sidebar-logo-toggle:hover {
-  background: #4338CA;
-  border-color: #4338CA;
+  background: #4F46E5;
+  border-color: #4F46E5;
   color: #FFFFFF;
   transform: scale(1.12);
 }
 
-/* Navigation — panneau clair */
+/* Navigation — panneau sombre */
 .sidebar .nav-item,
 .sidebar .nav-group-trigger {
-  color: #5A6474;
+  color: #94A3B8;
 }
 
 .sidebar .nav-item:hover,
 .sidebar .nav-group-trigger:hover {
-  color: #0F172A;
-  background-color: #EDF0F6;
+  color: #F8FAFC;
+  background-color: rgba(255, 255, 255, 0.07);
   transform: none;
 }
 
 .sidebar .nav-item.active {
-  color: #4338CA !important;
-  background: #EAEDFB;
-  border-color: #DDE3FA;
-  box-shadow: none;
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 100%);
+  border-color: rgba(147, 197, 253, 0.28);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.32);
   text-shadow: none;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .sidebar .nav-item.active .nav-icon {
-  stroke: #4338CA !important;
+  stroke: #FFFFFF !important;
   filter: none;
 }
 
 .sidebar .nav-group-trigger.group-active {
-  color: #4338CA;
+  color: #C7D2FE;
 }
 
 .sidebar .nav-group-chevron {
-  color: #94A3B8;
+  color: #64748B;
 }
 
 .sidebar .nav-sub-item {
-  color: #667085;
+  color: #94A3B8;
 }
 
 .sidebar .nav-sub-item:hover {
-  color: #0F172A;
-  background-color: #EDF0F6;
+  color: #F8FAFC;
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 .sidebar .nav-sub-item.active {
-  color: #4338CA !important;
-  background: #EAEDFB;
-  border-color: #DDE3FA;
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #2563EB 0%, #4F46E5 100%);
+  border-color: rgba(147, 197, 253, 0.25);
   box-shadow: none;
 }
 
 .sidebar .nav-sub-item.active .nav-icon {
-  stroke: #4338CA !important;
+  stroke: #FFFFFF !important;
 }
 
 .sidebar .nav-section-label {
-  color: #98A2B3;
+  color: #64748B;
 }
 
-/* Pied de page — panneau clair */
+/* Pied de page — panneau sombre */
 .sidebar-footer-section {
-  border-top-color: #E6E9F0;
+  border-top-color: rgba(255, 255, 255, 0.08);
 }
 
 .sidebar-user-card {
-  background: #FFFFFF;
-  border-color: #E6E9F0;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .sidebar-user-card:hover {
-  background: #FFFFFF;
-  border-color: #C9D2F2;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.07);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(99, 102, 241, 0.4);
+  box-shadow: 0 3px 12px rgba(2, 6, 23, 0.35);
 }
 
 .sidebar-user-name {
-  color: #0F172A;
+  color: #F8FAFC;
 }
 
 .sidebar-user-email {
-  color: #667085;
+  color: #94A3B8;
 }
 
 .sidebar-plan-pill {
-  background: #FFFFFF;
-  border-color: #E6E9F0;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-plan-pill:hover {
-  background: #FFFFFF;
-  border-color: #CBD5E1;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .sidebar-logout-clean-btn {
-  color: #667085;
+  color: #94A3B8;
 }
 
 .sidebar-logout-clean-btn:hover {
-  color: #DC2626;
-  background: #FEF2F2;
-  border-color: #FECACA;
+  color: #F87171;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.25);
+}
+
+/* Sélecteur d'espace (personnel / entreprise) dans la sidebar sombre */
+.ws-switcher-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748B;
+  margin: 0 0 6px 4px;
+}
+
+.ws-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ws-switcher-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94A3B8;
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  position: relative;
+}
+
+.ws-switcher-btn:hover {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.ws-switcher-btn.active {
+  color: #FFFFFF;
+  background: rgba(79, 70, 229, 0.28);
+  border-color: rgba(129, 140, 248, 0.45);
+}
+
+.ws-switcher-btn svg {
+  flex-shrink: 0;
+}
+
+.ws-switcher-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Rail replié : icônes centrées, aucun débordement ── */
+@media (min-width: 1025px) {
+  .sidebar.collapsed #workspace-switcher {
+    margin: 0 0 0.4rem !important;
+  }
+
+  .sidebar.collapsed .ws-switcher-title,
+  .sidebar.collapsed .ws-switcher-label {
+    display: none !important;
+  }
+
+  .sidebar.collapsed .ws-switcher-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    margin: 0 auto;
+    justify-content: center;
+  }
+
+  .sidebar.collapsed .ws-switcher-btn[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 12px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: #0B1220;
+    color: #F8FAFC;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+    z-index: 999;
+  }
 }
 
 /* ── Rail replié : fond sombre, icônes claires (Desktop) ── */

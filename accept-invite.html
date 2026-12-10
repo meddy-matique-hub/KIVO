@@ -409,7 +409,10 @@
       }
       // L'invité arrive d'abord dans l'entreprise (il pourra basculer vers son
       // espace personnel depuis la barre latérale).
-      try { localStorage.setItem('kivo_workspace', 'company'); } catch (_) {}
+      try {
+        localStorage.setItem('kivo_workspace_' + session.user.id, 'company');
+        localStorage.removeItem('kivo_workspace');
+      } catch (_) {}
       showState('state-success');
     } catch (_) {
       showError('Connexion impossible', 'Impossible de joindre le serveur KIVO. Vérifiez votre connexion puis réessayez.');
@@ -457,7 +460,10 @@
       if (successText && data.companyName) {
         successText.textContent = 'Vous avez rejoint l\'espace de ' + data.companyName + '.';
       }
-      try { localStorage.setItem('kivo_workspace', 'company'); } catch (_) {}
+      try {
+        localStorage.setItem('kivo_workspace_' + session.user.id, 'company');
+        localStorage.removeItem('kivo_workspace');
+      } catch (_) {}
       showState('state-success');
     } catch (_) {
       showError('Connexion impossible', 'Impossible de joindre le serveur KIVO. Vérifiez votre connexion puis réessayez.');

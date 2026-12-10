@@ -5647,6 +5647,27 @@
 
             <!-- Corps : Formulaire d'invitation -->
             <div id="invite-form-body">
+              <!-- Mode : Inviter par e-mail OU Créer les accès directement -->
+              <div style="display:flex;gap:6px;background:#F1F5F9;padding:4px;border-radius:10px;margin-bottom:16px;">
+                <button type="button" id="invite-mode-email" onclick="KivoApp.switchInviteModalMode('email')"
+                  style="flex:1;padding:8px 10px;border:none;border-radius:7px;background:#FFFFFF;color:#0F172A;font-size:13px;font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,0.08);cursor:pointer;">
+                  Inviter par e-mail
+                </button>
+                <button type="button" id="invite-mode-direct" onclick="KivoApp.switchInviteModalMode('direct')"
+                  style="flex:1;padding:8px 10px;border:none;border-radius:7px;background:transparent;color:#64748B;font-size:13px;font-weight:600;cursor:pointer;">
+                  Créer ses accès
+                </button>
+              </div>
+
+              <!-- Champ nom complet (mode création directe) -->
+              <div class="form-group" id="invite-direct-name-group" style="display:none;margin-bottom:14px;">
+                <label class="form-label" for="invite-member-name"
+                  style="font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; display: block;">Nom complet du collaborateur</label>
+                <input type="text" id="invite-member-name" class="form-input"
+                  placeholder="Ex : Marie Fall"
+                  style="width: 100%; height: 44px; border-radius: 10px; border: 1px solid #CBD5E1; padding: 0 14px; font-size: 14px; box-sizing: border-box; background: #FFFFFF; color: #0F172A;">
+              </div>
+
               <!-- Champ e-mail avec icône enveloppe, 48 px -->
               <div class="form-group" style="margin-bottom: 16px;">
                 <label class="form-label" for="invite-member-email"
@@ -5665,6 +5686,17 @@
                     style="width: 100%; height: 48px; border-radius: 10px; border: 1px solid #CBD5E1; padding: 0 14px 0 42px; font-size: 14px; box-sizing: border-box; background: #FFFFFF; color: #0F172A;"
                     autocomplete="email">
                 </div>
+              </div>
+
+              <!-- Champ mot de passe (mode création directe) -->
+              <div class="form-group" id="invite-direct-pwd-group" style="display:none;margin-bottom:16px;">
+                <label class="form-label" for="invite-member-password"
+                  style="font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; display: block;">Mot de passe provisoire (min. 6 caractères)</label>
+                <input type="password" id="invite-member-password" class="form-input"
+                  placeholder="Mot de passe de connexion du collaborateur"
+                  style="width: 100%; height: 44px; border-radius: 10px; border: 1px solid #CBD5E1; padding: 0 14px; font-size: 14px; box-sizing: border-box; background: #FFFFFF; color: #0F172A;"
+                  autocomplete="new-password">
+                <p style="font-size:12px;color:#64748B;margin:6px 0 0;">Le collaborateur pourra se connecter immédiatement avec cet e-mail et ce mot de passe sans validation par e-mail.</p>
               </div>
 
               <!-- Rôle : une seule carte d'information, non modifiable -->
@@ -5718,13 +5750,13 @@
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </div>
-                <h3 style="font-size: 1.1rem; font-weight: 700; color: #0F172A; margin: 0 0 4px;">Invitation créée avec
+                <h3 id="invite-success-title" style="font-size: 1.1rem; font-weight: 700; color: #0F172A; margin: 0 0 4px;">Invitation créée avec
                   succès !</h3>
                 <p id="invite-success-subtitle" style="font-size: 0.85rem; color: #64748B; margin: 0;">Transmettez ce
                   lien d'invitation à votre collaborateur.</p>
               </div>
 
-              <div class="form-group" style="margin-bottom: 16px;">
+              <div class="form-group" id="invite-success-link-wrap" style="margin-bottom: 16px;">
                 <label class="form-label"
                   style="font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; display: block;">Lien
                   d'invitation sécurisé</label>
@@ -5733,7 +5765,7 @@
                   onclick="this.select()">
               </div>
 
-              <div style="display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
+              <div id="invite-success-share-row" style="display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
                 <button type="button" id="btn-copy-invite-link" class="btn btn-secondary"
                   onclick="KivoApp.copyInviteLink()"
                   style="flex: 1; height: 42px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">

@@ -11,9 +11,162 @@
  */
 
 const crypto = require('crypto');
-const { authenticateUser, supabaseFetch, getServiceKeyRole } = require('../_lib/supabase');
+const https = require('https');
+const url = require('url');
+const { authenticateUser, supabaseFetch, SUPABASE_URL, getServiceKeyRole } = require('../_lib/supabase');
 const { getUserSubscription, countTeamMembers } = require('../_lib/quota');
 const { sendInvitationEmail } = require('../_lib/mailer');
+
+function adminCreateUserAccount({ email, password, name }) {
+  return new Promise((resolve) => {
+    const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    const parsed = url.parse(`${SUPABASE_URL}/auth/v1/admin/users`);
+    const payload = JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: name }
+    });
+
+    const req = https.request({
+      protocol: parsed.protocol,
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.path,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload),
+        'apikey': key,
+        'Authorization': `Bearer ${key}`
+      }
+    }, (res) => {
+      let raw = '';
+      res.on('data', (chunk) => { raw += chunk; });
+      res.on('end', () => {
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch (_) { data = raw; }
+        resolve({ status: res.statusCode, data });
+      });
+    });
+
+    req.on('error', (err) => resolve({ status: 0, data: null, error: err.message }));
+    req.setTimeout(15000, () => req.destroy(new Error('Délai dépassé')));
+    req.write(payload);
+    req.end();
+  });
+}
+
+/**
+ * Création directe des accès d'un collaborateur par le Directeur (Business).
+ * Permet au Directeur de créer le compte (e-mail + mot de passe) sans que
+ * le collaborateur ait à passer par une confirmation par e-mail.
+ */
+async function createDirectTeamMember(res, ownerId, body) {
+  const email = normalizeEmail(body && body.email);
+  const password = String((body && body.password) || '');
+  const rawName = String((body && body.name) || '').trim().slice(0, 120);
+  const name = rawName || (email ? email.split('@')[0] : '');
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'EMAIL_INVALIDE' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'PASSWORD_TOO_SHORT' });
+  }
+
+  const subscription = await getUserSubscription(ownerId);
+  if (subscription.planId !== 'business' || subscription.isExpired) {
+    return res.status(403).json({ error: 'PLAN_BUSINESS_REQUIRED' });
+  }
+
+  let existing = null;
+  try {
+    const dupRes = await supabaseFetch(
+      `/team_members?user_id=eq.${encodeURIComponent(ownerId)}&email=ilike.${encodeURIComponent(email)}&limit=1&select=id,status`
+    );
+    if (dupRes.status === 200 && Array.isArray(dupRes.data) && dupRes.data[0]) {
+      existing = dupRes.data[0];
+    }
+  } catch (_) {}
+
+  if (existing && existing.status === 'active') {
+    return res.status(409).json({ error: 'ALREADY_MEMBER' });
+  }
+
+  if (!existing) {
+    const occupied = await countTeamMembers(ownerId);
+    const totalSeats = 5 + (subscription.extraSeats || 0);
+    if (occupied >= totalSeats) {
+      return res.status(403).json({ error: 'SEATS_FULL', totalSeats, occupied });
+    }
+  }
+
+  const created = await adminCreateUserAccount({ email, password, name });
+  if (created.status < 200 || created.status >= 300 || !created.data || !created.data.id) {
+    const errData = created.data || {};
+    const errCode = String(errData.error_code || errData.code || '').toLowerCase();
+    const errMsg = String(errData.msg || errData.message || errData.error || '').toLowerCase();
+    if (created.status === 422 || errCode.includes('email_exists') || errMsg.includes('already')) {
+      return res.status(409).json({
+        error: 'ACCOUNT_EXISTS',
+        message: 'Un compte KIVO existe déjà avec cette adresse e-mail. Utilisez l\'onglet « Inviter par e-mail » pour lui envoyer un lien.'
+      });
+    }
+    console.error('[Team Create] Échec création compte collaborateur:', created.status, errMsg || created.error);
+    return res.status(500).json({ error: 'ACCOUNT_CREATION_FAILED' });
+  }
+
+  const newUserId = created.data.id;
+  const nowIso = new Date().toISOString();
+  let writeRes = null;
+
+  if (existing && existing.id) {
+    writeRes = await supabaseFetch(
+      `/team_members?id=eq.${encodeURIComponent(existing.id)}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: {
+          status: 'active',
+          member_user_id: newUserId,
+          name,
+          role: 'membre',
+          accepted_at: nowIso
+        }
+      }
+    );
+  } else {
+    writeRes = await supabaseFetch('/team_members', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: {
+        id: crypto.randomUUID(),
+        user_id: ownerId,
+        member_user_id: newUserId,
+        email,
+        role: 'membre',
+        name,
+        status: 'active',
+        invite_token: crypto.randomUUID(),
+        invited_at: nowIso,
+        accepted_at: nowIso
+      }
+    });
+  }
+
+  if (!writeRes || writeRes.status < 200 || writeRes.status >= 300) {
+    console.error('[Team Create] Échec insertion team_members:', writeRes && writeRes.status, JSON.stringify((writeRes && writeRes.data) || {}));
+    return res.status(500).json({ error: 'INVITATION_ECHOUEE' });
+  }
+
+  return res.status(200).json({
+    success: true,
+    createdDirect: true,
+    email,
+    name
+  });
+}
 
 function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
@@ -91,10 +244,13 @@ module.exports = async function handler(req, res) {
 
   const userId = auth.user.id;
 
-  // Action « retirer un membre » (regroupée ici pour rester sous la limite de
-  // fonctions serverless de Vercel). Seul le propriétaire peut retirer.
-  if (String((req.body && req.body.action) || '').toLowerCase() === 'remove') {
+  // Action « retirer un membre » ou « créer un accès collaborateur direct »
+  const action = String((req.body && req.body.action) || '').toLowerCase();
+  if (action === 'remove') {
     return removeTeamMember(res, userId, req.body && req.body.memberId);
+  }
+  if (action === 'create_member') {
+    return createDirectTeamMember(res, userId, req.body);
   }
 
   const email = normalizeEmail(req.body && req.body.email);
@@ -102,19 +258,18 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'EMAIL_INVALIDE' });
   }
 
-  // Un membre d'équipe ne gère pas les invitations : c'est le propriétaire.
-  try {
-    const memRes = await supabaseFetch(
-      `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id`
-    );
-    if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
-      return res.status(403).json({ error: 'TEAM_MEMBER' });
-    }
-  } catch (_) {}
-
   // Le propriétaire doit avoir un forfait Business actif.
   const subscription = await getUserSubscription(userId);
   if (subscription.planId !== 'business' || subscription.isExpired) {
+    // Si l'appelant n'a pas de forfait Business actif, vérifier s'il est membre d'une équipe
+    try {
+      const memRes = await supabaseFetch(
+        `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id`
+      );
+      if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
+        return res.status(403).json({ error: 'TEAM_MEMBER' });
+      }
+    } catch (_) {}
     return res.status(403).json({ error: 'PLAN_BUSINESS_REQUIRED' });
   }
 

@@ -505,12 +505,12 @@ window.KivoApp = {
     if (this.isTeamMember()) {
       const company = (this._workspace && this._workspace.companyName) || 'Entreprise';
       badgeEl.innerHTML = `
-        <div class="sidebar-plan-pill business" style="cursor:default;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:10px;padding:0.6rem 0.75rem;">
-          <div style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;color:#3730A3;">
+        <div class="sidebar-plan-pill business" style="cursor:default;background:rgba(79,70,229,0.2);border:1px solid rgba(129,140,248,0.38);border-radius:10px;padding:0.6rem 0.75rem;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;color:#E0E7FF;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
             Espace membre
           </div>
-          <div style="font-size:0.7rem;color:#4F46E5;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(company)}</div>
+          <div style="font-size:0.7rem;color:#A5B4FC;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(company)}</div>
         </div>
       `;
       return;
@@ -526,24 +526,24 @@ window.KivoApp = {
       badgeEl.innerHTML = `
         <div class="sidebar-plan-pill gratuit ${isLimit ? 'limit-reached' : ''}" onclick="KivoApp.navigate('pricing')" title="Forfait Gratuit - Cliquez pour passer à Pro">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; font-size:0.75rem;">
-            <span style="font-weight:600; color:var(--text-primary);">Plan Gratuit</span>
-            <span style="font-weight:700; color:${isLimit ? '#EF4444' : 'var(--primary, #4F46E5)'};">${count}/${maxDocs} docs</span>
+            <span style="font-weight:600; color:#F8FAFC;">Plan Gratuit</span>
+            <span style="font-weight:700; color:${isLimit ? '#FCA5A5' : '#A5B4FC'};">${count}/${maxDocs} docs</span>
           </div>
-          <div style="height:4px; background:rgba(15,23,42,0.09); border-radius:2px; overflow:hidden;">
-            <div style="width:${pct}%; height:100%; background:${isLimit ? '#EF4444' : 'var(--primary, #4F46E5)'}; border-radius:2px; transition:width 0.3s ease;"></div>
+          <div style="height:4px; background:rgba(255,255,255,0.14); border-radius:2px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${isLimit ? '#EF4444' : '#6366F1'}; border-radius:2px; transition:width 0.3s ease;"></div>
           </div>
-          ${isLimit ? `<div style="font-size:0.68rem; color:#EF4444; margin-top:3px; font-weight:600;">Limite atteinte • Passer à Pro →</div>` : `<div style="font-size:0.68rem; color:var(--text-muted); margin-top:3px;">Passer à Pro (Illimité) →</div>`}
+          ${isLimit ? `<div style="font-size:0.68rem; color:#FCA5A5; margin-top:3px; font-weight:600;">Limite atteinte • Passer à Pro →</div>` : `<div style="font-size:0.68rem; color:#94A3B8; margin-top:3px;">Passer à Pro (Illimité) →</div>`}
         </div>
       `;
     } else if (plan.isPro) {
       badgeEl.innerHTML = `
         <div class="sidebar-plan-pill pro" onclick="KivoApp.navigate('pricing')" title="Forfait Pro Actif">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-weight:700; color:#4F46E5; font-size:0.76rem; display:inline-flex; align-items:center; gap:4px;">
+            <span style="font-weight:700; color:#C7D2FE; font-size:0.76rem; display:inline-flex; align-items:center; gap:4px;">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               PLAN PRO
             </span>
-            <span style="font-size:0.68rem; background:rgba(79,70,229,0.12); color:#4F46E5; padding:1px 6px; border-radius:10px; font-weight:600;">Illimité</span>
+            <span style="font-size:0.68rem; background:rgba(99,102,241,0.25); color:#E0E7FF; padding:1px 6px; border-radius:10px; font-weight:600;">Illimité</span>
           </div>
         </div>
       `;
@@ -551,11 +551,11 @@ window.KivoApp = {
       badgeEl.innerHTML = `
         <div class="sidebar-plan-pill business" onclick="KivoApp.navigate('team')" title="Forfait Business Actif">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-weight:700; color:#7C3AED; font-size:0.76rem; display:inline-flex; align-items:center; gap:4px;">
+            <span style="font-weight:700; color:#DDD6FE; font-size:0.76rem; display:inline-flex; align-items:center; gap:4px;">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
               PLAN BUSINESS
             </span>
-            <span style="font-size:0.68rem; background:rgba(124,58,237,0.12); color:#7C3AED; padding:1px 6px; border-radius:10px; font-weight:600;">5 sièges</span>
+            <span style="font-size:0.68rem; background:rgba(139,92,246,0.28); color:#EDE9FE; padding:1px 6px; border-radius:10px; font-weight:600;">5 sièges</span>
           </div>
         </div>
       `;
@@ -774,7 +774,15 @@ window.KivoApp = {
    */
   getUserStorageKey: function () {
     const userId = window.KivoAuth?.user?.id || null;
-    return userId ? `kivo_app_state_${userId}` : 'kivo_app_state_guest';
+    if (!userId) return 'kivo_app_state_guest';
+    const ownerId = window.KivoDb && window.KivoDb.workspaceOwnerId;
+    const scopeSuffix = (ownerId && ownerId !== userId) ? `company_${ownerId}` : 'personal';
+    return `kivo_app_state_${userId}_${scopeSuffix}`;
+  },
+
+  _getWorkspacePrefKey: function () {
+    const userId = window.KivoAuth?.user?.id || null;
+    return userId ? `kivo_workspace_${userId}` : 'kivo_workspace';
   },
 
   /**
@@ -905,6 +913,8 @@ window.KivoApp = {
 
       if (user) {
         localStorage.removeItem('kivo_app_state'); // Purge legacy unscoped state
+        localStorage.removeItem(`kivo_app_state_${user.id}`); // Purge legacy non-workspace-scoped cache
+        localStorage.removeItem('kivo_workspace'); // Purge legacy non-user-scoped workspace pref
 
         // Détermine l'espace de travail : propriétaire ou membre d'une équipe.
         // Doit être fait AVANT le chargement des données pour scoper les requêtes.
@@ -1041,6 +1051,8 @@ window.KivoApp = {
 
       // Résoudre l'espace de travail AVANT de charger les données : un membre
       // d'équipe doit lire/écrire dans l'espace du propriétaire dès la connexion.
+      localStorage.removeItem(`kivo_app_state_${user.id}`);
+      localStorage.removeItem('kivo_workspace');
       await this.resolveWorkspaceRole();
 
       this.loadState();
@@ -1555,15 +1567,21 @@ window.KivoApp = {
       }
 
       console.log('[DEBUG-LOGOUT] 4. Nettoyage du state local...');
+      const currentUid = window.KivoAuth?.user?.id || '';
       const userKey = this.getUserStorageKey();
       if (userKey) localStorage.removeItem(userKey);
+      if (currentUid) localStorage.removeItem(`kivo_app_state_${currentUid}`);
       localStorage.removeItem('kivo_app_state');
       localStorage.removeItem('kivo_app_state_guest');
+      localStorage.removeItem('kivo_workspace');
 
       const keysToRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.startsWith('sb-') || k.startsWith('supabase.') || k.includes('auth-token') || k.includes('kivo-auth'))) {
+        if (k && (
+          k.startsWith('sb-') || k.startsWith('supabase.') || k.includes('auth-token') || k.includes('kivo-auth') ||
+          (currentUid && k.startsWith(`kivo_app_state_${currentUid}_`))
+        )) {
           keysToRemove.push(k);
         }
       }
@@ -2659,13 +2677,19 @@ window.KivoApp = {
     });
 
     // Sélecteurs d'indicatif (valeur = +XXX, une seule entrée par indicatif).
-    const seenDial = new Set();
-    const prefixOptions = [];
+    // Certains indicatifs sont partagés (+1, +7, +39) : on privilégie le pays
+    // principal pour que le drapeau affiché corresponde à l'usage courant.
+    const dialPreferred = { '+1': 'US', '+7': 'RU', '+39': 'IT' };
+    const dialMap = new Map();
     countries.forEach(c => {
-      if (!c.dialCode || seenDial.has(c.dialCode)) return;
-      seenDial.add(c.dialCode);
-      prefixOptions.push(`<option value="${c.dialCode}">${c.dialCode} (${c.iso})</option>`);
+      if (!c.dialCode) return;
+      const pref = dialPreferred[c.dialCode];
+      if (!dialMap.has(c.dialCode) || pref === c.iso) {
+        dialMap.set(c.dialCode, c);
+      }
     });
+    const prefixOptions = Array.from(dialMap.values())
+      .map(c => `<option value="${c.dialCode}">${c.dialCode} (${c.iso})</option>`);
     document.querySelectorAll('.phone-prefix-select').forEach(sel => {
       const current = sel.value;
       sel.innerHTML = prefixOptions.join('');
@@ -7593,7 +7617,10 @@ window.KivoApp = {
     set('new-cli-email', c.email);
     set('new-cli-taxid', c.taxId);
     set('new-cli-address', c.address);
-    set('new-cli-country', c.country || 'SN');
+    // Le pays peut être stocké en ISO (« CG ») ou en nom (« Congo ») :
+    // on le normalise vers l'ISO attendu par le sélecteur.
+    const editCountry = this.getCountryInfo(c.country);
+    set('new-cli-country', editCountry ? editCountry.iso : 'SN');
 
     // Phone: try to split prefix from number
     if (c.phone) {
@@ -8291,12 +8318,23 @@ window.KivoApp = {
       sendBtn.style.cursor = isLimitReached ? 'not-allowed' : 'pointer';
     }
 
-    // Input email
+    // Input email & champs création directe
     const emailInput = document.getElementById('invite-member-email');
     if (emailInput) {
       emailInput.value = '';
       emailInput.disabled = isLimitReached;
     }
+    const nameInput = document.getElementById('invite-member-name');
+    if (nameInput) {
+      nameInput.value = '';
+      nameInput.disabled = isLimitReached;
+    }
+    const pwdInput = document.getElementById('invite-member-password');
+    if (pwdInput) {
+      pwdInput.value = '';
+      pwdInput.disabled = isLimitReached;
+    }
+    this.switchInviteModalMode('email');
 
     // Réinitialiser les sections corps et succès
     const formBody = document.getElementById('invite-form-body');
@@ -8310,6 +8348,32 @@ window.KivoApp = {
     }
 
     this.openModal('modal-invite-member');
+  },
+
+  _inviteModalMode: 'email',
+
+  switchInviteModalMode: function (mode) {
+    const m = mode === 'direct' ? 'direct' : 'email';
+    this._inviteModalMode = m;
+    const tabEmail = document.getElementById('invite-mode-email');
+    const tabDirect = document.getElementById('invite-mode-direct');
+    const nameGrp = document.getElementById('invite-direct-name-group');
+    const pwdGrp = document.getElementById('invite-direct-pwd-group');
+    const btnText = document.getElementById('btn-send-invite-text');
+
+    if (tabEmail) {
+      tabEmail.style.background = m === 'email' ? '#FFFFFF' : 'transparent';
+      tabEmail.style.color = m === 'email' ? '#0F172A' : '#64748B';
+      tabEmail.style.boxShadow = m === 'email' ? '0 1px 3px rgba(15,23,42,0.08)' : 'none';
+    }
+    if (tabDirect) {
+      tabDirect.style.background = m === 'direct' ? '#FFFFFF' : 'transparent';
+      tabDirect.style.color = m === 'direct' ? '#0F172A' : '#64748B';
+      tabDirect.style.boxShadow = m === 'direct' ? '0 1px 3px rgba(15,23,42,0.08)' : 'none';
+    }
+    if (nameGrp) nameGrp.style.display = m === 'direct' ? 'block' : 'none';
+    if (pwdGrp) pwdGrp.style.display = m === 'direct' ? 'block' : 'none';
+    if (btnText) btnText.textContent = m === 'direct' ? 'Créer le compte membre' : 'Envoyer l\'invitation';
   },
 
   sendMemberInvite: async function () {
@@ -8328,12 +8392,26 @@ window.KivoApp = {
       return;
     }
 
+    const isDirect = this._inviteModalMode === 'direct';
     const emailInput = document.getElementById('invite-member-email');
     const email = (emailInput ? emailInput.value : '').trim();
+    const memberName = (document.getElementById('invite-member-name')?.value || '').trim();
+    const memberPwd = document.getElementById('invite-member-password')?.value || '';
 
     if (!email || !email.includes('@') || !email.includes('.')) {
       showError("Veuillez saisir une adresse e-mail valide.");
       return;
+    }
+
+    if (isDirect) {
+      if (!memberName) {
+        showError("Veuillez saisir le nom complet du collaborateur.");
+        return;
+      }
+      if (memberPwd.length < 6) {
+        showError("Le mot de passe doit contenir au moins 6 caractères.");
+        return;
+      }
     }
 
     // Vérification d'affichage : le serveur reste l'autorité finale.
@@ -8352,7 +8430,7 @@ window.KivoApp = {
     const btnSpinner = document.getElementById('btn-send-invite-spinner');
     const wasSendBtnDisabled = sendBtn ? sendBtn.disabled : false;
     if (sendBtn) sendBtn.disabled = true;
-    if (btnText) btnText.textContent = "Envoi en cours...";
+    if (btnText) btnText.textContent = isDirect ? "Création en cours..." : "Envoi en cours...";
     if (btnSpinner) btnSpinner.style.display = 'inline-block';
 
     try {
@@ -8362,13 +8440,17 @@ window.KivoApp = {
         return;
       }
 
+      const payload = isDirect
+        ? { action: 'create_member', name: memberName, email, password: memberPwd }
+        : { email };
+
       const res = await fetch('/api/team/invite', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ email })
+        body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
 
@@ -8379,36 +8461,52 @@ window.KivoApp = {
           PLAN_BUSINESS_REQUIRED: "Les invitations d'équipe sont réservées au forfait Business actif.",
           SEATS_FULL: `Tous vos ${data.totalSeats || 5} sièges sont déjà occupés. Ajoutez un siège supplémentaire pour inviter ce collaborateur.`,
           ALREADY_MEMBER: "Ce collaborateur fait déjà partie de votre équipe.",
+          ACCOUNT_EXISTS: "Un compte KIVO existe déjà avec cette adresse. Basculez sur « Inviter par e-mail » pour lui envoyer un lien.",
+          PASSWORD_TOO_SHORT: "Le mot de passe doit contenir au moins 6 caractères.",
+          ACCOUNT_CREATION_FAILED: "Impossible de créer ce compte pour le moment. Réessayez.",
           EMAIL_INVALIDE: "Veuillez saisir une adresse e-mail valide.",
           SERVICE_ROLE_INVALID: "La configuration serveur est incomplète (clé Supabase). Contactez le support KIVO.",
           INVITATION_ECHOUEE: "L'invitation n'a pas pu être enregistrée. Réessayez dans un instant.",
           APP_URL_MISSING: "La configuration du serveur est incomplète. Contactez le support KIVO."
         };
-        showError(messages[data.error] || data.message || "L'invitation n'a pas pu être créée. Réessayez.");
+        showError(messages[data.error] || data.message || "L'opération n'a pas pu être enregistrée. Réessayez.");
         return;
       }
 
-      this._lastInviteUrl = data.inviteUrl;
-
-      // Afficher la section de succès avec le lien d'invitation
       const formBody = document.getElementById('invite-form-body');
       const successBody = document.getElementById('invite-success-body');
+      const successTitle = document.getElementById('invite-success-title');
       const linkInput = document.getElementById('invite-success-link');
+      const linkWrap = document.getElementById('invite-success-link-wrap');
+      const shareRow = document.getElementById('invite-success-share-row');
       const subtitleEl = document.getElementById('invite-success-subtitle');
 
       if (formBody) formBody.style.display = 'none';
       if (successBody) successBody.style.display = 'block';
-      if (linkInput) linkInput.value = data.inviteUrl || '';
-      if (subtitleEl) {
-        subtitleEl.textContent = data.emailSent
-          ? `Un e-mail d'invitation a été envoyé à ${email}. Vous pouvez aussi copier ce lien.`
-          : `L'invitation est créée pour ${email}. L'envoi automatique d'e-mail n'est pas encore configuré : partagez ce lien par WhatsApp ou copiez-le.`;
-      }
 
-      this.showToast(
-        data.emailSent ? `Invitation envoyée à ${email}.` : `Invitation créée pour ${email}.`,
-        'success'
-      );
+      if (data.createdDirect) {
+        this._lastInviteUrl = '';
+        if (successTitle) successTitle.textContent = 'Compte collaborateur créé !';
+        if (subtitleEl) subtitleEl.textContent = `${memberName} (${email}) est maintenant actif dans votre équipe et peut se connecter directement avec son mot de passe.`;
+        if (linkWrap) linkWrap.style.display = 'none';
+        if (shareRow) shareRow.style.display = 'none';
+        this.showToast(`Compte créé et activé pour ${email}.`, 'success');
+      } else {
+        this._lastInviteUrl = data.inviteUrl;
+        if (successTitle) successTitle.textContent = 'Invitation créée avec succès !';
+        if (linkWrap) linkWrap.style.display = 'block';
+        if (shareRow) shareRow.style.display = 'flex';
+        if (linkInput) linkInput.value = data.inviteUrl || '';
+        if (subtitleEl) {
+          subtitleEl.textContent = data.emailSent
+            ? `Un e-mail d'invitation a été envoyé à ${email}. Vous pouvez aussi copier ce lien.`
+            : `L'invitation est créée pour ${email}. L'envoi automatique d'e-mail n'est pas encore configuré : partagez ce lien par WhatsApp ou copiez-le.`;
+        }
+        this.showToast(
+          data.emailSent ? `Invitation envoyée à ${email}.` : `Invitation créée pour ${email}.`,
+          'success'
+        );
+      }
 
       // Rafraîchir la liste et la vue équipe
       await this.loadTeamMembers();
@@ -8418,7 +8516,7 @@ window.KivoApp = {
       showError("Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.");
     } finally {
       if (sendBtn) sendBtn.disabled = wasSendBtnDisabled;
-      if (btnText) btnText.textContent = "Envoyer l'invitation";
+      if (btnText) btnText.textContent = this._inviteModalMode === 'direct' ? 'Créer le compte membre' : "Envoyer l'invitation";
       if (btnSpinner) btnSpinner.style.display = 'none';
     }
   },
@@ -15221,13 +15319,10 @@ window.KivoApp = {
     const token = await this._getAuthAccessToken();
     if (!token) return null;
 
-    // Espace choisi par l'utilisateur (mémorisé entre deux visites).
-    // Sans préférence enregistrée, on laisse le serveur décider : un invité
-    // qui vient de créer son compte arrive dans l'entreprise, pas dans un
-    // espace personnel vide.
+    const prefKey = this._getWorkspacePrefKey();
     let preferred = '';
     try {
-      const stored = localStorage.getItem('kivo_workspace');
+      const stored = localStorage.getItem(prefKey);
       if (stored === 'company' || stored === 'personal') preferred = stored;
     } catch (_) {}
     const qs = preferred ? `?workspace=${encodeURIComponent(preferred)}` : '';
@@ -15237,7 +15332,7 @@ window.KivoApp = {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.status === 404 && preferred === 'company') {
-        try { localStorage.setItem('kivo_workspace', 'personal'); } catch (_) {}
+        try { localStorage.setItem(prefKey, 'personal'); } catch (_) {}
         return this.resolveWorkspaceRole();
       }
       if (!res.ok) return null;
@@ -15245,7 +15340,7 @@ window.KivoApp = {
       if (!data || !data.role) return null;
 
       if (data.workspace) {
-        try { localStorage.setItem('kivo_workspace', data.workspace); } catch (_) {}
+        try { localStorage.setItem(prefKey, data.workspace); } catch (_) {}
       }
 
       this._workspace = data;
@@ -15290,7 +15385,10 @@ window.KivoApp = {
       return;
     }
 
-    try { localStorage.setItem('kivo_workspace', target); } catch (_) {}
+    try {
+      localStorage.setItem(this._getWorkspacePrefKey(), target);
+      localStorage.removeItem('kivo_workspace');
+    } catch (_) {}
     window.location.reload();
   },
 
@@ -15300,30 +15398,25 @@ window.KivoApp = {
     if (!box) return;
     const company = this._company;
     const hasCompany = !!(company && company.available);
-    const personalPlan = (this._workspace && this._workspace.personalPlan) || 'gratuit';
-    // On n'affiche le sélecteur que si l'utilisateur a réellement deux espaces
-    // (compte personnel avec des données/forfait, ou membre d'une entreprise).
     const show = hasCompany || this.isTeamMember();
     box.style.display = show ? 'block' : 'none';
     if (!show) return;
 
     const active = (this._workspace && this._workspace.workspace) || 'personal';
     const companyLabel = (company && company.name) ? company.name : 'Entreprise';
-    const personalLabel = personalPlan && personalPlan !== 'gratuit' ? 'Mon espace' : 'Mon espace';
+    const personalLabel = 'Mon espace';
 
     box.innerHTML = `
-      <div style="font-size:0.68rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-muted);margin:0 0 4px 2px;">Espace de travail</div>
-      <div style="display:flex;flex-direction:column;gap:4px;">
-        <button type="button" onclick="KivoApp.switchWorkspace('personal')"
-          style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid ${active === 'personal' ? '#C7D2FE' : 'transparent'};background:${active === 'personal' ? '#EEF2FF' : 'transparent'};color:${active === 'personal' ? '#3730A3' : 'var(--text-secondary)'};border-radius:8px;padding:6px 8px;font-size:0.78rem;font-weight:600;cursor:pointer;">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          ${escapeHtml(personalLabel)}
+      <div class="ws-switcher-title">Espace de travail</div>
+      <div class="ws-switcher-list">
+        <button type="button" onclick="KivoApp.switchWorkspace('personal')" class="ws-switcher-btn ${active === 'personal' ? 'active' : ''}" data-tooltip="${escapeHtml(personalLabel)}" title="${escapeHtml(personalLabel)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span class="ws-switcher-label">${escapeHtml(personalLabel)}</span>
         </button>
         ${hasCompany ? `
-        <button type="button" onclick="KivoApp.switchWorkspace('company')"
-          style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid ${active === 'company' ? '#C7D2FE' : 'transparent'};background:${active === 'company' ? '#EEF2FF' : 'transparent'};color:${active === 'company' ? '#3730A3' : 'var(--text-secondary)'};border-radius:8px;padding:6px 8px;font-size:0.78rem;font-weight:600;cursor:pointer;">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
-          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(companyLabel)}</span>
+        <button type="button" onclick="KivoApp.switchWorkspace('company')" class="ws-switcher-btn ${active === 'company' ? 'active' : ''}" data-tooltip="${escapeHtml(companyLabel)}" title="${escapeHtml(companyLabel)}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+          <span class="ws-switcher-label">${escapeHtml(companyLabel)}</span>
         </button>` : ''}
       </div>
     `;
