@@ -21,7 +21,7 @@ const DEFAULT_MEMBER_PERMISSIONS = {
   quotes: true,
   clients: true,
   analytics: true,
-  services: false,
+  services: true,
   catalog: false,
   ai: false
 };

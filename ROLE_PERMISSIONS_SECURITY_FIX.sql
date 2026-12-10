@@ -16,7 +16,7 @@
 
 -- 1) Colonne permissions sur team_members
 ALTER TABLE public.team_members
-  ADD COLUMN IF NOT EXISTS permissions jsonb DEFAULT '{"invoices":true,"quotes":true,"clients":true,"analytics":true,"services":false,"catalog":false,"ai":false}'::jsonb;
+  ADD COLUMN IF NOT EXISTS permissions jsonb DEFAULT '{"invoices":true,"quotes":true,"clients":true,"analytics":true,"services":true,"catalog":false,"ai":false}'::jsonb;
 
 -- 2) Helper : vérifier qu'un collaborateur actif dispose d'une permission précise
 CREATE OR REPLACE FUNCTION public.kivo_member_has_permission(owner_uuid uuid, perm_key text)
@@ -41,7 +41,7 @@ AS $$
             WHEN 'quotes'    THEN COALESCE((tm.permissions->>'quotes')::boolean, true)
             WHEN 'clients'   THEN COALESCE((tm.permissions->>'clients')::boolean, true)
             WHEN 'analytics' THEN COALESCE((tm.permissions->>'analytics')::boolean, true)
-            WHEN 'services'  THEN COALESCE((tm.permissions->>'services')::boolean, false)
+            WHEN 'services'  THEN COALESCE((tm.permissions->>'services')::boolean, true)
             WHEN 'catalog'   THEN COALESCE((tm.permissions->>'catalog')::boolean, false)
             WHEN 'ai'        THEN COALESCE((tm.permissions->>'ai')::boolean, false)
             ELSE false

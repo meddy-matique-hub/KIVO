@@ -8753,7 +8753,7 @@ window.KivoApp = {
             : `<span class="badge" style="background:#F0FDF4;color:#166534;">Membre</span>`;
           const rawPerms = m.permissions || permMap[m.id] || {
             invoices: true, quotes: true, clients: true, analytics: true,
-            services: false, catalog: false, ai: false
+            services: true, catalog: false, ai: false
           };
           const activePermBadges = Object.keys(permShortLabels)
             .filter(k => rawPerms[k] === true)
@@ -8834,7 +8834,7 @@ window.KivoApp = {
       quotes: true,
       clients: true,
       analytics: true,
-      services: false,
+      services: true,
       catalog: false,
       ai: false
     };
@@ -9456,11 +9456,17 @@ window.KivoApp = {
   },
 
   /**
-   * Bascule l'affichage du menu déroulant d'export (Documents, Clients ou Builder).
-   * @param {'docs'|'clients'|'builder'} scope
+   * Bascule l'affichage du menu déroulant d'export (Documents, Clients, Builder ou Statistiques).
+   * @param {'docs'|'clients'|'builder'|'analytics'} scope
    */
   toggleExportDropdown: function (scope) {
-    const menuId = scope === 'clients' ? 'clients-export-menu' : (scope === 'builder' ? 'builder-export-menu' : 'docs-export-menu');
+    const EXPORT_MENUS = {
+      docs: 'docs-export-menu',
+      clients: 'clients-export-menu',
+      builder: 'builder-export-menu',
+      analytics: 'analytics-export-menu'
+    };
+    const menuId = EXPORT_MENUS[scope] || 'docs-export-menu';
     const menu = document.getElementById(menuId);
     if (!menu) return;
     const isVisible = menu.style.display === 'block';
@@ -9472,15 +9478,21 @@ window.KivoApp = {
 
   /**
    * Ferme les menus déroulants d'exportation.
-   * @param {'docs'|'clients'|'builder'} [scope]
+   * @param {'docs'|'clients'|'builder'|'analytics'} [scope]
    */
   closeExportDropdown: function (scope) {
+    const EXPORT_MENUS = {
+      docs: 'docs-export-menu',
+      clients: 'clients-export-menu',
+      builder: 'builder-export-menu',
+      analytics: 'analytics-export-menu'
+    };
     if (scope) {
-      const menuId = scope === 'clients' ? 'clients-export-menu' : (scope === 'builder' ? 'builder-export-menu' : 'docs-export-menu');
+      const menuId = EXPORT_MENUS[scope] || 'docs-export-menu';
       const menu = document.getElementById(menuId);
       if (menu) menu.style.display = 'none';
     } else {
-      ['docs-export-menu', 'clients-export-menu', 'builder-export-menu'].forEach(id => {
+      Object.values(EXPORT_MENUS).forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
       });
@@ -10488,9 +10500,13 @@ window.KivoApp = {
     const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    link.href = url;
     link.download = `KIVO_Rapport_${dateStr}.csv`;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.showToast('Rapport CSV téléchargé.', 'success');
   },
 
@@ -15668,7 +15684,7 @@ window.KivoApp = {
       quotes: true,
       clients: true,
       analytics: true,
-      services: false,
+      services: true,
       catalog: false,
       ai: false
     };
