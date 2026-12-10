@@ -504,11 +504,12 @@ window.KivoApp = {
     // Espace membre : forfait géré par l'entreprise, pas d'achat possible ici.
     if (this.isTeamMember()) {
       const company = (this._workspace && this._workspace.companyName) || 'Entreprise';
+      const roleLabel = (this._workspace && this._workspace.memberRole) === 'directeur' ? 'Directeur' : 'Collaborateur';
       badgeEl.innerHTML = `
         <div class="sidebar-plan-pill business" style="cursor:default;background:rgba(79,70,229,0.2);border:1px solid rgba(129,140,248,0.38);border-radius:10px;padding:0.6rem 0.75rem;">
           <div style="display:flex;align-items:center;gap:6px;font-size:0.76rem;font-weight:700;color:#E0E7FF;">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-            Espace membre
+            ${escapeHtml(roleLabel)}
           </div>
           <div style="font-size:0.7rem;color:#A5B4FC;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(company)}</div>
         </div>
@@ -1725,14 +1726,23 @@ window.KivoApp = {
       }
     }
 
-    // Un membre d'équipe ne gère ni l'abonnement ni l'équipe : on le renvoie
-    // vers son tableau de bord s'il tente d'ouvrir ces vues.
-    if (this.isTeamMember() && (viewName === 'pricing' || viewName === 'team')) {
-      viewName = 'dashboard';
-      try { history.replaceState(null, '', '#dashboard'); } catch (_) {}
-      setTimeout(() => {
-        this.showToast("Cette section est réservée au propriétaire de l'entreprise.", 'info');
-      }, 150);
+    // Interface conditionnelle stricte pour les Collaborateurs :
+    // aucune vue administrative ni outil non autorisé n'est accessible, même par URL directe.
+    if (this.isTeamMember() && !['landing', 'public-doc'].includes(viewName)) {
+      const isForbiddenAdmin = this._COLLABORATOR_ADMIN_VIEWS.includes(viewName);
+      const isAllowedTool = !isForbiddenAdmin && this.hasPermission(viewName);
+      if (!isAllowedTool) {
+        viewName = 'dashboard';
+        try { history.replaceState(null, '', '#dashboard'); } catch (_) {}
+        setTimeout(() => {
+          this.showToast(
+            isForbiddenAdmin
+              ? "Cette section est réservée au Directeur de l'entreprise."
+              : "Accès non autorisé : cette fonctionnalité n'est pas activée pour votre compte.",
+            'warning'
+          );
+        }, 120);
+      }
     }
 
     this.activeView = viewName;
@@ -1824,12 +1834,13 @@ window.KivoApp = {
       }
     });
 
-    // Keep AI nav items visible with "Bientôt" badge for all plans (no hide, no redirect)
+    // Keep AI nav items visible with "Bientôt" badge only when permitted
+    const aiAllowed = !this.isTeamMember() || this.hasPermission('ai');
     document.querySelectorAll('[data-view="ai"]').forEach(el => {
-      el.style.display = '';
+      el.style.display = aiAllowed ? '' : 'none';
     });
     const modalAiBtn = document.getElementById('modal-new-doc-ai-btn');
-    if (modalAiBtn) modalAiBtn.style.display = '';
+    if (modalAiBtn) modalAiBtn.style.display = aiAllowed ? '' : 'none';
 
 
     // Auto-expand and highlight Billing group when in documents or document-builder
@@ -2917,6 +2928,12 @@ window.KivoApp = {
    * Render Dispatcher
    */
   renderCurrentView: function () {
+    if (this.isTeamMember() && !['landing', 'public-doc', 'dashboard'].includes(this.activeView)) {
+      if (this._COLLABORATOR_ADMIN_VIEWS.includes(this.activeView) || !this.hasPermission(this.activeView)) {
+        this.activeView = 'dashboard';
+        try { history.replaceState(null, '', '#dashboard'); } catch (_) {}
+      }
+    }
     this.updateUserBrandingUI();
 
     switch (this.activeView) {
@@ -3035,28 +3052,38 @@ window.KivoApp = {
       }
     }
 
+    const authUser = window.KivoAuth && window.KivoAuth.user;
+    const authMeta = (authUser && authUser.user_metadata) || {};
+    const personalEmail = (this._workspace && this._workspace.email) || (authUser && authUser.email) || '';
+    const memberDisplayName = (this._workspace && this._workspace.memberName)
+      || authMeta.full_name
+      || authMeta.name
+      || (personalEmail ? personalEmail.split('@')[0] : 'Collaborateur');
+
+    const identityName = this.isTeamMember() ? memberDisplayName : (biz.owner || biz.name || 'Mon compte');
+    const identityEmail = this.isTeamMember() ? personalEmail : (biz.email || personalEmail);
+    const identityInitials = identityName.split(' ').filter(w => w.length > 0).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'KM';
+
     // Update mobile header avatar initials
     const mobileInitialsEl = document.getElementById('mobile-user-initials');
     if (mobileInitialsEl) {
-      const owner = biz.owner || biz.name || '';
-      const initials = owner.split(' ').filter(w => w.length > 0).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'KM';
-      mobileInitialsEl.textContent = initials;
+      mobileInitialsEl.textContent = identityInitials;
     }
 
-    // Update sidebar user card
+    // Update sidebar user card (for Collaborator: always display personal identity, never the Director's)
     const sidebarUserName = document.getElementById('sidebar-user-name');
     const sidebarUserEmail = document.getElementById('sidebar-user-email');
     const sidebarUserAvatarEl = document.getElementById('sidebar-user-avatar');
-    if (sidebarUserName) sidebarUserName.textContent = biz.owner || biz.name || 'Mon compte';
-    if (sidebarUserEmail) sidebarUserEmail.textContent = biz.email || (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '');
-    if (sidebarUserAvatarEl) {
-      const owner2 = biz.owner || biz.name || '';
-      const initials2 = owner2.split(' ').filter(w => w.length > 0).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'KM';
-      sidebarUserAvatarEl.textContent = initials2;
-    }
+    if (sidebarUserName) sidebarUserName.textContent = identityName;
+    if (sidebarUserEmail) sidebarUserEmail.textContent = identityEmail;
+    if (sidebarUserAvatarEl) sidebarUserAvatarEl.textContent = identityInitials;
   },
 
   removeBusinessLogo: function () {
+    if (this.isTeamMember()) {
+      this.showToast("Le logo de l'entreprise est géré par le Directeur.", 'info');
+      return;
+    }
     this.state.business.logoUrl = '';
     this.saveState();
     this.updateUserBrandingUI();
@@ -3093,7 +3120,7 @@ window.KivoApp = {
     this.saveState();
     this.applyLanguage(targetLang);
 
-    if (window.KivoDb && this.supabaseConnected) {
+    if (window.KivoDb && this.supabaseConnected && !this.isTeamMember()) {
       window.KivoDb.saveSettings({ language: targetLang }).catch(() => {});
     }
 
@@ -3378,11 +3405,15 @@ window.KivoApp = {
     // Salutation contextuelle avec l'heure ("Bonjour" ou "Bonsoir" + prénom)
     const greetingEl = document.getElementById('dash-greeting');
     if (greetingEl) {
-      const bizOwner = (biz && biz.owner) || '';
       const userMeta = (window.KivoAuth && window.KivoAuth.user && window.KivoAuth.user.user_metadata) || {};
-      const fullName = bizOwner || userMeta.full_name || (window.KivoAuth && window.KivoAuth.user && window.KivoAuth.user.email ? window.KivoAuth.user.email.split('@')[0] : '');
-      const firstName = fullName.split(' ')[0] || '';
-      
+      const emailPrefix = (window.KivoAuth && window.KivoAuth.user && window.KivoAuth.user.email)
+        ? window.KivoAuth.user.email.split('@')[0]
+        : '';
+      const fullName = this.isTeamMember()
+        ? ((this._workspace && this._workspace.memberName) || userMeta.full_name || userMeta.name || emailPrefix)
+        : ((biz && biz.owner) || userMeta.full_name || emailPrefix);
+      const firstName = (fullName || '').split(' ')[0] || '';
+
       const hour = new Date().getHours();
       const salutation = (hour >= 18 || hour < 5) ? 'Bonsoir' : 'Bonjour';
       greetingEl.textContent = firstName ? `${salutation} ${firstName},` : `${salutation},`;
@@ -3975,11 +4006,12 @@ window.KivoApp = {
           <span>Marquer remboursée</span>
         </div>
       ` : ''}
+      ${!this.isTeamMember() ? `
       <div class="action-menu-divider"></div>
       <div class="action-menu-item text-danger" onclick="KivoApp.confirmDeleteDocument('${doc.id}')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
         <span>Supprimer</span>
-      </div>
+      </div>` : ''}
     `;
 
     document.body.appendChild(menu);
@@ -4015,6 +4047,15 @@ window.KivoApp = {
     if (!tbody) return;
 
     let docs = (this.state && this.state.documents) || [];
+    if (this.isTeamMember()) {
+      const canInv = this.hasPermission('invoices');
+      const canQuo = this.hasPermission('quotes');
+      docs = docs.filter(d => {
+        if (!d) return false;
+        const isQuote = (d.type || '').toLowerCase() === 'quote';
+        return isQuote ? canQuo : canInv;
+      });
+    }
     const totalCount = docs.length;
 
     if (filter !== 'all') {
@@ -4308,6 +4349,17 @@ window.KivoApp = {
     if (!this.state) this.state = {};
     if (!this.state.business) this.state.business = JSON.parse(JSON.stringify(this.BLANK_STATE.business));
 
+    if (this.isTeamMember()) {
+      const canInv = this.hasPermission('invoices');
+      const canQuo = this.hasPermission('quotes');
+      if (!canInv && !canQuo) {
+        this.showToast("Vous n'avez pas l'autorisation de créer des factures ou des devis.", 'warning');
+        return;
+      }
+      if (type === 'invoice' && !canInv) type = 'quote';
+      if (type === 'quote' && !canQuo) type = 'invoice';
+    }
+
     // Guard : limite de 3 documents par mois pour le forfait Gratuit
     if (!this.canUse('create_doc')) {
       this.showUpgradePrompt('create_doc');
@@ -4318,6 +4370,7 @@ window.KivoApp = {
     const aiSelect = document.getElementById('ai-mode-doc-type');
     if (aiSelect) aiSelect.value = type;
     this.openModal('modal-new-doc-choice');
+    this._applyNewDocModalPermissions();
     this.switchDocCreationTab('templates');
     if (typeof this.renderTemplateGallery === 'function') {
       this.renderTemplateGallery();
@@ -4394,6 +4447,14 @@ window.KivoApp = {
    */
   startNewDocument: function (type = 'invoice') {
     this.closeModal('modal-new-doc-choice');
+
+    if (this.isTeamMember()) {
+      const permKey = type === 'quote' ? 'quotes' : 'invoices';
+      if (!this.hasPermission(permKey)) {
+        this.showToast("Accès refusé : ce type de document n'est pas autorisé pour votre rôle.", 'warning');
+        return;
+      }
+    }
 
     if (!this.state || !this.state.business) {
       this.showToast(this._t('toast_data_not_loaded'), "error");
@@ -6312,6 +6373,13 @@ window.KivoApp = {
   },
 
   startFreeDocument: function (type) {
+    if (this.isTeamMember()) {
+      const permKey = type === 'quote' ? 'quotes' : 'invoices';
+      if (!this.hasPermission(permKey)) {
+        this.showToast("Accès refusé : ce type de document n'est pas autorisé pour votre rôle.", 'warning');
+        return;
+      }
+    }
     if (!this.canUse('create_doc')) {
       this.showUpgradePrompt('create_doc');
       return;
@@ -6357,6 +6425,10 @@ window.KivoApp = {
 
   saveAsTemplate: async function () {
     console.log('[DEBUG-TEMPLATE] 1. Clic sur Sauvegarder modèle...');
+    if (this.isTeamMember()) {
+      this.showToast("Les modèles de l'entreprise sont gérés par le Directeur.", 'info');
+      return;
+    }
     if (!this.canUse('customizer')) {
       console.warn('[DEBUG-TEMPLATE] Bloqué par restriction forfait (canUse customizer = false)');
       this.showUpgradePrompt('customizer');
@@ -6445,6 +6517,10 @@ window.KivoApp = {
   },
 
   deleteCustomTemplate: async function (idx) {
+    if (this.isTeamMember()) {
+      this.showToast("Les modèles de l'entreprise sont gérés par le Directeur.", 'info');
+      return;
+    }
     const biz = this.state.business;
     if (!biz || !biz.customTemplates) return;
 
@@ -8150,6 +8226,10 @@ window.KivoApp = {
   },
 
   saveTemplateFromModal: async function () {
+    if (this.isTeamMember()) {
+      this.showToast("Les modèles de l'entreprise sont gérés par le Directeur.", 'info');
+      return;
+    }
     const nameInput = document.getElementById('template-editor-name');
     const errEl = document.getElementById('template-editor-name-error');
     const name = nameInput ? nameInput.value.trim() : '';
@@ -8649,6 +8729,16 @@ window.KivoApp = {
         </td>`;
         tbody.appendChild(tr);
       } else {
+        const permMap = (this._workspace && this._workspace.memberPermissionsMap) || {};
+        const permShortLabels = {
+          invoices: 'Factures',
+          quotes: 'Devis',
+          clients: 'Clients',
+          analytics: 'Rapports',
+          services: 'Services',
+          catalog: 'Modèles',
+          ai: 'IA'
+        };
         members.forEach(m => {
           const tr = document.createElement('tr');
           const initials = (m.name || m.email).split(/[ @]/)[0].substring(0, 2).toUpperCase();
@@ -8661,6 +8751,14 @@ window.KivoApp = {
           const roleBadge = m.role === 'directeur'
             ? `<span class="badge" style="background:#EEF2FF;color:#4F46E5;">Directeur</span>`
             : `<span class="badge" style="background:#F0FDF4;color:#166534;">Membre</span>`;
+          const rawPerms = m.permissions || permMap[m.id] || {
+            invoices: true, quotes: true, clients: true, analytics: true,
+            services: false, catalog: false, ai: false
+          };
+          const activePermBadges = Object.keys(permShortLabels)
+            .filter(k => rawPerms[k] === true)
+            .map(k => `<span style="font-size:0.7rem;padding:2px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;font-weight:600;">${permShortLabels[k]}</span>`)
+            .join('');
           const avatarBg  = m.status === 'active' ? '#F0FDF4' : '#FFF7ED';
           const avatarCol = m.status === 'active' ? '#166534' : '#C2410C';
           tr.innerHTML = `
@@ -8668,15 +8766,19 @@ window.KivoApp = {
               <div style="display:flex;align-items:center;gap:0.75rem;">
                 <div class="avatar" style="width:34px;height:34px;font-size:0.85rem;background:${avatarBg};color:${avatarCol};font-weight:600;">${initials}</div>
                 <div>
-                  <div style="font-weight:600;color:var(--text-primary);">${m.email}</div>
-                  <div style="font-size:0.8rem;color:var(--text-muted);">Invité le ${dateLabel}</div>
+                  <div style="font-weight:600;color:var(--text-primary);">${escapeHtml(m.name || m.email)}</div>
+                  <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(m.email)} · Invité le ${dateLabel}</div>
                 </div>
               </div>
             </td>
             <td>${roleBadge}</td>
             <td>${statusBadge}</td>
             <td style="color:var(--text-muted);font-size:0.85rem;">
+              <div style="display:flex;gap:0.25rem;flex-wrap:wrap;margin-bottom:0.45rem;">${activePermBadges || '<span style="font-size:0.75rem;color:#94A3B8;">Tableau de bord uniquement</span>'}</div>
               <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-sm"
+                  onclick="KivoApp.openMemberPermissionsModal('${escapeHtml(m.id)}')"
+                  style="font-size:0.75rem;padding:0.25rem 0.6rem;">Permissions</button>
                 ${m.status === 'pending' && m.invite_token ? `
                 <button class="btn btn-secondary btn-sm"
                   onclick="KivoApp.copyPendingInviteLink('${escapeHtml(m.invite_token)}', '${escapeHtml(m.email)}')"
@@ -8714,6 +8816,121 @@ window.KivoApp = {
             <span class="badge badge-draft">Brouillon</span>
           </div>`).join('');
     }
+  },
+
+  openMemberPermissionsModal: function (memberId) {
+    if (this.isTeamMember()) {
+      this.showToast("La gestion des permissions est réservée au Directeur.", 'warning');
+      return;
+    }
+    const member = (this._teamMembers || []).find(m => m.id === memberId);
+    if (!member) {
+      this.showToast('Collaborateur introuvable.', 'error');
+      return;
+    }
+    const permMap = (this._workspace && this._workspace.memberPermissionsMap) || {};
+    const current = member.permissions || permMap[memberId] || {
+      invoices: true,
+      quotes: true,
+      clients: true,
+      analytics: true,
+      services: false,
+      catalog: false,
+      ai: false
+    };
+    const idInput = document.getElementById('perm-modal-member-id');
+    const labelEl = document.getElementById('perm-modal-member-label');
+    if (idInput) idInput.value = memberId;
+    if (labelEl) labelEl.textContent = member.name ? `${member.name} (${member.email})` : member.email;
+
+    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai'].forEach(k => {
+      const chk = document.getElementById(`perm-chk-${k}`);
+      if (chk) chk.checked = current[k] === true;
+    });
+    this.openModal('modal-member-permissions');
+  },
+
+  saveMemberPermissions: async function () {
+    if (this.isTeamMember()) return;
+    const memberId = document.getElementById('perm-modal-member-id')?.value;
+    if (!memberId) return;
+
+    const permissions = {};
+    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai'].forEach(k => {
+      const chk = document.getElementById(`perm-chk-${k}`);
+      permissions[k] = !!(chk && chk.checked);
+    });
+
+    const btn = document.getElementById('btn-save-member-perms');
+    if (btn) { btn.disabled = true; btn.textContent = 'Enregistrement...'; }
+
+    try {
+      const token = await this._getAuthAccessToken();
+      if (!token) {
+        this.showToast('Veuillez vous reconnecter.', 'warning');
+        return;
+      }
+      const res = await fetch('/api/team/invite', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          action: 'update_permissions',
+          memberId,
+          permissions
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        this.showToast(data.message || 'Impossible de mettre à jour les permissions.', 'error');
+        return;
+      }
+      const savedPerms = data.permissions || permissions;
+      if (!this._workspace) this._workspace = { role: 'owner' };
+      if (!this._workspace.memberPermissionsMap) this._workspace.memberPermissionsMap = {};
+      this._workspace.memberPermissionsMap[memberId] = savedPerms;
+      const mObj = (this._teamMembers || []).find(m => m.id === memberId);
+      if (mObj) mObj.permissions = savedPerms;
+
+      this.closeModal('modal-member-permissions');
+      this.showToast('Permissions du collaborateur mises à jour.', 'success');
+      this.renderTeam();
+    } catch (e) {
+      this.showToast('Erreur réseau lors de la mise à jour.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Enregistrer'; }
+    }
+  },
+
+  _applyNewDocModalPermissions: function () {
+    if (!this.isTeamMember()) return;
+    const canInv = this.hasPermission('invoices');
+    const canQuo = this.hasPermission('quotes');
+    const canAi = this.hasPermission('ai');
+    const canCat = this.hasPermission('catalog');
+
+    const aiTab = document.getElementById('tab-btn-ai');
+    if (aiTab) aiTab.style.display = canAi ? 'inline-flex' : 'none';
+    const tplTab = document.getElementById('tab-btn-templates');
+    if (tplTab) tplTab.style.display = canCat ? '' : 'none';
+
+    const gSelect = document.getElementById('gallery-doc-type');
+    if (gSelect) {
+      const invOpt = gSelect.querySelector('option[value="invoice"]');
+      const quoOpt = gSelect.querySelector('option[value="quote"]');
+      if (invOpt) invOpt.style.display = canInv ? '' : 'none';
+      if (quoOpt) quoOpt.style.display = canQuo ? '' : 'none';
+      if (!canInv && canQuo) gSelect.value = 'quote';
+      if (!canQuo && canInv) gSelect.value = 'invoice';
+    }
+    const freeCards = document.querySelectorAll('#tab-content-free [onclick*="startFreeDocument"]');
+    freeCards.forEach(card => {
+      const oc = card.getAttribute('onclick') || '';
+      if (oc.includes("'quote'") && !canQuo) card.style.display = 'none';
+      if (oc.includes("'invoice'") && !canInv) card.style.display = 'none';
+    });
   },
 
   copyPendingInviteLink: function (token, email) {
@@ -13503,6 +13720,10 @@ window.KivoApp = {
   },
 
   handleProfileLogoUpload: function (files) {
+    if (this.isTeamMember()) {
+      this.showToast("Le logo de l'entreprise est géré par le Directeur.", 'info');
+      return;
+    }
     if (!files || !files[0]) return;
     const file = files[0];
     if (!file.type.startsWith('image/')) {
@@ -14409,6 +14630,10 @@ window.KivoApp = {
    * without mutating the company profile logo in Mon profil or Supabase.
    */
   handleLogoUpload: function (inputOrFiles) {
+    if (this.isTeamMember()) {
+      this.showToast("Le logo de l'entreprise est géré par le Directeur.", 'info');
+      return;
+    }
     let file = null;
     if (inputOrFiles instanceof FileList && inputOrFiles.length > 0) {
       file = inputOrFiles[0];
@@ -14770,6 +14995,7 @@ window.KivoApp = {
    * Ajuste la taille du logo par pas de +/- delta (ex: +10 ou -10)
    */
   adjustLogoSize: function (delta) {
+    if (this.isTeamMember()) return;
     const currentSize = (this.state.business && this.state.business.logoSize) ? parseInt(this.state.business.logoSize) : 70;
     const newSize = currentSize + delta;
     this.onLogoSizeChange(newSize);
@@ -14779,6 +15005,7 @@ window.KivoApp = {
    * Slider / Boutons taille du logo (40px - 200px)
    */
   onLogoSizeChange: function (val) {
+    if (this.isTeamMember()) return;
     let size = parseInt(val) || 70;
     if (size < 40) size = 40;
     if (size > 200) size = 200;
@@ -14810,6 +15037,7 @@ window.KivoApp = {
    * Selecteur position du logo (left, center, right)
    */
   onLogoPositionChange: function (pos) {
+    if (this.isTeamMember()) return;
     if (!this.state.business) this.state.business = {};
     this.state.business.logoPosition = pos;
     this.saveState();
@@ -15398,7 +15626,11 @@ window.KivoApp = {
     if (!box) return;
     const company = this._company;
     const hasCompany = !!(company && company.available);
-    const show = hasCompany || this.isTeamMember();
+    const hasPersonalSpace = !!(
+      !this.isTeamMember()
+      || (this._workspace && (this._workspace.personalOnboarded || (this._workspace.personalPlan && this._workspace.personalPlan !== 'gratuit')))
+    );
+    const show = hasCompany && hasPersonalSpace;
     box.style.display = show ? 'block' : 'none';
     if (!show) return;
 
@@ -15427,25 +15659,218 @@ window.KivoApp = {
     return !!(this._workspace && this._workspace.role === 'member');
   },
 
+  _COLLABORATOR_ADMIN_VIEWS: ['settings', 'team', 'pricing', 'integrations', 'subscription-return', 'reminders'],
+
+  /** Retourne les permissions effectives de l'utilisateur courant. */
+  getMemberPermissions: function () {
+    const defaults = {
+      invoices: true,
+      quotes: true,
+      clients: true,
+      analytics: true,
+      services: false,
+      catalog: false,
+      ai: false
+    };
+    if (!this.isTeamMember()) {
+      return { invoices: true, quotes: true, clients: true, analytics: true, services: true, catalog: true, ai: true };
+    }
+    const raw = (this._workspace && this._workspace.permissions) || (this._company && this._company.permissions) || null;
+    if (!raw || typeof raw !== 'object') return defaults;
+    const out = {};
+    Object.keys(defaults).forEach(k => {
+      out[k] = raw[k] === undefined ? defaults[k] : raw[k] === true;
+    });
+    return out;
+  },
+
+  /** Vérifie si une vue ou fonctionnalité est autorisée pour le rôle courant. */
+  hasPermission: function (key) {
+    if (!this.isTeamMember()) return true;
+    const k = String(key || '').trim().toLowerCase();
+    if (k === 'dashboard') return true;
+    if (['settings', 'team', 'pricing', 'integrations', 'subscription-return', 'reminders', 'billing', 'owner', 'company_settings'].includes(k)) {
+      return false;
+    }
+    const p = this.getMemberPermissions();
+    if (k === 'documents' || k === 'document-builder') return !!(p.invoices || p.quotes);
+    if (k === 'products-services') return !!p.services;
+    if (Object.prototype.hasOwnProperty.call(p, k)) return !!p[k];
+    return false;
+  },
+
+  /** Construit la barre latérale du Collaborateur uniquement avec ses outils autorisés. */
+  _buildCollaboratorSidebarNav: function () {
+    const nav = document.getElementById('sidebar-nav');
+    if (!nav) return;
+
+    const perms = this.getMemberPermissions();
+    const canDocs = !!(perms.invoices || perms.quotes);
+    const docsLabel = (perms.invoices && perms.quotes)
+      ? 'Facturation'
+      : (perms.invoices ? 'Factures' : 'Devis');
+
+    const items = [
+      {
+        show: true,
+        view: 'dashboard',
+        label: 'Tableau de bord',
+        icon: '<rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" />'
+      },
+      {
+        show: canDocs,
+        view: 'documents',
+        label: docsLabel,
+        icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" />'
+      },
+      {
+        show: !!perms.clients,
+        view: 'clients',
+        label: 'Clients',
+        icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />'
+      },
+      {
+        show: !!perms.services,
+        view: 'services',
+        label: 'Services / Prestations',
+        icon: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" />'
+      },
+      {
+        show: !!perms.catalog,
+        view: 'catalog',
+        label: 'Modèles',
+        icon: '<rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="5" rx="1" /><rect x="14" y="14" width="7" height="5" rx="1" />'
+      },
+      {
+        show: !!perms.ai,
+        view: 'ai',
+        label: 'Création avec IA',
+        badge: '<span class="nav-badge-soon" style="margin-left:auto;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:9999px;background:#FEF3C7;color:#92400E;border:1px solid rgba(217,119,6,0.25);text-transform:uppercase;letter-spacing:0.03em;">Bientôt</span>',
+        icon: '<path d="M12 2a7 7 0 0 1 7 7c0 3.5-2.5 6.5-6 7v2h-2v-2c-3.5-.5-6-3.5-6-7a7 7 0 0 1 7-7z" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />'
+      },
+      {
+        show: !!perms.analytics,
+        view: 'analytics',
+        label: 'Statistiques',
+        icon: '<line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />'
+      }
+    ];
+
+    nav.innerHTML = items
+      .filter(it => it.show)
+      .map(it => `
+        <a href="#${it.view}" class="nav-item" data-view="${it.view}" data-tooltip="${escapeHtml(it.label)}" title="${escapeHtml(it.label)}">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">${it.icon}</svg>
+          <span class="nav-label">${escapeHtml(it.label)}</span>
+          ${it.badge || ''}
+        </a>`)
+      .join('');
+  },
+
   /**
-   * Ajuste la navigation selon le rôle : les membres ne voient pas les entrées
-   * Abonnement & Paiement, Équipe ni Intégrations (gérées par l'entreprise).
+   * Construit l'interface conditionnelle selon le rôle :
+   * le Collaborateur ne reçoit dans son DOM ni Paramètres, ni Équipe, ni Abonnement,
+   * ni Intégrations, ni aucun outil non autorisé par le Directeur.
    */
   applyWorkspaceUi: function () {
     const member = this.isTeamMember();
     document.body.classList.toggle('kivo-team-member', member);
-    ['pricing', 'team', 'integrations'].forEach(view => {
-      document.querySelectorAll(`.nav-item[data-view="${view}"], .nav-sub-item[data-view="${view}"]`).forEach(el => {
-        el.style.display = member ? 'none' : '';
+
+    if (member) {
+      const perms = this.getMemberPermissions();
+      const companyName = (this._workspace && this._workspace.companyName) || 'votre entreprise';
+      const roleLabel = (this._workspace && this._workspace.memberRole) === 'directeur' ? 'Directeur' : 'Collaborateur';
+
+      // 1) Reconstruction complète de la barre latérale avec uniquement les outils autorisés
+      this._buildCollaboratorSidebarNav();
+
+      // 2) Suppression physique des vues et modales d'administration du DOM
+      [
+        'view-settings', 'view-team', 'view-pricing', 'view-integrations',
+        'modal-invite-member', 'modal-member-permissions', 'modal-add-seat',
+        'modal-upgrade-prompt', 'modal-subscription-checkout'
+      ].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
       });
-    });
-    // Onglets de profil réservés à l'entreprise (facturation, paiement, marque, forfait).
-    ['billing', 'payments', 'appearance', 'plan'].forEach(tab => {
-      document.querySelectorAll(`.profile-nav-link[data-tab="${tab}"]`).forEach(el => {
-        el.style.display = member ? 'none' : '';
+
+      // 3) Carte utilisateur et header mobile : pas de navigation vers les paramètres
+      const userCard = document.querySelector('.sidebar-user-card');
+      if (userCard) {
+        userCard.removeAttribute('onclick');
+        userCard.style.cursor = 'default';
+        userCard.setAttribute('title', `${roleLabel} · ${companyName}`);
+        userCard.setAttribute('data-tooltip', `${roleLabel} · ${companyName}`);
+      }
+      const mobileAvatar = document.querySelector('.mobile-user-avatar');
+      if (mobileAvatar) {
+        mobileAvatar.removeAttribute('onclick');
+        mobileAvatar.style.cursor = 'default';
+        mobileAvatar.setAttribute('title', `${roleLabel} · ${companyName}`);
+      }
+      const mobileAddBtn = document.querySelector('.mobile-quick-add-btn');
+      if (mobileAddBtn && !(perms.invoices || perms.quotes)) {
+        mobileAddBtn.remove();
+      }
+
+      // 4) Tableau de bord collaborateur : rôle affiché + raccourcis filtrés par permissions
+      const dashSub = document.querySelector('#view-dashboard .kivo-dash-greeting-p');
+      if (dashSub) {
+        dashSub.textContent = `${roleLabel} · ${companyName}`;
+      }
+      const invDashBtn = document.querySelector('#view-dashboard .btn-dash-create-primary');
+      if (invDashBtn && !perms.invoices) invDashBtn.remove();
+      const quoDashBtn = document.querySelector('#view-dashboard .btn-dash-create-secondary');
+      if (quoDashBtn && !perms.quotes) quoDashBtn.remove();
+      if (!perms.analytics) {
+        const kpiGrid = document.querySelector('#view-dashboard .kivo-dash-kpi-grid');
+        if (kpiGrid && kpiGrid.parentElement) kpiGrid.parentElement.remove();
+        const chartBlock = document.querySelector('#view-dashboard .kivo-dash-chart-block');
+        if (chartBlock) chartBlock.remove();
+      }
+      if (!perms.invoices) {
+        const recentBlock = document.querySelector('#view-dashboard .kivo-dash-recent-block');
+        if (recentBlock) recentBlock.remove();
+      }
+
+      // 5) Documents : filtres & éditeur verrouillés (nom / logo entreprise protégés)
+      if (!perms.invoices) {
+        ['invoice', 'overdue', 'paid'].forEach(f => {
+          const pill = document.querySelector(`#doc-filter-pills [data-filter="${f}"]`);
+          if (pill) pill.remove();
+        });
+      }
+      if (!perms.quotes) {
+        const qPill = document.querySelector('#doc-filter-pills [data-filter="quote"]');
+        if (qPill) qPill.remove();
+      }
+
+      ['builder-logo-dropzone', 'logo-controls'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
       });
-    });
+      ['builder-biz-name', 'builder-biz-address', 'builder-biz-phone', 'builder-biz-email', 'builder-biz-legal'].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+          input.readOnly = true;
+          input.style.background = '#F8FAFC';
+          input.style.color = '#64748B';
+          input.title = "Les informations de l'entreprise sont gérées par le Directeur";
+        }
+      });
+      document.querySelectorAll('#view-document-builder [onclick*="saveAsTemplate"]').forEach(el => el.remove());
+
+      const builderTypeSelect = document.getElementById('builder-doc-type');
+      if (builderTypeSelect) {
+        const invOpt = builderTypeSelect.querySelector('option[value="invoice"]');
+        const quoOpt = builderTypeSelect.querySelector('option[value="quote"]');
+        if (invOpt && !perms.invoices) invOpt.remove();
+        if (quoOpt && !perms.quotes) quoOpt.remove();
+      }
+    }
+
     this.renderWorkspaceSwitcher();
+    this.updateUserBrandingUI();
     if (member) this.updatePlanUsageBadge();
   },
 

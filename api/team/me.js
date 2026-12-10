@@ -19,6 +19,7 @@
  */
 
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
+const { normalizeMemberPermissions } = require('../_lib/permissions');
 const plansConfig = require('../../js/plans.config');
 
 function normalizeEmail(value) {
@@ -90,6 +91,7 @@ module.exports = async function handler(req, res) {
   const ownPlan = ownRow
     ? plansConfig.normalizePlanId(ownRow.current_plan || ownRow.subscription_tier)
     : 'gratuit';
+  const personalOnboarded = !!(ownRow && ownRow.onboarding_completed === true);
 
   // 2) Appartenance à une équipe (invitation acceptée)
   let membership = null;
@@ -104,10 +106,12 @@ module.exports = async function handler(req, res) {
 
   // 3) État de l'entreprise (pour savoir si l'espace entreprise est utilisable)
   let companyInfo = null;
+  let ownerRow = null;
   let ownerSettings = null;
   let companyActive = false;
+  let memberPermissions = null;
   if (membership) {
-    const ownerRow = await fetchLatestSettings(membership.user_id);
+    ownerRow = await fetchLatestSettings(membership.user_id);
     ownerSettings = sanitizeSettings(ownerRow);
 
     const evaluation = plansConfig.evaluateSubscriptionStatus({
@@ -115,6 +119,11 @@ module.exports = async function handler(req, res) {
       period_end: ownerRow && (ownerRow.plan_expires_at || ownerRow.plan_period_end),
       status: ownerRow && ownerRow.subscription_status
     });
+
+    const fallbackPerms = ownerRow && ownerRow.onboarding_answers && ownerRow.onboarding_answers.member_permissions
+      ? ownerRow.onboarding_answers.member_permissions[membership.id]
+      : null;
+    memberPermissions = normalizeMemberPermissions(membership.permissions || fallbackPerms);
 
     companyActive = evaluation.effectivePlan === 'business' && !evaluation.isExpired;
     companyInfo = {
@@ -127,14 +136,15 @@ module.exports = async function handler(req, res) {
       email: membership.email || '',
       plan: 'business',
       role: membership.role || 'membre',
+      permissions: memberPermissions,
       reason: companyActive ? 'OK' : 'BUSINESS_INACTIF'
     };
   }
 
   // 4) Choix de l'espace
   //    - ?workspace=company : l'entreprise demandée explicitement ;
-  //    - ?workspace=personal : l'espace personnel demandé explicitement ;
-  //    - sinon : ancien comportement (entreprise si le compte perso est gratuit).
+  //    - ?workspace=personal : uniquement si l'utilisateur a un espace perso configuré (ou n'est pas membre) ;
+  //    - sinon : entreprise par défaut pour un collaborateur gratuit / sans espace perso configuré.
   let useCompany = false;
   if (wantsCompany) {
     if (!membership) {
@@ -142,12 +152,14 @@ module.exports = async function handler(req, res) {
     }
     useCompany = true;
   } else if (wantsPersonal) {
-    useCompany = false;
+    useCompany = !!(membership && !personalOnboarded && ownPlan === 'gratuit');
   } else {
-    useCompany = !!(membership && ownPlan === 'gratuit');
+    useCompany = !!(membership && (ownPlan === 'gratuit' || !personalOnboarded));
   }
 
   if (useCompany) {
+    const meta = (auth.user && auth.user.user_metadata) || {};
+    const memberName = membership.name || meta.full_name || meta.name || (userEmail ? userEmail.split('@')[0] : '');
     return res.status(200).json({
       role: 'member',
       workspace: 'company',
@@ -155,15 +167,38 @@ module.exports = async function handler(req, res) {
       memberId: membership.id,
       companyName: (ownerSettings && ownerSettings.company_name) || '',
       ownerName: (ownerSettings && ownerSettings.owner) || '',
+      memberName,
+      memberRole: membership.role || 'membre',
       email: membership.email || userEmail,
       active: companyActive,
       reason: companyActive ? 'OK' : 'BUSINESS_INACTIF',
+      permissions: memberPermissions,
       settings: ownerSettings,
       personalPlan: ownPlan,
+      personalOnboarded,
       personalSettings: ownSettings,
       company: companyInfo
     });
   }
+
+  // Carte des permissions par membre pour le Directeur (fusion SQL + fallback onboarding_answers).
+  const rawFallbackMap = (ownRow && ownRow.onboarding_answers && ownRow.onboarding_answers.member_permissions) || {};
+  const memberPermissionsMap = {};
+  Object.keys(rawFallbackMap).forEach((mid) => {
+    memberPermissionsMap[mid] = normalizeMemberPermissions(rawFallbackMap[mid]);
+  });
+  try {
+    const teamPermsRes = await supabaseFetch(
+      `/team_members?user_id=eq.${encodeURIComponent(userId)}&select=id,permissions`
+    );
+    if (teamPermsRes.status === 200 && Array.isArray(teamPermsRes.data)) {
+      teamPermsRes.data.forEach((m) => {
+        if (m && m.id && m.permissions) {
+          memberPermissionsMap[m.id] = normalizeMemberPermissions(m.permissions);
+        }
+      });
+    }
+  } catch (_) {}
 
   return res.status(200).json({
     role: 'owner',
@@ -175,6 +210,8 @@ module.exports = async function handler(req, res) {
     active: true,
     settings: ownSettings,
     personalPlan: ownPlan,
+    personalOnboarded,
+    memberPermissionsMap,
     company: companyInfo
   });
 };

@@ -16,6 +16,7 @@ const url = require('url');
 const { authenticateUser, supabaseFetch, SUPABASE_URL, getServiceKeyRole } = require('../_lib/supabase');
 const { getUserSubscription, countTeamMembers } = require('../_lib/quota');
 const { sendInvitationEmail } = require('../_lib/mailer');
+const { normalizeMemberPermissions } = require('../_lib/permissions');
 
 function adminCreateUserAccount({ email, password, name }) {
   return new Promise((resolve) => {
@@ -223,6 +224,95 @@ async function removeTeamMember(res, ownerId, memberId) {
   return res.status(200).json({ ok: true, removed: id, email: row.email || '' });
 }
 
+async function persistMemberPermissionsFallback(ownerId, memberId, cleanPerms) {
+  try {
+    const settingsRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(ownerId)}&order=created_at.desc&limit=1&select=id,onboarding_answers`
+    );
+    if (settingsRes.status === 200 && Array.isArray(settingsRes.data) && settingsRes.data[0]) {
+      const settingsRow = settingsRes.data[0];
+      const existingAnswers = (settingsRow.onboarding_answers && typeof settingsRow.onboarding_answers === 'object')
+        ? settingsRow.onboarding_answers
+        : {};
+      const existingMap = (existingAnswers.member_permissions && typeof existingAnswers.member_permissions === 'object')
+        ? existingAnswers.member_permissions
+        : {};
+      const updatedAnswers = {
+        ...existingAnswers,
+        member_permissions: {
+          ...existingMap,
+          [memberId]: cleanPerms
+        }
+      };
+      await supabaseFetch(
+        `/business_settings?id=eq.${encodeURIComponent(settingsRow.id)}`,
+        {
+          method: 'PATCH',
+          body: { onboarding_answers: updatedAnswers }
+        }
+      );
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+/**
+ * Mise à jour des permissions d'un collaborateur — réservé au Directeur (Business).
+ */
+async function updateMemberPermissions(res, ownerId, body) {
+  const id = String((body && body.memberId) || '').trim();
+  if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return res.status(400).json({ error: 'MEMBRE_INVALIDE' });
+  }
+
+  const subscription = await getUserSubscription(ownerId);
+  if (subscription.planId !== 'business' || subscription.isExpired) {
+    return res.status(403).json({ error: 'PLAN_BUSINESS_REQUIRED' });
+  }
+
+  let row = null;
+  try {
+    const rowRes = await supabaseFetch(
+      `/team_members?id=eq.${encodeURIComponent(id)}&limit=1&select=id,user_id,email`
+    );
+    if (rowRes.status === 200 && Array.isArray(rowRes.data) && rowRes.data[0]) {
+      row = rowRes.data[0];
+    }
+  } catch (_) {}
+
+  if (!row) {
+    return res.status(404).json({ error: 'MEMBRE_INTROUVABLE' });
+  }
+  if (String(row.user_id) !== String(ownerId)) {
+    return res.status(403).json({ error: 'OWNER_ONLY' });
+  }
+
+  const cleanPerms = normalizeMemberPermissions(body && body.permissions);
+
+  let columnUpdated = false;
+  try {
+    const patchRes = await supabaseFetch(
+      `/team_members?id=eq.${encodeURIComponent(id)}&user_id=eq.${encodeURIComponent(ownerId)}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: { permissions: cleanPerms }
+      }
+    );
+    if (patchRes.status >= 200 && patchRes.status < 300) {
+      columnUpdated = true;
+    }
+  } catch (_) {}
+
+  const fallbackUpdated = await persistMemberPermissionsFallback(ownerId, id, cleanPerms);
+  if (!columnUpdated && !fallbackUpdated) {
+    return res.status(500).json({ error: 'PERMISSIONS_UPDATE_FAILED' });
+  }
+
+  return res.status(200).json({ ok: true, memberId: id, permissions: cleanPerms });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Méthode non autorisée' });
@@ -244,13 +334,16 @@ module.exports = async function handler(req, res) {
 
   const userId = auth.user.id;
 
-  // Action « retirer un membre » ou « créer un accès collaborateur direct »
+  // Action « retirer un membre », « créer un accès collaborateur direct » ou « permissions »
   const action = String((req.body && req.body.action) || '').toLowerCase();
   if (action === 'remove') {
     return removeTeamMember(res, userId, req.body && req.body.memberId);
   }
   if (action === 'create_member') {
     return createDirectTeamMember(res, userId, req.body);
+  }
+  if (action === 'update_permissions') {
+    return updateMemberPermissions(res, userId, req.body);
   }
 
   const email = normalizeEmail(req.body && req.body.email);

@@ -88,6 +88,12 @@ if (window.KivoDb) {
 
     update: async function (table, data, match) {
       try {
+        const isMember = (this.workspaceOwnerId && window.KivoAuth?.user && this.workspaceOwnerId !== window.KivoAuth.user.id)
+          || (window.KivoApp && typeof window.KivoApp.isTeamMember === 'function' && window.KivoApp.isTeamMember());
+        if (table === 'business_settings' && isMember) {
+          console.warn('[KivoDb] update(business_settings) bloqué pour un collaborateur.');
+          return null;
+        }
         const { data: updated, error } = await _kivoClient.from(table).update(data).match(match).select();
         if (error) throw error;
         return updated;
@@ -99,6 +105,12 @@ if (window.KivoDb) {
 
     delete: async function (table, match) {
       try {
+        const isMember = (this.workspaceOwnerId && window.KivoAuth?.user && this.workspaceOwnerId !== window.KivoAuth.user.id)
+          || (window.KivoApp && typeof window.KivoApp.isTeamMember === 'function' && window.KivoApp.isTeamMember());
+        if ((table === 'documents' || table === 'business_settings' || table === 'team_members') && isMember) {
+          console.warn(`[KivoDb] delete(${table}) bloqué pour un collaborateur.`);
+          return false;
+        }
         const { error } = await _kivoClient.from(table).delete().match(match);
         if (error) throw error;
         return true;
@@ -358,7 +370,9 @@ if (window.KivoDb) {
 
       // Les paramètres de l'entreprise sont gérés par son propriétaire : un
       // membre ne doit jamais créer/modifier une ligne business_settings.
-      if (this.workspaceOwnerId && this.workspaceOwnerId !== user.id) {
+      const isMember = (this.workspaceOwnerId && this.workspaceOwnerId !== user.id)
+        || (window.KivoApp && typeof window.KivoApp.isTeamMember === 'function' && window.KivoApp.isTeamMember());
+      if (isMember) {
         console.warn('[KivoDb] saveSettings ignoré pour un membre d\'équipe.');
         return { skipped: true, reason: 'TEAM_MEMBER' };
       }

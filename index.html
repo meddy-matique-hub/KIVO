@@ -5544,7 +5544,7 @@
                       <th>Membre</th>
                       <th>Rôle</th>
                       <th>Statut</th>
-                      <th>Dernière activité</th>
+                      <th>Accès & Actions</th>
                     </tr>
                   </thead>
                   <tbody id="team-members-tbody">
@@ -5792,6 +5792,97 @@
               </div>
             </div>
 
+          </div>
+        </div>
+
+        <!-- Modal: Permissions d'un collaborateur (Directeur Business) -->
+        <div id="modal-member-permissions" class="modal-overlay"
+          style="display:none; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); z-index: 9999;"
+          onclick="if(event.target === this) KivoApp.closeModal('modal-member-permissions')">
+          <div class="modal-card"
+            style="max-width: 500px; width: 92%; background: #FFFFFF; border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25); padding: 28px; position: relative; border: 1px solid #E2E8F0;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;">
+              <div>
+                <h2 style="font-size:1.15rem;font-weight:700;color:#0F172A;margin:0;">Permissions du collaborateur</h2>
+                <p id="perm-modal-member-label" style="font-size:0.85rem;color:#64748B;margin:4px 0 0;">—</p>
+              </div>
+              <button class="modal-close" onclick="KivoApp.closeModal('modal-member-permissions')" aria-label="Fermer"
+                style="border:none;background:#F1F5F9;color:#64748B;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <input type="hidden" id="perm-modal-member-id" value="">
+
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px 12px;font-size:0.8rem;color:#475569;margin-bottom:16px;">
+              Les paramètres de l'entreprise, la gestion de l'équipe et l'abonnement restent strictement réservés au Directeur.
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Factures</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Créer, consulter et encaisser les factures</div>
+                </div>
+                <input type="checkbox" id="perm-chk-invoices" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Devis</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Créer, modifier et convertir des devis</div>
+                </div>
+                <input type="checkbox" id="perm-chk-quotes" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Clients (CRM)</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Consulter et gérer la base clients</div>
+                </div>
+                <input type="checkbox" id="perm-chk-clients" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Statistiques / Rapports</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Accéder aux graphiques et rapports financiers</div>
+                </div>
+                <input type="checkbox" id="perm-chk-analytics" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Services / Prestations</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Accéder aux prestations prédéfinies</div>
+                </div>
+                <input type="checkbox" id="perm-chk-services" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Modèles de documents</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Utiliser la galerie de modèles</div>
+                </div>
+                <input type="checkbox" id="perm-chk-catalog" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+
+              <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;color:#0F172A;">Création avec IA</div>
+                  <div style="font-size:0.78rem;color:#64748B;">Générer des documents avec l'assistant IA</div>
+                </div>
+                <input type="checkbox" id="perm-chk-ai" style="width:18px;height:18px;accent-color:#4F46E5;">
+              </label>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;">
+              <button type="button" class="btn btn-secondary" onclick="KivoApp.closeModal('modal-member-permissions')">Annuler</button>
+              <button type="button" id="btn-save-member-perms" class="btn btn-primary" onclick="KivoApp.saveMemberPermissions()">Enregistrer</button>
+            </div>
           </div>
         </div>
 
