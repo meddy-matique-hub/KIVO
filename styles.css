@@ -9208,3 +9208,44 @@ body.full-width-view .main-content {
     display: none !important;
   }
 }
+
+/* =========================================================
+   APERÇU A4 FIDÈLE — le document est une vraie page 794×1123
+   (210×297 mm) réduite visuellement pour tenir dans la colonne,
+   sur ordinateur comme sur mobile. L'export/impression reste
+   au format A4 réel.
+   ========================================================= */
+#live-paper-preview-container {
+  position: relative !important;
+  overflow: hidden !important;
+}
+
+#live-paper-preview-container > .kivo-invoice-sheet,
+#live-paper-preview-container > div {
+  width: 794px !important;
+  min-width: 794px !important;
+  max-width: 794px !important;
+  height: 1123px !important;
+  min-height: 1123px !important;
+  max-height: 1123px !important;
+  box-sizing: border-box !important;
+  transform-origin: top left !important;
+  transform: scale(var(--paper-scale, 1)) !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+}
+
+@media print {
+  #live-paper-preview-container > .kivo-invoice-sheet,
+  #live-paper-preview-container > div {
+    transform: none !important;
+    position: static !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+}
