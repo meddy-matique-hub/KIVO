@@ -877,15 +877,12 @@ window.KivoApp = {
       const session = window.KivoAuth?.session || null;
       const user = window.KivoAuth?.user || null;
 
-      // Retour d'une invitation d'équipe : le lien magique revient sur la racine
-      // (URL déjà autorisée côté Supabase), puis on ouvre la page d'acceptation
-      // avec le jeton. La session éventuellement créée reste stockée sur l'origine.
-      const _inviteParams = new URLSearchParams(window.location.search);
-      const _pendingInviteToken = _inviteParams.get('invite_token');
-      if (_pendingInviteToken) {
-        const _pendingInviteEmail = _inviteParams.get('invite_email') || '';
-        const _inviteTarget = '/accept-invite.html?token=' + encodeURIComponent(_pendingInviteToken) +
-          (_pendingInviteEmail ? '&email=' + encodeURIComponent(_pendingInviteEmail) : '');
+      // Retour d'une invitation d'équipe (lien magique ou OAuth Google) :
+      // revient sur la racine (URL déjà autorisée côté Supabase), puis on ouvre
+      // la page d'acceptation avec le jeton.
+      const _inviteTarget = this._getPendingInviteRedirect();
+      if (_inviteTarget) {
+        this._clearPendingInviteRedirect();
         window.location.replace(_inviteTarget);
         return;
       }
@@ -978,11 +975,46 @@ window.KivoApp = {
     errContainer.style.display = 'flex';
   },
 
+  _getPendingInviteRedirect: function () {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      let tok = p.get('invite_token') || '';
+      let eml = p.get('invite_email') || '';
+      if (!tok) {
+        const storedTok = localStorage.getItem('kivo_pending_invite_token') || '';
+        const storedTs = Number(localStorage.getItem('kivo_pending_invite_ts') || 0);
+        if (storedTok && (!storedTs || (Date.now() - storedTs) < 15 * 60 * 1000)) {
+          tok = storedTok;
+          eml = localStorage.getItem('kivo_pending_invite_email') || '';
+        }
+      }
+      if (!tok) return null;
+      return '/accept-invite.html?token=' + encodeURIComponent(tok) +
+        (eml ? '&email=' + encodeURIComponent(eml) : '');
+    } catch (_) {
+      return null;
+    }
+  },
+
+  _clearPendingInviteRedirect: function () {
+    try {
+      localStorage.removeItem('kivo_pending_invite_token');
+      localStorage.removeItem('kivo_pending_invite_email');
+      localStorage.removeItem('kivo_pending_invite_ts');
+    } catch (_) {}
+  },
+
   /**
    * Central callback when a user authenticates (via email form or OAuth)
    */
   onUserAuthenticated: async function (user) {
     if (!user) return;
+    const pendingInvite = this._getPendingInviteRedirect();
+    if (pendingInvite) {
+      this._clearPendingInviteRedirect();
+      window.location.replace(pendingInvite);
+      return;
+    }
     if (this._isAuthenticating) return;
     const now = Date.now();
     if (this._lastAuthUserId === user.id && (now - (this._lastAuthTimestamp || 0)) < 4000) {
