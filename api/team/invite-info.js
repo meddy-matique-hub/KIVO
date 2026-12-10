@@ -38,11 +38,11 @@ module.exports = async function handler(req, res) {
     let staleRes = null;
     try {
       staleRes = await supabaseFetch(
-        `/team_members?email=ilike.${encodeURIComponent(email)}&order=invited_at.desc&limit=1&select=id,status,invite_token,invited_at`
+        `/team_members?email=ilike.${encodeURIComponent(email)}&order=invited_at.desc&limit=1&select=id,email,user_id,role,status,invite_token,invited_at`
       );
       if (staleRes.status !== 200) {
         staleRes = await supabaseFetch(
-          `/team_members?email=ilike.${encodeURIComponent(email)}&limit=1&select=id,status,invite_token`
+          `/team_members?email=ilike.${encodeURIComponent(email)}&limit=1&select=id,email,user_id,role,status,invite_token`
         );
       }
     } catch (_) {}
@@ -50,6 +50,33 @@ module.exports = async function handler(req, res) {
       const stale = staleRes.data[0];
       if (stale.status === 'active') {
         return res.status(200).json({ valid: false, error: 'INVITATION_DEJA_UTILISEE' });
+      }
+      // L'invitation est toujours en attente : le lien cliqué est simplement
+      // plus ancien que le dernier envoyé (ou le jeton a été régénéré). On
+      // récupère le jeton réellement stocké pour que le destinataire puisse
+      // rejoindre l'équipe sans rester bloqué sur « lien expiré ».
+      // L'acceptation exige ensuite une connexion avec la même adresse e-mail.
+      if (stale.status === 'pending' && stale.invite_token) {
+        let companyName = '';
+        let ownerName = '';
+        try {
+          const bRes = await supabaseFetch(
+            `/business_settings?user_id=eq.${encodeURIComponent(stale.user_id)}&order=created_at.desc&limit=1&select=company_name,owner`
+          );
+          if (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) {
+            companyName = bRes.data[0].company_name || '';
+            ownerName = bRes.data[0].owner || '';
+          }
+        } catch (_) {}
+        return res.status(200).json({
+          valid: true,
+          recovered: true,
+          token: stale.invite_token,
+          email: stale.email || email,
+          role: stale.role || 'membre',
+          companyName,
+          ownerName
+        });
       }
       return res.status(200).json({
         valid: false,

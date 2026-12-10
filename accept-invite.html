@@ -322,6 +322,9 @@
         return false;
       }
       inviteInfo = data;
+      // Lien ancien mais invitation toujours en attente : on reprend le jeton
+      // réellement stocké pour que l'acceptation aboutisse.
+      if (data.token) inviteToken = String(data.token).trim();
       if (!inviteEmail && data.email) inviteEmail = data.email;
       var ei = document.getElementById('invite-email-input');
       if (ei && inviteEmail) ei.value = inviteEmail;
