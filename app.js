@@ -5286,11 +5286,8 @@ window.KivoApp = {
 
     const sheetEl = el.firstElementChild;
     const sheetH = sheetEl ? Math.max(1123, sheetEl.scrollHeight || 1123) : 1123;
-    let scale = availW >= 794 ? 1 : Math.max(0.2, availW / 794);
-    if (window.innerWidth > 1024) {
-      const maxDeskScale = Math.max(0.45, (window.innerHeight - 135) / 1123);
-      scale = Math.min(scale, maxDeskScale);
-    }
+    const targetW = Math.max(240, availW - 8);
+    const scale = targetW >= 794 ? 1 : Math.max(0.3, targetW / 794);
 
     const scaledW = Math.round(794 * scale);
     const scaledH = Math.round(sheetH * scale);
