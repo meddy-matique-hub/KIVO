@@ -3337,12 +3337,11 @@
                 </button>
               </div>
 
-              <!-- Professional A4 Paper Container -->
-              <div class="clean-paper-container"
-                style="position: relative; width: 100%; max-width: 794px; margin: 0 auto;">
-                <!-- Main Paper (A4 Aspect Ratio: 1 / 1.4142) -->
-                <div id="live-paper-preview-container"
-                  style="position: relative; width: 100%; aspect-ratio: 1 / 1.4142; background: #FFF; box-shadow: 0 10px 28px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.04); border: 1px solid #E2E8F0; border-radius: 4px; padding: 0; display: flex; flex-direction: column; overflow: hidden;">
+              <!-- Professional A4 Paper Container (Stacked Studio Sheet + Live A4) -->
+              <div class="clean-paper-container" id="builder-paper-stack">
+                <div class="clean-paper-sheet-back" aria-hidden="true"></div>
+                <!-- Main Paper (A4 Aspect Ratio: 794 x 1123 scaled proportionally) -->
+                <div id="live-paper-preview-container" class="clean-paper-sheet-front">
                   <!-- Template will render here with full reactivity -->
                 </div>
               </div>

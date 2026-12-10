@@ -1932,6 +1932,10 @@ window.KivoApp = {
       toggleBtn.setAttribute('aria-label', tooltip);
       toggleBtn.setAttribute('data-tooltip', tooltip);
     }
+
+    if (this.activeView === 'document-builder') {
+      setTimeout(() => this._resizeLivePreviewSheet(), 240);
+    }
   },
 
   /**
@@ -2823,6 +2827,16 @@ window.KivoApp = {
         }
       });
     }
+
+    if (!window._kivoPreviewResizeBound) {
+      window._kivoPreviewResizeBound = true;
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (this.activeView !== 'document-builder') return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => this._resizeLivePreviewSheet(), 90);
+      });
+    }
   },
 
   /**
@@ -2996,6 +3010,9 @@ window.KivoApp = {
         this.switchBuilderMobileTab('form');
         this.populateBuilderCatalogDropdown();
         this.updateLiveInvoicePreview();
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => this._resizeLivePreviewSheet());
+        }
         break;
       default:
         break;
@@ -5260,6 +5277,32 @@ window.KivoApp = {
   /**
    * Updates Live Paper Invoice Preview in Real-Time
    */
+  _resizeLivePreviewSheet: function (previewContainer) {
+    const el = previewContainer || document.getElementById('live-paper-preview-container');
+    if (!el) return;
+    const stackWrap = document.getElementById('builder-paper-stack') || el.parentElement;
+    const availW = (stackWrap && stackWrap.clientWidth) || el.clientWidth || window.innerWidth;
+    if (!availW || availW <= 0) return;
+
+    const sheetEl = el.firstElementChild;
+    const sheetH = sheetEl ? Math.max(1123, sheetEl.scrollHeight || 1123) : 1123;
+    let scale = availW >= 794 ? 1 : Math.max(0.2, availW / 794);
+    if (window.innerWidth > 1024) {
+      const maxDeskScale = Math.max(0.45, (window.innerHeight - 135) / 1123);
+      scale = Math.min(scale, maxDeskScale);
+    }
+
+    const scaledW = Math.round(794 * scale);
+    const scaledH = Math.round(sheetH * scale);
+    el.style.setProperty('--paper-scale', scale.toFixed(4));
+    el.style.width = scaledW + 'px';
+    el.style.height = scaledH + 'px';
+    if (stackWrap && stackWrap.style) {
+      stackWrap.style.setProperty('--paper-w', scaledW + 'px');
+      stackWrap.style.setProperty('--paper-h', scaledH + 'px');
+    }
+  },
+
   updateLiveInvoicePreview: function () {
     const biz = this.state.business || {};
     const tSelect = document.getElementById('builder-visual-template');
@@ -5277,11 +5320,7 @@ window.KivoApp = {
           previewContainer.style.padding = '0';
           previewContainer.style.overflow = 'hidden';
           previewContainer.style.background = (templateId === 'premium') ? '#181A20' : '#FFFFFF';
-          // Compute scale for true A4 miniature ratio (1 : 1.4142) on mobile & desktop
-          const containerW = previewContainer.clientWidth || previewContainer.offsetWidth || (previewContainer.parentElement ? previewContainer.parentElement.clientWidth : 0) || window.innerWidth;
-          const scale = containerW >= 794 ? 1 : Math.max(0.2, containerW / 794);
-          previewContainer.style.setProperty('--paper-scale', scale.toFixed(4));
-          previewContainer.style.height = Math.round((794 * 1.4142) * scale) + 'px';
+          this._resizeLivePreviewSheet(previewContainer);
         }
         const pubArea = document.getElementById('public-doc-printable-area');
         if (pubArea) {
