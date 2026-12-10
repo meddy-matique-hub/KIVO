@@ -233,7 +233,7 @@ window.KivoTemplates = {
             paymentMethods.push({
               type: 'bank',
               title: 'Virement bancaire',
-              icon: '💳',
+              icon: 'bank',
               fields: fields
             });
           }
@@ -251,7 +251,7 @@ window.KivoTemplates = {
               paymentMethods.push({
                 type: 'momo',
                 title: `Mobile Money (${op})`,
-                icon: '📱',
+                icon: 'momo',
                 fields: fields
               });
             }
@@ -260,7 +260,7 @@ window.KivoTemplates = {
           paymentMethods.push({
             type: 'cash',
             title: 'Espèces',
-            icon: '💵',
+            icon: 'cash',
             fields: [{ label: 'Mention', value: 'Paiement en espèces' }]
           });
         } else if (k === 'check' && pConfig.check) {
@@ -274,7 +274,7 @@ window.KivoTemplates = {
             paymentMethods.push({
               type: 'check',
               title: 'Chèque',
-              icon: '📝',
+              icon: 'check',
               fields: fields
             });
           }
@@ -287,7 +287,7 @@ window.KivoTemplates = {
           paymentMethods.push({
             type: 'card',
             title: 'Carte bancaire / Paiement en ligne',
-            icon: '🌐',
+            icon: 'card',
             fields: fields
           });
         }
@@ -827,6 +827,27 @@ window.KivoTemplates = {
     return (biz.legalFieldName && biz.legalFieldName !== 'N° Fiscal') ? biz.legalFieldName : 'N° d\'enregistrement / Identifiant fiscal';
   },
 
+  /**
+   * Icône SVG sobre pour un moyen de paiement (aucun emoji dans les factures).
+   */
+  paymentIcon: function (type, color) {
+    const c = color || '#0F172A';
+    const base = 'width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="' + c + '" stroke-width="2" style="flex-shrink:0;"';
+    switch (type) {
+      case 'momo':
+        return '<svg ' + base + '><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="10" y1="18" x2="14" y2="18"/></svg>';
+      case 'cash':
+        return '<svg ' + base + '><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>';
+      case 'check':
+        return '<svg ' + base + '><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>';
+      case 'card':
+        return '<svg ' + base + '><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+      case 'bank':
+      default:
+        return '<svg ' + base + '><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+    }
+  },
+
   // ── Conditional Payment Section Renderer (A1 & A2) ─────────────────────
   renderPaymentSection: function (d, ac, isDark = false) {
     if (d.showPaymentMethods === false) return '';
@@ -842,7 +863,7 @@ window.KivoTemplates = {
       const blocks = d.payment.methods.map(m => `
         <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
           <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-            <span>${m.icon || '💳'}</span> <span>${m.title}</span>
+            ${this.paymentIcon(m.icon || 'bank', titleColor)} <span>${m.title}</span>
           </div>
           <div style="font-size:12.5px;line-height:1.55;color:${valColor};">
             ${m.fields.map(f => `<div><strong>${f.label} :</strong> ${f.value}</div>`).join('')}
@@ -900,7 +921,7 @@ window.KivoTemplates = {
             blocksHtml.push(`
               <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
                 <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-                  <span>💳</span> <span>Virement bancaire</span>
+                  ${this.paymentIcon('bank', titleColor)} <span>Virement bancaire</span>
                 </div>
                 <div style="font-size:12.5px;line-height:1.55;color:${valColor};">
                   ${bName ? `<div><strong>Banque :</strong> ${bName}</div>` : ''}
@@ -920,7 +941,7 @@ window.KivoTemplates = {
               blocksHtml.push(`
                 <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
                   <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-                    <span>📱</span> <span>Mobile Money${m.operator ? ` (${m.operator})` : ''}</span>
+                    ${this.paymentIcon('momo', titleColor)} <span>Mobile Money${m.operator ? ` (${m.operator})` : ''}</span>
                   </div>
                   <div style="font-size:12.5px;line-height:1.55;color:${valColor};">
                     ${m.operator ? `<div><strong>Opérateur :</strong> ${m.operator}</div>` : ''}
@@ -935,7 +956,7 @@ window.KivoTemplates = {
           blocksHtml.push(`
             <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
               <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-                <span>💵</span> <span>Espèces</span>
+                ${this.paymentIcon('cash', titleColor)} <span>Espèces</span>
               </div>
               <div style="font-size:12.5px;line-height:1.55;color:${valColor};font-style:italic;">
                 Paiement en espèces à la livraison ou au comptoir
@@ -948,7 +969,7 @@ window.KivoTemplates = {
             blocksHtml.push(`
               <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
                 <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-                  <span>📝</span> <span>Chèque</span>
+                  ${this.paymentIcon('check', titleColor)} <span>Chèque</span>
                 </div>
                 <div style="font-size:12.5px;line-height:1.55;color:${valColor};">
                   ${chk.payableTo ? `<div><strong>À l'ordre de :</strong> ${chk.payableTo}</div>` : ''}
@@ -962,7 +983,7 @@ window.KivoTemplates = {
           blocksHtml.push(`
             <div style="margin-top:8px;padding-top:8px;border-top:1px dashed ${borderColor};">
               <div style="font-weight:700;font-size:12.5px;color:${titleColor};margin-bottom:3px;display:flex;align-items:center;gap:6px;">
-                <span>💳</span> <span>Carte bancaire / Paiement en ligne</span>
+                ${this.paymentIcon('card', titleColor)} <span>Carte bancaire / Paiement en ligne</span>
               </div>
               <div style="font-size:12.5px;line-height:1.55;color:${valColor};">
                 ${crd.paymentUrl ? `<div><strong>Lien :</strong> <a href="${crd.paymentUrl}" target="_blank" rel="noopener noreferrer" style="color:${ac};text-decoration:underline;">Payer en ligne</a></div>` : ''}

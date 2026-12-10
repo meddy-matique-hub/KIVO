@@ -56,15 +56,15 @@ window.WhatsAppHelper = {
       const type = messageType || (document.status === 'overdue' ? 'reminder' : (isQuote ? 'quote' : 'invoice'));
 
       if (type === 'reminder') {
-        return `${salutation}\n\nPetit rappel : la facture ${docNum} de *${totalAmount}* était à régler le *${echeance}*.\n\n📄 ${publicUrl}\n\nPouvez-vous me confirmer la date de votre règlement ? Merci !\n${bizName}`;
+        return `${salutation}\n\nPetit rappel : la facture ${docNum} de *${totalAmount}* était à régler le *${echeance}*.\n\n${publicUrl}\n\nPouvez-vous me confirmer la date de votre règlement ? Merci !\n${bizName}`;
       }
 
       if (isQuote || type === 'quote') {
-        return `${salutation}\n\n${bizName} vous propose le devis ${docNum} de *${totalAmount}*.\n\n📄 Consultez-le ici :\n${publicUrl}\n\nValable jusqu'au *${echeance}*. Répondez à ce message pour le valider ou l'ajuster.\n\n${bizName}`;
+        return `${salutation}\n\n${bizName} vous propose le devis ${docNum} de *${totalAmount}*.\n\nConsultez-le ici :\n${publicUrl}\n\nValable jusqu'au *${echeance}*. Répondez à ce message pour le valider ou l'ajuster.\n\n${bizName}`;
       }
 
       // Facture par défaut
-      return `${salutation}\n\nVotre facture ${docNum} de *${totalAmount}* est prête chez ${bizName}.\n\n📄 Voir et télécharger en un clic :\n${publicUrl}\n\nÀ régler avant le *${echeance}*. Une question ? Répondez simplement à ce message.\n\nMerci pour votre confiance !\n${bizName}`;
+      return `${salutation}\n\nVotre facture ${docNum} de *${totalAmount}* est prête chez ${bizName}.\n\nVoir et télécharger en un clic :\n${publicUrl}\n\nÀ régler avant le *${echeance}*. Une question ? Répondez simplement à ce message.\n\nMerci pour votre confiance !\n${bizName}`;
     } catch (err) {
       console.error('[WhatsAppHelper] Erreur buildShareMessage:', err);
       const fallbackNum = document.number || `DOC-${document.id || ''}`;

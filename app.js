@@ -49,7 +49,7 @@ window.addEventListener('unhandledrejection', function (event) {
     'font-family:monospace;font-size:11px;padding:10px 12px;max-width:370px;max-height:220px;' +
     'overflow-y:auto;z-index:2147483647;border-radius:8px;border:1px solid #00ff8844;' +
     'box-shadow:0 4px 24px #000a;pointer-events:none;line-height:1.5;';
-  panel.innerHTML = '<div style="color:#888;margin-bottom:4px;font-size:10px;">🛠 KIVO Debug Panel (debug=1)</div>';
+  panel.innerHTML = '<div style="color:#888;margin-bottom:4px;font-size:10px;">KIVO Debug Panel (debug=1)</div>';
   document.addEventListener('DOMContentLoaded', function() {
     document.body.appendChild(panel);
   });
@@ -529,7 +529,7 @@ window.KivoApp = {
             <span style="font-weight:600; color:var(--text-primary);">Plan Gratuit</span>
             <span style="font-weight:700; color:${isLimit ? '#EF4444' : 'var(--primary, #4F46E5)'};">${count}/${maxDocs} docs</span>
           </div>
-          <div style="height:4px; background:rgba(255,255,255,0.15); border-radius:2px; overflow:hidden;">
+          <div style="height:4px; background:rgba(15,23,42,0.09); border-radius:2px; overflow:hidden;">
             <div style="width:${pct}%; height:100%; background:${isLimit ? '#EF4444' : 'var(--primary, #4F46E5)'}; border-radius:2px; transition:width 0.3s ease;"></div>
           </div>
           ${isLimit ? `<div style="font-size:0.68rem; color:#EF4444; margin-top:3px; font-weight:600;">Limite atteinte • Passer à Pro →</div>` : `<div style="font-size:0.68rem; color:var(--text-muted); margin-top:3px;">Passer à Pro (Illimité) →</div>`}
@@ -876,6 +876,15 @@ window.KivoApp = {
 
       const session = window.KivoAuth?.session || null;
       const user = window.KivoAuth?.user || null;
+
+      // Session expirée lors d'une visite précédente : on informe l'utilisateur
+      // sur l'écran de connexion au lieu de le laisser sur une page morte.
+      try {
+        if (!user && localStorage.getItem('kivo_session_expired') === '1') {
+          localStorage.removeItem('kivo_session_expired');
+          this._pendingAuthLinkError = 'Votre session a expiré. Veuillez vous reconnecter.';
+        }
+      } catch (_) {}
 
       // Retour d'une invitation d'équipe (lien magique ou OAuth Google) :
       // revient sur la racine (URL déjà autorisée côté Supabase), puis on ouvre
@@ -1467,7 +1476,18 @@ window.KivoApp = {
    * FIX: Must call supabase.auth.signOut() to clear the session token from localStorage.
    * Without this, getSession() finds the old token and auto-logs in the user.
    */
-  logout: async function (confirmed = false, redirectHash = '#landing') {
+  /**
+   * Déconnexion forcée quand la session Supabase n'est plus valide.
+   * Evite l'écran mort : l'utilisateur revient sur la connexion et peut se reconnecter.
+   */
+  handleSessionExpired: function () {
+    if (this._sessionExpiredHandled) return;
+    this._sessionExpiredHandled = true;
+    try { localStorage.setItem('kivo_session_expired', '1'); } catch (_) {}
+    this.logout(true, '#auth?tab=login', { sessionExpired: true });
+  },
+
+  logout: async function (confirmed = false, redirectHash = '#landing', options = {}) {
     // ── VERROU ANTI DOUBLE-APPEL ──────────────────────────────────────────
     if (this._logoutInFlight) {
       console.warn('[DEBUG-LOGOUT] Appel ignoré : une déconnexion est déjà en cours.');
@@ -1528,7 +1548,10 @@ window.KivoApp = {
       console.log('[DEBUG-LOGOUT] 3. Réponse signOut reçue. Erreur ?', signOutError);
       if (signOutError) {
         console.error('[DEBUG-LOGOUT] ERREUR signOut:', signOutError.message || signOutError, signOutError);
-        alert('Erreur de déconnexion : ' + (signOutError.message || JSON.stringify(signOutError)));
+        // En cas de session déjà expirée, inutile d'alarmer : on nettoie et on reconnecte.
+        if (!options || !options.sessionExpired) {
+          alert('Erreur de déconnexion : ' + (signOutError.message || JSON.stringify(signOutError)));
+        }
       }
 
       console.log('[DEBUG-LOGOUT] 4. Nettoyage du state local...');
@@ -2571,8 +2594,83 @@ window.KivoApp = {
     bindPhone('builder-biz-phone', null);
     bindPhone('builder-client-phone', null);
 
+    // Aperçu A4 en temps réel : toute saisie/modification dans le formulaire
+    // (y compris les champs sans handler inline) rafraîchit la facture.
+    const builderView = document.getElementById('view-document-builder');
+    if (builderView && !builderView.dataset.livePreviewBound) {
+      builderView.dataset.livePreviewBound = 'true';
+      const refreshPreview = () => {
+        if (this._livePreviewRaf) cancelAnimationFrame(this._livePreviewRaf);
+        this._livePreviewRaf = requestAnimationFrame(() => {
+          this._livePreviewRaf = null;
+          if (this.activeView === 'document-builder') this.updateLiveInvoicePreview();
+        });
+      };
+      builderView.addEventListener('input', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#live-paper-preview-container')) return;
+        refreshPreview();
+      });
+      builderView.addEventListener('change', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#live-paper-preview-container')) return;
+        refreshPreview();
+      });
+    }
+
+    // Remplit les sélecteurs de pays / indicatifs avec la liste mondiale avant
+    // de construire les composants personnalisés (drapeaux).
+    this.populateCountrySelects();
+
     // Initialise les sélecteurs personnalisés d'indicatifs téléphoniques avec drapeaux (PC Windows & Mobile)
     this.initCustomPhonePrefixPickers();
+  },
+
+  /**
+   * Alimente tous les <select> de pays et d'indicatifs à partir de COUNTRY_DATA.
+   * Evite les listes partielles codées en dur dans le HTML et garantit que
+   * chaque utilisateur trouve son pays, quel qu'il soit.
+   */
+  populateCountrySelects: function () {
+    const countries = this.COUNTRY_DATA || [];
+    if (!countries.length) return;
+
+    // Complète le catalogue de devises avec celles des pays (ex. AOA, BWP...).
+    if (Array.isArray(this.CURRENCY_DATA)) {
+      const known = new Set(this.CURRENCY_DATA.map(c => c.value));
+      countries.forEach(c => {
+        if (c.currency && !known.has(c.currency)) {
+          known.add(c.currency);
+          this.CURRENCY_DATA.push({ value: c.currency, label: c.currency + ' - Devise locale' });
+        }
+      });
+    }
+
+    const defaultIso = (this.state && this.state.business && this.state.business.country) || 'SN';
+
+    // Sélecteurs de pays (valeur = ISO).
+    const countrySelects = document.querySelectorAll('#new-cli-country, #onboard-biz-country, select.country-select');
+    countrySelects.forEach(sel => {
+      const current = sel.value;
+      sel.innerHTML = countries
+        .filter(c => c.iso !== 'XX')
+        .map(c => `<option value="${c.iso}">${c.name}</option>`)
+        .join('');
+      const target = (current && sel.querySelector(`option[value="${current}"]`)) ? current : defaultIso;
+      if (sel.querySelector(`option[value="${target}"]`)) sel.value = target;
+    });
+
+    // Sélecteurs d'indicatif (valeur = +XXX, une seule entrée par indicatif).
+    const seenDial = new Set();
+    const prefixOptions = [];
+    countries.forEach(c => {
+      if (!c.dialCode || seenDial.has(c.dialCode)) return;
+      seenDial.add(c.dialCode);
+      prefixOptions.push(`<option value="${c.dialCode}">${c.dialCode} (${c.iso})</option>`);
+    });
+    document.querySelectorAll('.phone-prefix-select').forEach(sel => {
+      const current = sel.value;
+      sel.innerHTML = prefixOptions.join('');
+      if (current && sel.querySelector(`option[value="${current}"]`)) sel.value = current;
+    });
   },
 
   /**
@@ -4576,7 +4674,11 @@ window.KivoApp = {
 
     // Colors & Template
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
-    const templateVal = this.canUse('template', rawTemplateVal) ? rawTemplateVal : 'minimalist';
+    // Un document existant conserve toujours le modèle avec lequel il a été
+    // enregistré. On ne le remplace plus par « Minimalist » si le forfait a
+    // changé ou si le modèle est devenu réservé : les données de l'utilisateur
+    // restent intactes.
+    const templateVal = rawTemplateVal || 'minimalist';
     setVal('builder-visual-template', templateVal);
     const rawPrim = doc.primaryColor || meta.primaryColor || biz.primaryColor;
     const primColor = (!rawPrim || rawPrim === '#000000' || rawPrim === '#000') ? '#4F46E5' : rawPrim;
@@ -5461,7 +5563,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="bank" ${bankChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>💳 Virement bancaire</span>
+          <span>Virement bancaire</span>
         </label>
         <div id="builder-pm-details-bank" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${bankChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem;">
@@ -5489,7 +5591,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="momo" ${momoChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>📱 Mobile Money</span>
+          <span>Mobile Money</span>
         </label>
         <div id="builder-pm-details-momo" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${momoChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.65rem;">
@@ -5519,7 +5621,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="cash" ${cashChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>💵 Espèces (Cash)</span>
+          <span>Espèces (Cash)</span>
         </label>
         <div id="builder-pm-details-cash" style="margin-top:0.5rem; padding-top:0.5rem; border-top:1px dashed #E2E8F0; display:${cashChecked ? 'block' : 'none'}; font-size:0.8rem; color:#64748B; font-style:italic;">
           Ce mode sera mentionné comme « Paiement en espèces à la livraison ou au comptoir » sur vos documents.
@@ -5530,7 +5632,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="check" ${checkChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>📝 Chèque</span>
+          <span>Chèque</span>
         </label>
         <div id="builder-pm-details-check" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${checkChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:flex; flex-direction:column; gap:0.65rem;">
@@ -5550,7 +5652,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="card" ${cardChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>💳 Carte bancaire / Paiement en ligne</span>
+          <span>Carte bancaire / Paiement en ligne</span>
         </label>
         <div id="builder-pm-details-card" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${cardChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.65rem;">
@@ -6072,10 +6174,13 @@ window.KivoApp = {
       const currentVal = selectEl.value;
       selectEl.innerHTML = window.KivoTemplates.builtIn.map(function(t) {
         const locked = !self.canUse('template', t.id);
-        return `<option value="${t.id}">${locked ? '🔒 ' : ''}${t.name}${locked ? ' (PRO)' : ''}</option>`;
+        return `<option value="${t.id}">${t.name}${locked ? ' (PRO)' : ''}</option>`;
       }).join('');
-      const curTmpl = currentVal || 'minimalist';
-      if (this.canUse('template', curTmpl) && selectEl.querySelector(`option[value="${curTmpl}"]`)) {
+      // Ne jamais écraser le modèle déjà choisi pour le document en cours.
+      // Le verrouillage d'un modèle ne concerne que la création d'un nouveau
+      // document, pas l'affichage d'un brouillon existant.
+      const curTmpl = currentVal || (this.state.business && this.state.business.visualTemplate) || 'minimalist';
+      if (selectEl.querySelector(`option[value="${curTmpl}"]`)) {
         selectEl.value = curTmpl;
       } else {
         selectEl.value = 'minimalist';
@@ -7875,7 +7980,7 @@ window.KivoApp = {
               <h3 class="kivo-template-card-title">${tmpl.name}</h3>
               <p class="kivo-template-card-desc">${tmpl.desc}</p>
               <button class="kivo-template-card-btn ${isActive ? 'active-template-btn' : ''}" onclick="${isLocked ? `KivoApp.promptProTemplate('${tmpl.name}')` : `KivoApp.useTemplate('${tmpl.id}')`}">
-                ${isActive ? 'Modèle actif' : isLocked ? '🔒 Passer à Pro' : 'Utiliser ce modèle'}
+                ${isActive ? 'Modèle actif' : isLocked ? 'Passer à Pro' : 'Utiliser ce modèle'}
               </button>
             </div>
           </div>
@@ -10334,21 +10439,21 @@ window.KivoApp = {
     };
 
     const msg = [
-      `📊 *RÉSUMÉ D'ACTIVITÉ KIVO MATIQUE*`,
-      `🏢 Entreprise : *${bizName}*`,
-      `📅 Période : *${periodHeader}*`,
+      `*RÉSUMÉ D'ACTIVITÉ KIVO MATIQUE*`,
+      `Entreprise : *${bizName}*`,
+      `Période : *${periodHeader}*`,
       ``,
-      `💰 *Chiffre d'Affaires & Facturation*`,
+      `*Chiffre d'Affaires & Facturation*`,
       `• Total facturé : *${fmtMoney(totalInvoiced)} ${currency}*`,
       `• Total encaissé : *${fmtMoney(totalPaid)} ${currency}*`,
       `• Reste à recouvrer : *${fmtMoney(pendingBalance)} ${currency}*`,
       `• Taux de recouvrement : *${recoveryRate}%*`,
       ``,
-      `📑 *Documents émis*`,
+      `*Documents émis*`,
       `• Factures : *${invoices.length}* (${paidCount} payée${paidCount > 1 ? 's' : ''}, ${overdueCount} en retard)`,
       `• Devis : *${quotes.length}* (${acceptedQuotes} accepté${acceptedQuotes > 1 ? 's' : ''} · ${quoteConvRate}% conversion)`,
       ``,
-      `✨ _Généré avec KIVO MATIQUE — L'assistant commercial des entreprises_`
+      `_Généré avec KIVO MATIQUE — L'assistant commercial des entreprises_`
     ].join('\n');
 
     // Ouverture synchrone dans le gestionnaire de clic
@@ -10616,7 +10721,7 @@ window.KivoApp = {
       if (!el) return;
       el.style.color = valid ? '#10B981' : 'var(--text-muted)';
       const icon = el.querySelector('.pwd-rule-icon');
-      if (icon) icon.textContent = valid ? '✅' : '⚪';
+      if (icon) icon.textContent = valid ? '✓' : '○';
     };
 
     updateRule('pwd-rule-len', hasLen);
@@ -11061,7 +11166,7 @@ window.KivoApp = {
 
     banner.innerHTML = `
       <div style="display:flex; align-items:center; gap:0.5rem;">
-        <span style="font-size:1.1rem; line-height:1;">🔄</span>
+        <span style="font-size:1.1rem; line-height:1;">&#8635;</span>
         <span>Progression reprise (<strong>Étape ${step} sur 12</strong>)</span>
       </div>
       <button type="button" onclick="KivoApp.wizardInit(true)" style="background:none; border:none; color:var(--primary); font-weight:600; text-decoration:underline; cursor:pointer; font-size:0.8rem; padding:0;">
@@ -11148,6 +11253,12 @@ window.KivoApp = {
           if (cInfo) saved.data.country = cInfo.iso;
         }
         this._wizard.data = { ...this._wizard.data, ...saved.data };
+      }
+      // Le forfait choisi sur la page d'accueil AVANT l'inscription est prioritaire
+      // sur une éventuelle ancienne progression (qui pouvait contenir « Gratuit »).
+      if (pendingPlanTier !== 'Gratuit') {
+        this._wizard.data.planTier = pendingPlanTier;
+        this._wizard.data.billingCycle = pendingBillingCycle;
       }
       this._wizard.step = saved.step;
       this._applyWizardDataToForm();
@@ -11572,38 +11683,132 @@ window.KivoApp = {
   // ─────────────────────────────────────────────────────────────────
 
   /** Table de référence des pays. Clé ISO unique (ex. CG, CD, SN, CI, FR) */
-  COUNTRY_DATA: [
-    { iso: 'CG', name: 'Congo',                dialCode: '+242', currency: 'FCFA', phonePlaceholder: '06 123 4567' },
-    { iso: 'CD', name: 'RD Congo',             dialCode: '+243', currency: 'CDF',  phonePlaceholder: '081 234 5678' },
-    { iso: 'SN', name: 'Sénégal',              dialCode: '+221', currency: 'FCFA', phonePlaceholder: '77 123 45 67' },
-    { iso: 'CI', name: "Côte d'Ivoire",        dialCode: '+225', currency: 'FCFA', phonePlaceholder: '07 12 34 56 78' },
-    { iso: 'FR', name: 'France',               dialCode: '+33',  currency: 'EUR',  phonePlaceholder: '06 12 34 56 78' },
-    { iso: 'CM', name: 'Cameroun',             dialCode: '+237', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'GA', name: 'Gabon',                dialCode: '+241', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'ML', name: 'Mali',                 dialCode: '+223', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'BF', name: 'Burkina Faso',         dialCode: '+226', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'TG', name: 'Togo',                 dialCode: '+228', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'BJ', name: 'Bénin',                dialCode: '+229', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'GN', name: 'Guinée Conakry',       dialCode: '+224', currency: 'GNF',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'NE', name: 'Niger',                dialCode: '+227', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'TD', name: 'Tchad',                dialCode: '+235', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'CF', name: 'Rép. Centrafricaine',  dialCode: '+236', currency: 'FCFA', phonePlaceholder: 'Votre numéro' },
-    { iso: 'MG', name: 'Madagascar',           dialCode: '+261', currency: 'MGA',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'MR', name: 'Mauritanie',           dialCode: '+222', currency: 'MRU',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'MA', name: 'Maroc',                dialCode: '+212', currency: 'MAD',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'DZ', name: 'Algérie',              dialCode: '+213', currency: 'DZD',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'TN', name: 'Tunisie',              dialCode: '+216', currency: 'TND',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'RW', name: 'Rwanda',               dialCode: '+250', currency: 'RWF',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'BI', name: 'Burundi',              dialCode: '+257', currency: 'BIF',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'KE', name: 'Kenya',                dialCode: '+254', currency: 'KES',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'NG', name: 'Nigéria',              dialCode: '+234', currency: 'NGN',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'GH', name: 'Ghana',                dialCode: '+233', currency: 'GHS',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'BE', name: 'Belgique',             dialCode: '+32',  currency: 'EUR',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'CH', name: 'Suisse',               dialCode: '+41',  currency: 'CHF',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'CA', name: 'Canada',               dialCode: '+1',   currency: 'CAD',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'US', name: 'États-Unis',           dialCode: '+1',   currency: 'USD',  phonePlaceholder: 'Votre numéro' },
-    { iso: 'XX', name: 'Autre pays',           dialCode: '+1',   currency: 'USD',  phonePlaceholder: 'Votre numéro' }
-  ],
+  COUNTRY_DATA: (function () {
+    // Couverture mondiale : chaque utilisateur doit pouvoir trouver son pays.
+    // Format compact : [ISO, nom français, indicatif, devise, placeholder téléphone]
+    const rows = [
+      // ── Afrique ──────────────────────────────────────────────────────────
+      ['ZA', 'Afrique du Sud', '+27', 'ZAR'], ['DZ', 'Algérie', '+213', 'DZD'],
+      ['AO', 'Angola', '+244', 'AOA'], ['BJ', 'Bénin', '+229', 'FCFA'],
+      ['BW', 'Botswana', '+267', 'BWP'], ['BF', 'Burkina Faso', '+226', 'FCFA'],
+      ['BI', 'Burundi', '+257', 'BIF'], ['CM', 'Cameroun', '+237', 'FCFA'],
+      ['CV', 'Cap-Vert', '+238', 'CVE'], ['CF', 'Rép. Centrafricaine', '+236', 'FCFA'],
+      ['TD', 'Tchad', '+235', 'FCFA'], ['KM', 'Comores', '+269', 'KMF'],
+      ['CG', 'Congo', '+242', 'FCFA', '06 123 4567'], ['CD', 'RD Congo', '+243', 'CDF', '081 234 5678'],
+      ['CI', "Côte d'Ivoire", '+225', 'FCFA', '07 12 34 56 78'], ['DJ', 'Djibouti', '+253', 'DJF'],
+      ['EG', 'Égypte', '+20', 'EGP'], ['ER', 'Érythrée', '+291', 'ERN'],
+      ['SZ', 'Eswatini', '+268', 'SZL'], ['ET', 'Éthiopie', '+251', 'ETB'],
+      ['GA', 'Gabon', '+241', 'FCFA'], ['GM', 'Gambie', '+220', 'GMD'],
+      ['GH', 'Ghana', '+233', 'GHS'], ['GN', 'Guinée', '+224', 'GNF'],
+      ['GQ', 'Guinée équatoriale', '+240', 'FCFA'], ['GW', 'Guinée-Bissau', '+245', 'FCFA'],
+      ['KE', 'Kenya', '+254', 'KES'], ['LS', 'Lesotho', '+266', 'LSL'],
+      ['LR', 'Liberia', '+231', 'LRD'], ['LY', 'Libye', '+218', 'LYD'],
+      ['MG', 'Madagascar', '+261', 'MGA'], ['MW', 'Malawi', '+265', 'MWK'],
+      ['ML', 'Mali', '+223', 'FCFA'], ['MR', 'Mauritanie', '+222', 'MRU'],
+      ['MU', 'Maurice', '+230', 'MUR'], ['MA', 'Maroc', '+212', 'MAD'],
+      ['MZ', 'Mozambique', '+258', 'MZN'], ['NA', 'Namibie', '+264', 'NAD'],
+      ['NE', 'Niger', '+227', 'FCFA'], ['NG', 'Nigéria', '+234', 'NGN'],
+      ['RW', 'Rwanda', '+250', 'RWF'], ['ST', 'Sao Tomé-et-Principe', '+239', 'STN'],
+      ['SN', 'Sénégal', '+221', 'FCFA', '77 123 45 67'], ['SC', 'Seychelles', '+248', 'SCR'],
+      ['SL', 'Sierra Leone', '+232', 'SLL'], ['SO', 'Somalie', '+252', 'SOS'],
+      ['SD', 'Soudan', '+249', 'SDG'], ['SS', 'Soudan du Sud', '+211', 'SSP'],
+      ['TZ', 'Tanzanie', '+255', 'TZS'], ['TG', 'Togo', '+228', 'FCFA'],
+      ['TN', 'Tunisie', '+216', 'TND'], ['UG', 'Ouganda', '+256', 'UGX'],
+      ['ZM', 'Zambie', '+260', 'ZMW'], ['ZW', 'Zimbabwe', '+263', 'ZWL'],
+      // ── Europe ──────────────────────────────────────────────────────────
+      ['AL', 'Albanie', '+355', 'ALL'], ['DE', 'Allemagne', '+49', 'EUR'],
+      ['AD', 'Andorre', '+376', 'EUR'], ['AT', 'Autriche', '+43', 'EUR'],
+      ['BY', 'Biélorussie', '+375', 'BYN'], ['BE', 'Belgique', '+32', 'EUR'],
+      ['BA', 'Bosnie-Herzégovine', '+387', 'BAM'], ['BG', 'Bulgarie', '+359', 'BGN'],
+      ['CY', 'Chypre', '+357', 'EUR'], ['HR', 'Croatie', '+385', 'EUR'],
+      ['DK', 'Danemark', '+45', 'DKK'], ['ES', 'Espagne', '+34', 'EUR'],
+      ['EE', 'Estonie', '+372', 'EUR'], ['FI', 'Finlande', '+358', 'EUR'],
+      ['FR', 'France', '+33', 'EUR', '06 12 34 56 78'], ['GR', 'Grèce', '+30', 'EUR'],
+      ['HU', 'Hongrie', '+36', 'HUF'], ['IE', 'Irlande', '+353', 'EUR'],
+      ['IS', 'Islande', '+354', 'ISK'], ['IT', 'Italie', '+39', 'EUR'],
+      ['XK', 'Kosovo', '+383', 'EUR'], ['LV', 'Lettonie', '+371', 'EUR'],
+      ['LI', 'Liechtenstein', '+423', 'CHF'], ['LT', 'Lituanie', '+370', 'EUR'],
+      ['LU', 'Luxembourg', '+352', 'EUR'], ['MK', 'Macédoine du Nord', '+389', 'MKD'],
+      ['MT', 'Malte', '+356', 'EUR'], ['MD', 'Moldavie', '+373', 'MDL'],
+      ['MC', 'Monaco', '+377', 'EUR'], ['ME', 'Monténégro', '+382', 'EUR'],
+      ['NO', 'Norvège', '+47', 'NOK'], ['NL', 'Pays-Bas', '+31', 'EUR'],
+      ['PL', 'Pologne', '+48', 'PLN'], ['PT', 'Portugal', '+351', 'EUR'],
+      ['RO', 'Roumanie', '+40', 'RON'], ['GB', 'Royaume-Uni', '+44', 'GBP'],
+      ['RU', 'Russie', '+7', 'RUB'], ['SM', 'Saint-Marin', '+378', 'EUR'],
+      ['RS', 'Serbie', '+381', 'RSD'], ['SK', 'Slovaquie', '+421', 'EUR'],
+      ['SI', 'Slovénie', '+386', 'EUR'], ['SE', 'Suède', '+46', 'SEK'],
+      ['CH', 'Suisse', '+41', 'CHF'], ['CZ', 'Tchéquie', '+420', 'CZK'],
+      ['UA', 'Ukraine', '+380', 'UAH'], ['VA', 'Vatican', '+39', 'EUR'],
+      // ── Amériques ───────────────────────────────────────────────────────
+      ['AG', 'Antigua-et-Barbuda', '+1', 'XCD'], ['AR', 'Argentine', '+54', 'ARS'],
+      ['BS', 'Bahamas', '+1', 'BSD'], ['BB', 'Barbade', '+1', 'BBD'],
+      ['BZ', 'Belize', '+501', 'BZD'], ['BO', 'Bolivie', '+591', 'BOB'],
+      ['BR', 'Brésil', '+55', 'BRL'], ['CA', 'Canada', '+1', 'CAD'],
+      ['CL', 'Chili', '+56', 'CLP'], ['CO', 'Colombie', '+57', 'COP'],
+      ['CR', 'Costa Rica', '+506', 'CRC'], ['CU', 'Cuba', '+53', 'CUP'],
+      ['DM', 'Dominique', '+1', 'XCD'], ['EC', 'Équateur', '+593', 'USD'],
+      ['SV', 'Salvador', '+503', 'USD'], ['US', 'États-Unis', '+1', 'USD'],
+      ['GD', 'Grenade', '+1', 'XCD'], ['GT', 'Guatemala', '+502', 'GTQ'],
+      ['GY', 'Guyana', '+592', 'GYD'], ['HT', 'Haïti', '+509', 'HTG'],
+      ['HN', 'Honduras', '+504', 'HNL'], ['JM', 'Jamaïque', '+1', 'JMD'],
+      ['MX', 'Mexique', '+52', 'MXN'], ['NI', 'Nicaragua', '+505', 'NIO'],
+      ['PA', 'Panama', '+507', 'PAB'], ['PY', 'Paraguay', '+595', 'PYG'],
+      ['PE', 'Pérou', '+51', 'PEN'], ['DO', 'République dominicaine', '+1', 'DOP'],
+      ['KN', 'Saint-Christophe-et-Niévès', '+1', 'XCD'], ['LC', 'Sainte-Lucie', '+1', 'XCD'],
+      ['VC', 'Saint-Vincent-et-les-Grenadines', '+1', 'XCD'], ['SR', 'Suriname', '+597', 'SRD'],
+      ['TT', 'Trinité-et-Tobago', '+1', 'TTD'], ['UY', 'Uruguay', '+598', 'UYU'],
+      ['VE', 'Venezuela', '+58', 'VES'],
+      // ── Asie / Moyen-Orient ─────────────────────────────────────────────
+      ['AF', 'Afghanistan', '+93', 'AFN'], ['SA', 'Arabie saoudite', '+966', 'SAR'],
+      ['AM', 'Arménie', '+374', 'AMD'], ['AZ', 'Azerbaïdjan', '+994', 'AZN'],
+      ['BH', 'Bahreïn', '+973', 'BHD'], ['BD', 'Bangladesh', '+880', 'BDT'],
+      ['BT', 'Bhoutan', '+975', 'BTN'], ['BN', 'Brunei', '+673', 'BND'],
+      ['KH', 'Cambodge', '+855', 'KHR'], ['CN', 'Chine', '+86', 'CNY'],
+      ['KR', 'Corée du Sud', '+82', 'KRW'], ['KP', 'Corée du Nord', '+850', 'KPW'],
+      ['AE', 'Émirats arabes unis', '+971', 'AED'], ['GE', 'Géorgie', '+995', 'GEL'],
+      ['IN', 'Inde', '+91', 'INR'], ['ID', 'Indonésie', '+62', 'IDR'],
+      ['IQ', 'Irak', '+964', 'IQD'], ['IR', 'Iran', '+98', 'IRR'],
+      ['IL', 'Israël', '+972', 'ILS'], ['JP', 'Japon', '+81', 'JPY'],
+      ['JO', 'Jordanie', '+962', 'JOD'], ['KZ', 'Kazakhstan', '+7', 'KZT'],
+      ['KG', 'Kirghizistan', '+996', 'KGS'], ['KW', 'Koweït', '+965', 'KWD'],
+      ['LA', 'Laos', '+856', 'LAK'], ['LB', 'Liban', '+961', 'LBP'],
+      ['MY', 'Malaisie', '+60', 'MYR'], ['MV', 'Maldives', '+960', 'MVR'],
+      ['MM', 'Myanmar', '+95', 'MMK'], ['MN', 'Mongolie', '+976', 'MNT'],
+      ['NP', 'Népal', '+977', 'NPR'], ['OM', 'Oman', '+968', 'OMR'],
+      ['UZ', 'Ouzbékistan', '+998', 'UZS'], ['PK', 'Pakistan', '+92', 'PKR'],
+      ['PS', 'Palestine', '+970', 'ILS'], ['PH', 'Philippines', '+63', 'PHP'],
+      ['QA', 'Qatar', '+974', 'QAR'], ['SG', 'Singapour', '+65', 'SGD'],
+      ['LK', 'Sri Lanka', '+94', 'LKR'], ['SY', 'Syrie', '+963', 'SYP'],
+      ['TJ', 'Tadjikistan', '+992', 'TJS'], ['TW', 'Taïwan', '+886', 'TWD'],
+      ['TH', 'Thaïlande', '+66', 'THB'], ['TL', 'Timor oriental', '+670', 'USD'],
+      ['TM', 'Turkménistan', '+993', 'TMT'], ['TR', 'Turquie', '+90', 'TRY'],
+      ['VN', 'Viêt Nam', '+84', 'VND'], ['YE', 'Yémen', '+967', 'YER'],
+      // ── Océanie ─────────────────────────────────────────────────────────
+      ['AU', 'Australie', '+61', 'AUD'], ['FJ', 'Fidji', '+679', 'FJD'],
+      ['KI', 'Kiribati', '+686', 'AUD'], ['MH', 'Îles Marshall', '+692', 'USD'],
+      ['SB', 'Îles Salomon', '+677', 'SBD'], ['FM', 'Micronésie', '+691', 'USD'],
+      ['NR', 'Nauru', '+674', 'AUD'], ['NZ', 'Nouvelle-Zélande', '+64', 'NZD'],
+      ['PW', 'Palaos', '+680', 'USD'], ['PG', 'Papouasie-Nouvelle-Guinée', '+675', 'PGK'],
+      ['WS', 'Samoa', '+685', 'WST'], ['TO', 'Tonga', '+676', 'TOP'],
+      ['TV', 'Tuvalu', '+688', 'AUD'], ['VU', 'Vanuatu', '+678', 'VUV'],
+      // ── Compatibilité des anciennes données ─────────────────────────────
+      ['XX', 'Autre pays', '+1', 'USD']
+    ];
+    const unique = [];
+    const seen = {};
+    rows.forEach(function (r) {
+      if (!r[0] || seen[r[0]]) return;
+      seen[r[0]] = true;
+      unique.push({
+        iso: r[0],
+        name: r[1],
+        dialCode: r[2],
+        currency: r[3],
+        phonePlaceholder: r[4] || 'Votre numéro'
+      });
+    });
+    return unique;
+  })(),
 
   /**
    * Retrouve l'objet pays par son code ISO ou son nom
@@ -12106,7 +12311,8 @@ window.KivoApp = {
     this._wizardCommitting = true;
 
     const d = w.data;
-    const chosenPlan = (d.planTier || 'Gratuit').trim();
+    const rawPlan = String(d.planTier || '').trim().toLowerCase();
+    const chosenPlan = rawPlan === 'pro' ? 'Pro' : (rawPlan === 'business' ? 'Business' : 'Gratuit');
     const isPaidPlan = (chosenPlan === 'Pro' || chosenPlan === 'Business');
     const normalizedCycle = (d.billingCycle === 'yearly' || d.billingCycle === 'annual') ? 'annual' : 'monthly';
 
@@ -12533,10 +12739,12 @@ window.KivoApp = {
    * Ouvre ou ferme le tiroir accordéon d'un moyen de paiement
    */
   togglePaymentMethodCard: function (type) {
-    const card = document.getElementById(`card-pm-${type}`);
-    if (card) {
-      card.classList.toggle('active');
-    }
+    // Cliquer sur l'en-tête de la carte bascule réellement l'activation :
+    // l'interrupteur et la carte restent ainsi toujours synchronisés.
+    const toggle = document.getElementById(`setting-pm-${type}-active`);
+    if (!toggle) return;
+    toggle.checked = !toggle.checked;
+    this.onPaymentToggleChange(type);
   },
 
   /**
@@ -13697,7 +13905,8 @@ window.KivoApp = {
     const prefixSel = document.getElementById('new-cli-phone-prefix');
     if (countryEl && prefixSel) {
       const code = countryEl.value || 'SN';
-      prefixSel.value = this._countryPhonePrefixMap[code] || '+221';
+      const cInfo = this.getCountryInfo(code);
+      this.updatePhonePrefixPicker('new-cli-phone-prefix', (cInfo && cInfo.dialCode) || '+221', code);
     }
   },
 
@@ -13742,10 +13951,10 @@ window.KivoApp = {
     if (inputEl) inputEl.placeholder = info.placeholder;
     if (hiddenEl) hiddenEl.value = info.label;
 
-    const prefix = this._countryPhonePrefixMap[code];
+    const cInfo = this.getCountryInfo(code);
+    const prefix = cInfo && cInfo.dialCode;
     if (prefix) {
-      const prefixSel = document.getElementById('new-cli-phone-prefix');
-      if (prefixSel) prefixSel.value = prefix;
+      this.updatePhonePrefixPicker('new-cli-phone-prefix', prefix, code);
       const phoneInput = document.getElementById('new-cli-phone');
       if (phoneInput && phoneInput.value) {
         this.formatPhoneInput(phoneInput, prefix);
@@ -15154,7 +15363,12 @@ window.KivoApp = {
     if (window.KivoDb && window.KivoDb.supabase && window.KivoDb.supabase.auth) {
       try {
         const { data } = await window.KivoDb.supabase.auth.getSession();
-        return (data && data.session && data.session.access_token) || '';
+        const freshToken = (data && data.session && data.session.access_token) || '';
+        if (!freshToken && window.KivoAuth && window.KivoAuth.user) {
+          // L'utilisateur était connecté mais la session n'existe plus : vraie déconnexion.
+          this.handleSessionExpired();
+        }
+        return freshToken;
       } catch (_) {}
     }
     return '';
@@ -15756,7 +15970,7 @@ window.KivoApp = {
       } else {
         const expStr = plan.periodEnd ? new Date(plan.periodEnd).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Période active';
         if (plan.isPastDue) {
-          cycleEl.innerHTML = `<span style="color:#DC2626;font-weight:700;">⚠️ Paiement en retard — Période de grâce (${plan.graceDaysLeft} jour(s) restant(s)).</span>`;
+          cycleEl.innerHTML = `<span style="color:#DC2626;font-weight:700;">Attention — Paiement en retard, période de grâce (${plan.graceDaysLeft} jour(s) restant(s)).</span>`;
         } else if (plan.cancelAtPeriodEnd) {
           cycleEl.innerHTML = `<span style="color:#D97706;font-weight:600;">Résiliation programmée au ${expStr}.</span>`;
         } else {

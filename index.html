@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.27">
+  <link rel="stylesheet" href="styles.css?v=3.28">
 </head>
 
 <body>
@@ -146,14 +146,16 @@
               <path d="M16 6L23 16L16 26" stroke="#818CF8" stroke-width="4.5" stroke-linecap="round"
                 stroke-linejoin="round" />
             </svg>
+            <!-- Flèche d'expansion posée sur le logo -->
+            <button id="sidebar-toggle-btn" type="button" class="sidebar-logo-toggle sidebar-collapse-btn"
+              onclick="KivoApp.toggleSidebar()" title="Réduire la barre latérale"
+              aria-label="Réduire la barre latérale" data-tooltip="Réduire / Agrandir">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
           </div>
           <span class="sidebar-brand-name">KIVO</span>
-          <button id="sidebar-toggle-btn" class="sidebar-collapse-btn" onclick="KivoApp.toggleSidebar()"
-            title="Réduire la barre latérale" aria-label="Réduire la barre latérale" data-tooltip="Réduire / Agrandir">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="16" height="16">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </button>
           <!-- Mobile Drawer Close Button -->
           <button type="button" class="sidebar-mobile-close-btn" onclick="KivoApp.toggleMobileSidebar(false)"
             title="Fermer le menu" aria-label="Fermer le menu">
@@ -1409,13 +1411,13 @@
                   </div>
                   <div style="font-size: 0.75rem; line-height: 1.6; color: var(--text-muted);">
                     <div id="pwd-rule-len" style="display: flex; align-items: center; gap: 6px;">
-                      <span class="pwd-rule-icon">⚪</span> 8 caractères minimum
+                      <span class="pwd-rule-icon">○</span> 8 caractères minimum
                     </div>
                     <div id="pwd-rule-digit" style="display: flex; align-items: center; gap: 6px;">
-                      <span class="pwd-rule-icon">⚪</span> Au moins 1 chiffre
+                      <span class="pwd-rule-icon">○</span> Au moins 1 chiffre
                     </div>
                     <div id="pwd-rule-upper" style="display: flex; align-items: center; gap: 6px;">
-                      <span class="pwd-rule-icon">⚪</span> Au moins 1 lettre majuscule
+                      <span class="pwd-rule-icon">○</span> Au moins 1 lettre majuscule
                     </div>
                   </div>
                 </div>
@@ -1531,7 +1533,7 @@
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     </div>
-                    <div style="font-size:1.75rem; margin-bottom:0.5rem; line-height:1;">🏢</div>
+                    <div style="margin-bottom:0.5rem; line-height:1; color:#4F46E5;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="9" y1="22" x2="9" y2="12"/><line x1="15" y1="22" x2="15" y2="12"/><line x1="9" y1="12" x2="15" y2="12"/></svg></div>
                     <div style="font-weight:700; font-size:1rem; color:var(--text-primary);">Entreprise</div>
                     <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.25rem;">SARL, SA, ONG...
                     </div>
@@ -1546,7 +1548,7 @@
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
                     </div>
-                    <div style="font-size:1.75rem; margin-bottom:0.5rem; line-height:1;">🧑‍💼</div>
+                    <div style="margin-bottom:0.5rem; line-height:1; color:#4F46E5;"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>
                     <div style="font-weight:700; font-size:1rem; color:var(--text-primary);">Independant</div>
                     <div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.25rem;">Freelance,
                       particulier</div>
@@ -1636,33 +1638,7 @@
                   relances WhatsApp et vos documents.</p>
                 <div class="phone-input-group">
                   <select id="wz-phone-prefix" class="form-select phone-prefix-select">
-                    <option value="+242">🇨🇬 +242 (CG)</option>
-                    <option value="+243">🇨🇩 +243 (CD)</option>
-                    <option value="+221">🇸🇳 +221 (SN)</option>
-                    <option value="+225">🇨🇮 +225 (CI)</option>
-                    <option value="+33">🇫🇷 +33 (FR)</option>
-                    <option value="+237">🇨🇲 +237 (CM)</option>
-                    <option value="+241">🇬🇦 +241 (GA)</option>
-                    <option value="+223">🇲🇱 +223 (ML)</option>
-                    <option value="+226">🇧🇫 +226 (BF)</option>
-                    <option value="+228">🇹🇬 +228 (TG)</option>
-                    <option value="+229">🇧🇯 +229 (BJ)</option>
-                    <option value="+224">🇬🇳 +224 (GN)</option>
-                    <option value="+227">🇳🇪 +227 (NE)</option>
-                    <option value="+235">🇹🇩 +235 (TD)</option>
-                    <option value="+236">🇨🇫 +236 (CF)</option>
-                    <option value="+261">🇲🇬 +261 (MG)</option>
-                    <option value="+222">🇲🇷 +222 (MR)</option>
-                    <option value="+212">🇲🇦 +212 (MA)</option>
-                    <option value="+213">🇩🇿 +213 (DZ)</option>
-                    <option value="+216">🇹🇳 +216 (TN)</option>
-                    <option value="+250">🇷🇼 +250 (RW)</option>
-                    <option value="+254">🇰🇪 +254 (KE)</option>
-                    <option value="+234">🇳🇬 +234 (NG)</option>
-                    <option value="+233">🇬🇭 +233 (GH)</option>
-                    <option value="+32">🇧🇪 +32 (BE)</option>
-                    <option value="+41">🇨🇭 +41 (CH)</option>
-                    <option value="+1">🇺🇸 +1 (US/CA)</option>
+                    <option value="+242">+242 (CG)</option>
                   </select>
                   <input type="tel" id="wz-phone" class="form-input phone-number-input" style="font-size:1rem;"
                     placeholder="06 123 4567" autocomplete="tel" required>
@@ -2906,7 +2882,7 @@
                   <!-- Bandeau si aucun moyen configuré -->
                   <div id="builder-pm-no-methods-alert"
                     style="display: none; background: #FFF7ED; border: 1px solid #FDBA74; border-radius: 8px; padding: 0.85rem 1rem; color: #9A3412; font-size: 0.82rem; line-height: 1.45;">
-                    ⚠️ Aucun moyen de paiement configuré. Configurez-les dans vos Paramètres pour les proposer sur vos
+                    Aucun moyen de paiement configuré. Configurez-les dans vos Paramètres pour les proposer sur vos
                     factures.
                     <div style="margin-top: 0.5rem;">
                       <a href="#settings/paiements"
@@ -4752,16 +4728,7 @@
                         <div style="display: flex; gap: 0.5rem; width: 100%;">
                           <select id="setting-biz-phone-prefix" class="phone-prefix-select"
                             style="width: 140px; flex-shrink: 0;">
-                            <option value="+242">🇨🇬 +242 (CG)</option>
-                            <option value="+243">🇨🇩 +243 (CD)</option>
-                            <option value="+241">🇬🇦 +241 (GA)</option>
-                            <option value="+237">🇨🇲 +237 (CM)</option>
-                            <option value="+221">🇸🇳 +221 (SN)</option>
-                            <option value="+225">🇨🇮 +225 (CI)</option>
-                            <option value="+33">🇫🇷 +33 (FR)</option>
-                            <option value="+1">🇺🇸 +1 (US/CA)</option>
-                            <option value="+32">🇧🇪 +32 (BE)</option>
-                            <option value="+41">🇨🇭 +41 (CH)</option>
+                            <option value="+242">+242 (CG)</option>
                           </select>
                           <input type="tel" id="setting-biz-phone" class="profile-input" placeholder="06 12 34 56 78"
                             autocomplete="tel">
@@ -4880,7 +4847,7 @@
                       <div class="kivo-pm-card" id="card-pm-bank">
                         <div class="kivo-pm-header" onclick="KivoApp.togglePaymentMethodCard('bank')">
                           <div class="kivo-pm-header-left">
-                            <div class="kivo-pm-icon">💳</div>
+                            <div class="kivo-pm-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>
                             <div class="kivo-pm-title-wrap">
                               <h4>Virement bancaire</h4>
                               <p>Coordonnées bancaires pour virement classique ou international</p>
@@ -4938,7 +4905,7 @@
                       <div class="kivo-pm-card" id="card-pm-momo">
                         <div class="kivo-pm-header" onclick="KivoApp.togglePaymentMethodCard('momo')">
                           <div class="kivo-pm-header-left">
-                            <div class="kivo-pm-icon" style="background:#F0FDF4; color:#16A34A;">📱</div>
+                            <div class="kivo-pm-icon" style="background:#F0FDF4; color:#16A34A;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="10" y1="18" x2="14" y2="18"/></svg></div>
                             <div class="kivo-pm-title-wrap">
                               <h4>Mobile Money</h4>
                               <p>Comptes Airtel Money, MTN MoMo, Moov Money, Orange Money, Wave...</p>
@@ -4959,11 +4926,11 @@
                               <label class="profile-label" for="setting-pm-momo-operator">Opérateur Mobile Money <span
                                   style="color:#EF4444;">*</span></label>
                               <select id="setting-pm-momo-operator" class="profile-select">
-                                <option value="Wave">🌊 Wave</option>
-                                <option value="Orange Money">🟠 Orange Money</option>
-                                <option value="MTN MoMo">💛 MTN MoMo</option>
-                                <option value="Airtel Money">🔴 Airtel Money</option>
-                                <option value="Moov Money">🔵 Moov Money</option>
+                                <option value="Wave">Wave</option>
+                                <option value="Orange Money">Orange Money</option>
+                                <option value="MTN MoMo">MTN MoMo</option>
+                                <option value="Airtel Money">Airtel Money</option>
+                                <option value="Moov Money">Moov Money</option>
                               </select>
                             </div>
                             <div class="profile-form-group">
@@ -4988,7 +4955,7 @@
                       <div class="kivo-pm-card" id="card-pm-cash">
                         <div class="kivo-pm-header" onclick="KivoApp.togglePaymentMethodCard('cash')">
                           <div class="kivo-pm-header-left">
-                            <div class="kivo-pm-icon" style="background:#FEF3C7; color:#D97706;">💵</div>
+                            <div class="kivo-pm-icon" style="background:#FEF3C7; color:#D97706;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
                             <div class="kivo-pm-title-wrap">
                               <h4>Espèces (Cash)</h4>
                               <p>Règlement en mains propres, à la livraison ou au comptoir</p>
@@ -5015,7 +4982,7 @@
                       <div class="kivo-pm-card" id="card-pm-check">
                         <div class="kivo-pm-header" onclick="KivoApp.togglePaymentMethodCard('check')">
                           <div class="kivo-pm-header-left">
-                            <div class="kivo-pm-icon" style="background:#F1F5F9; color:#475569;">📑</div>
+                            <div class="kivo-pm-icon" style="background:#F1F5F9; color:#475569;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div>
                             <div class="kivo-pm-title-wrap">
                               <h4>Chèque</h4>
                               <p>Paiement par chèque bancaire à l'ordre de votre entité</p>
@@ -5051,7 +5018,7 @@
                       <div class="kivo-pm-card" id="card-pm-card">
                         <div class="kivo-pm-header" onclick="KivoApp.togglePaymentMethodCard('card')">
                           <div class="kivo-pm-header-left">
-                            <div class="kivo-pm-icon" style="background:#EDE9FE; color:#7C3AED;">🌐</div>
+                            <div class="kivo-pm-icon" style="background:#EDE9FE; color:#7C3AED;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
                             <div class="kivo-pm-title-wrap">
                               <h4>Carte bancaire / Paiement en ligne</h4>
                               <p>Lien de paiement sécurisé (Stripe, CinetPay, Wave) ou consigne</p>
@@ -6362,24 +6329,7 @@
           <div style="flex:1;">
             <label class="form-label">Pays du client</label>
             <select id="new-cli-country" class="form-input" onchange="KivoApp.onClientCountryChange()">
-              <option value="SN">🇸🇳 Sénégal</option>
-              <option value="CG">🇨🇬 Congo-Brazzaville</option>
-              <option value="CD">🇨🇩 RD Congo</option>
-              <option value="CM">🇨🇲 Cameroun</option>
-              <option value="CI">🇨🇮 Côte d'Ivoire</option>
-              <option value="ML">🇲🇱 Mali</option>
-              <option value="BF">🇧🇫 Burkina Faso</option>
-              <option value="TG">🇹🇬 Togo</option>
-              <option value="BJ">🇧🇯 Bénin</option>
-              <option value="GN">🇬🇳 Guinée</option>
-              <option value="FR">🇫🇷 France</option>
-              <option value="BE">🇧🇪 Belgique</option>
-              <option value="CH">🇨🇭 Suisse</option>
-              <option value="CA">🇨🇦 Canada</option>
-              <option value="MA">🇲🇦 Maroc</option>
-              <option value="TN">🇹🇳 Tunisie</option>
-              <option value="DZ">🇩🇿 Algérie</option>
-              <option value="OTHER">🌍 Autre pays</option>
+              <option value="SN">Sénégal</option>
             </select>
           </div>
         </div>
@@ -6399,33 +6349,7 @@
           <label class="form-label">Téléphone / WhatsApp</label>
           <div class="phone-input-group">
             <select id="new-cli-phone-prefix" class="form-select phone-prefix-select">
-              <option value="+221">🇸🇳 +221 (SN)</option>
-              <option value="+225">🇨🇮 +225 (CI)</option>
-              <option value="+237">🇨🇲 +237 (CM)</option>
-              <option value="+243">🇨🇩 +243 (CD)</option>
-              <option value="+242">🇨🇬 +242 (CG)</option>
-              <option value="+241">🇬🇦 +241 (GA)</option>
-              <option value="+223">🇲🇱 +223 (ML)</option>
-              <option value="+226">🇧🇫 +226 (BF)</option>
-              <option value="+228">🇹🇬 +228 (TG)</option>
-              <option value="+229">🇧🇯 +229 (BJ)</option>
-              <option value="+224">🇬🇳 +224 (GN)</option>
-              <option value="+227">🇳🇪 +227 (NE)</option>
-              <option value="+235">🇹🇩 +235 (TD)</option>
-              <option value="+236">🇨🇫 +236 (CF)</option>
-              <option value="+261">🇲🇬 +261 (MG)</option>
-              <option value="+222">🇲🇷 +222 (MR)</option>
-              <option value="+212">🇲🇦 +212 (MA)</option>
-              <option value="+213">🇩🇿 +213 (DZ)</option>
-              <option value="+216">🇹🇳 +216 (TN)</option>
-              <option value="+250">🇷🇼 +250 (RW)</option>
-              <option value="+254">🇰🇪 +254 (KE)</option>
-              <option value="+234">🇳🇬 +234 (NG)</option>
-              <option value="+233">🇬🇭 +233 (GH)</option>
-              <option value="+33">🇫🇷 +33 (FR)</option>
-              <option value="+32">🇧🇪 +32 (BE)</option>
-              <option value="+41">🇨🇭 +41 (CH)</option>
-              <option value="+1">🇺🇸 +1 (US/CA)</option>
+              <option value="+221">+221 (SN)</option>
             </select>
             <input type="tel" id="new-cli-phone" class="form-input phone-number-input" placeholder="77 000 00 00"
               autocomplete="tel">
@@ -6835,7 +6759,7 @@
 
         <!-- Bandeau Mode Sandbox / Test si actif -->
         <div id="sub-modal-sandbox-banner" style="display:none;background:#FEF3C7;border:1px solid #FCD34D;border-radius:8px;padding:0.6rem 0.85rem;margin-bottom:1rem;font-size:0.78rem;color:#92400E;display:flex;align-items:center;gap:6px;">
-          <span>🧪</span> <strong>Mode Test (Sandbox) activé</strong> — Aucun prélèvement bancaire réel.
+          <strong>Mode Test (Sandbox) activé</strong> — Aucun prélèvement bancaire réel.
         </div>
 
         <!-- Résumé de la commande -->
@@ -7133,7 +7057,7 @@
             style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); font-family:var(--font-heading,'Outfit',sans-serif);">
             Actions du document</h4>
           <button type="button" class="kivo-bottom-sheet-close" onclick="KivoApp.closeBuilderMoreActionsSheet()"
-            aria-label="Fermer">✕</button>
+            aria-label="Fermer">&times;</button>
         </div>
         <div class="kivo-bottom-sheet-list">
           <button type="button" class="kivo-bottom-sheet-item"
@@ -7207,12 +7131,12 @@
       </div>
     </div>
 
-    <script defer src="js/whatsapp-helper.js?v=3.4"></script>
+    <script defer src="js/whatsapp-helper.js?v=3.5"></script>
     <script defer src="js/i18n.js?v=1.1"></script>
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
-    <script defer src="js/doc-templates.js?v=3.9"></script>
-    <script defer src="app.js?v=3.58"></script>
+    <script defer src="js/doc-templates.js?v=4.0"></script>
+    <script defer src="app.js?v=3.59"></script>
 </body>
 
 </html>
