@@ -14682,10 +14682,6 @@ window.KivoApp = {
    * without mutating the company profile logo in Mon profil or Supabase.
    */
   handleLogoUpload: function (inputOrFiles) {
-    if (this.isTeamMember()) {
-      this.showToast("Le logo de l'entreprise est géré par le Directeur.", 'info');
-      return;
-    }
     let file = null;
     if (inputOrFiles instanceof FileList && inputOrFiles.length > 0) {
       file = inputOrFiles[0];
@@ -15047,7 +15043,6 @@ window.KivoApp = {
    * Ajuste la taille du logo par pas de +/- delta (ex: +10 ou -10)
    */
   adjustLogoSize: function (delta) {
-    if (this.isTeamMember()) return;
     const currentSize = (this.state.business && this.state.business.logoSize) ? parseInt(this.state.business.logoSize) : 70;
     const newSize = currentSize + delta;
     this.onLogoSizeChange(newSize);
@@ -15057,7 +15052,6 @@ window.KivoApp = {
    * Slider / Boutons taille du logo (40px - 200px)
    */
   onLogoSizeChange: function (val) {
-    if (this.isTeamMember()) return;
     let size = parseInt(val) || 70;
     if (size < 40) size = 40;
     if (size > 200) size = 200;
@@ -15075,8 +15069,8 @@ window.KivoApp = {
     this.state.business.logoSize = size;
     this.saveState();
 
-    // Persist to Supabase business_settings.logo_size
-    if (window.KivoDb && window.KivoAuth && window.KivoAuth.user) {
+    // Persist to Supabase business_settings.logo_size (Propriétaire uniquement)
+    if (!this.isTeamMember() && window.KivoDb && window.KivoAuth && window.KivoAuth.user) {
       window.KivoDb.saveSettings({ logo_size: size }).catch(err => {
         console.error('[KivoApp] Erreur sauvegarde logo_size cloud:', err);
       });
@@ -15089,7 +15083,6 @@ window.KivoApp = {
    * Selecteur position du logo (left, center, right)
    */
   onLogoPositionChange: function (pos) {
-    if (this.isTeamMember()) return;
     if (!this.state.business) this.state.business = {};
     this.state.business.logoPosition = pos;
     this.saveState();
@@ -15897,10 +15890,6 @@ window.KivoApp = {
         if (qPill) qPill.remove();
       }
 
-      ['builder-logo-dropzone', 'logo-controls'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el && el.parentNode) el.parentNode.removeChild(el);
-      });
       ['builder-biz-name', 'builder-biz-address', 'builder-biz-phone', 'builder-biz-email', 'builder-biz-legal'].forEach(id => {
         const input = document.getElementById(id);
         if (input) {

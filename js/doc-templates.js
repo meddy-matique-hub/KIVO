@@ -160,9 +160,11 @@ window.KivoTemplates = {
         if (discount > 0) lineHT = Math.max(0, lineHT - (lineHT * (discount / 100)));
       }
       const lineTax = lineHT * (taxRate / 100);
+      const descText = clean(it.name || it.description) || '';
       return {
         num: idx + 1,
-        description: clean(it.name || it.description) || 'Article',
+        name: descText,
+        description: descText || 'Article',
         quantity: qty,
         unit: clean(it.unit) || '',
         price: price,
@@ -377,20 +379,42 @@ window.KivoTemplates = {
       dueDate: dueDateIso,
       issueDateFormatted: issueDateFormatted,
       dueDateFormatted: dueDateFormatted,
+      docTitleText: clean(raw.docTitleText) || '',
+      colDesc: clean(raw.colDesc) || 'Description',
+      colQty: clean(raw.colQty) || 'Quantité',
+      colUnit: clean(raw.colUnit) || 'Unité',
+      colPrice: clean(raw.colPrice) || 'Prix Unitaire',
+      colTax: clean(raw.colTax) || 'TVA',
+      colDiscount: clean(raw.colDiscount) || 'Remise',
+      colTotal: clean(raw.colTotal) || 'Total',
+      lblSubtotal: clean(raw.lblSubtotal) || 'Sous-total HT',
+      lblTax: clean(raw.lblTax) || 'TVA',
+      lblTotal: clean(raw.lblTotal) || 'Total TTC',
+      lblDeposit: clean(raw.lblDeposit) || 'Acompte déjà versé',
+      lblBalance: clean(raw.lblBalance) || 'Solde net à payer',
       docNum: docNum,
       docType: docType,
       status: statusKey,
       statusLabel: statusLabel,
       terms: terms,
       subject: clean(raw.subject),
+      showSubject: raw.showSubject !== false,
+      showLogo: raw.showLogo !== false,
       notes: clean(raw.notes),
+      showNotes: raw.showNotes !== false,
       thankYouText: clean(raw.thankYouText),
+      showThankYou: raw.showThankYou !== false,
       legalNotices: clean(raw.legalNotices),
+      showLegalNotices: raw.showLegalNotices !== false,
+      showVat: raw.showVat !== false,
       primaryColor: raw.primaryColor || '#4F46E5',
       secondaryColor: raw.secondaryColor || '#64748B',
       bgColor: raw.bgColor || '#FFFFFF',
       paymentMethods: paymentMethods,
-      showPaymentMethods: paymentMethods.length > 0
+      selectedPaymentMethods: selectedKeys,
+      paymentConfig: pConfig,
+      showPaymentMethods: showPayment && paymentMethods.length > 0,
+      lang: raw.lang || (window.KivoApp && KivoApp.state && KivoApp.state.language) || 'fr'
     };
   },
 
@@ -459,29 +483,31 @@ window.KivoTemplates = {
     const showVat = d.showVat !== false;
     // Filtrer les lignes sans désignation ET sans montant
     const filtered = list.filter(it => {
-      const hasName = it.name && String(it.name).trim().length > 0;
+      const label = it.name || it.description || '';
+      const hasName = String(label).trim().length > 0;
       const hasAmount = Number(it.totalHT || it.total || it.price || 0) > 0;
       return hasName || hasAmount;
     });
     if (filtered.length === 0) {
-      return `<tr><td colspan="5" style="text-align:center;color:${isDark ? '#64748B' : '#94a3b8'};padding:14px;font-size:12px;">Aucun article saisi</td></tr>`;
+      return `<tr><td colspan="5" style="text-align:center;color:${isDark ? '#64748B' : '#94a3b8'};padding:16px;font-size:13.5px;">Aucun article saisi</td></tr>`;
     }
     return filtered.map((it, i) => {
-      const unitStr = it.unit ? `\u00a0<span style="font-size:11px;color:${isDark ? '#94A3B8' : '#64748B'};">${it.unit}</span>` : '';
-      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:11px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const unitStr = it.unit ? `\u00a0<span style="font-size:12px;color:${isDark ? '#94A3B8' : '#64748B'};">${it.unit}</span>` : '';
+      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:12px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
       const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
-      const descHtml = this.cleanDesc(it.name || 'Article sans désignation');
+      const rawDesc = it.name || it.description || 'Article sans désignation';
+      const descHtml = this.cleanDesc(rawDesc);
       const rowBg = isDark ? (i % 2 === 0 ? '#1E222B' : '#181A20') : (i % 2 === 0 ? '#fff' : '#f8fafc');
       const border = `1px solid ${isDark ? '#2D323F' : '#f1f5f9'}`;
       return `
       <tr style="background:${rowBg};page-break-inside:avoid;break-inside:avoid;">
-        <td style="padding:8px 12px;font-size:13px;vertical-align:top;border-bottom:${border};color:${isDark ? '#E2E8F0' : '#1E293B'};white-space:normal;overflow-wrap:anywhere;word-break:break-word;">
+        <td style="padding:10px 12px;font-size:14px;vertical-align:top;border-bottom:${border};color:${isDark ? '#E2E8F0' : '#1E293B'};white-space:normal;overflow-wrap:anywhere;word-break:break-word;">
           <strong>${descHtml}</strong>
         </td>
-        <td style="padding:8px 12px;font-size:13px;text-align:center;vertical-align:top;border-bottom:${border};color:${isDark ? '#94A3B8' : '#64748B'};white-space:nowrap;">${it.quantity}${unitStr}</td>
-        <td style="padding:8px 12px;font-size:13px;text-align:right;vertical-align:top;border-bottom:${border};color:${isDark ? '#E2E8F0' : '#1E293B'};white-space:nowrap;">${this.fmt(it.price, currency)}${discStr}</td>
-        <td style="padding:8px 12px;font-size:13px;text-align:center;vertical-align:top;border-bottom:${border};color:${isDark ? '#94A3B8' : '#64748B'};white-space:nowrap;">${taxStr}</td>
-        <td style="padding:8px 12px;font-size:13px;text-align:right;vertical-align:top;font-weight:700;border-bottom:${border};${accBg ? 'background:' + accBg + ';' : ''}color:${isDark ? '#F5D0B5' : '#0F172A'};white-space:nowrap;">${this.fmt(it.totalHT || it.total, currency)}</td>
+        <td style="padding:10px 12px;font-size:14px;text-align:center;vertical-align:top;border-bottom:${border};color:${isDark ? '#94A3B8' : '#64748B'};white-space:nowrap;">${it.quantity}${unitStr}</td>
+        <td style="padding:10px 12px;font-size:14px;text-align:right;vertical-align:top;border-bottom:${border};color:${isDark ? '#E2E8F0' : '#1E293B'};white-space:nowrap;">${this.fmt(it.price, currency)}${discStr}</td>
+        <td style="padding:10px 12px;font-size:14px;text-align:center;vertical-align:top;border-bottom:${border};color:${isDark ? '#94A3B8' : '#64748B'};white-space:nowrap;">${taxStr}</td>
+        <td style="padding:10px 12px;font-size:14px;text-align:right;vertical-align:top;font-weight:700;border-bottom:${border};${accBg ? 'background:' + accBg + ';' : ''}color:${isDark ? '#F5D0B5' : '#0F172A'};white-space:nowrap;">${this.fmt(it.totalHT || it.total, currency)}</td>
       </tr>`;
     }).join('');
   },
@@ -698,8 +724,8 @@ window.KivoTemplates = {
             <div style="display:flex;align-items:flex-start;gap:16px;">
               ${logo}
               <div>
-                <div style="font-size:15px;font-weight:700;color:${titleColor};">${bizDisplayName}</div>
-                <div style="font-size:12px;font-weight:400;color:${textMuted};line-height:1.5;margin-top:3px;">
+                <div style="font-size:17px;font-weight:700;color:${titleColor};">${bizDisplayName}</div>
+                <div style="font-size:13.5px;font-weight:400;color:${textMuted};line-height:1.5;margin-top:4px;">
                   ${d.biz && d.biz.address ? d.biz.address + '<br>' : ''}
                   ${bizPhoneFmt ? 'Tél. : ' + bizPhoneFmt + '<br>' : ''}
                   ${(d.biz && d.biz.email) ? d.biz.email + '<br>' : ''}
@@ -708,11 +734,11 @@ window.KivoTemplates = {
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:28px;font-weight:700;color:${titleColor};letter-spacing:0.5px;">${lbl}</div>
-              <div style="font-size:16px;font-weight:700;color:${docAccent};margin-top:3px;">${d.docNum}</div>
+              <div style="font-size:30px;font-weight:700;color:${titleColor};letter-spacing:0.5px;">${lbl}</div>
+              <div style="font-size:18px;font-weight:700;color:${docAccent};margin-top:3px;">${d.docNum}</div>
               ${paidBadge ? `<div style="margin-top:3px;">${paidBadge}</div>` : ''}
-              <div style="font-size:12px;font-weight:400;color:${textMuted};margin-top:5px;">${_t('doc_issue_date_label')} <strong style="color:${titleColor};font-weight:700;">${issueDateStr}</strong></div>
-              ${dueDateStr ? `<div style="font-size:12px;font-weight:400;color:${textMuted};">${_t('doc_due_date_label')} <strong style="color:${titleColor};font-weight:700;">${dueDateStr}</strong></div>` : ''}
+              <div style="font-size:13px;font-weight:400;color:${textMuted};margin-top:5px;">${_t('doc_issue_date_label')} <strong style="color:${titleColor};font-weight:700;">${issueDateStr}</strong></div>
+              ${dueDateStr ? `<div style="font-size:13px;font-weight:400;color:${textMuted};">${_t('doc_due_date_label')} <strong style="color:${titleColor};font-weight:700;">${dueDateStr}</strong></div>` : ''}
             </div>
           </div>
           ${subjectHtml}
@@ -724,15 +750,15 @@ window.KivoTemplates = {
       return `
         <div style="text-align:center;margin-bottom:24px;border-bottom:1px solid ${isDark ? '#2D323F' : '#E2E8F0'};padding-bottom:18px;">
           ${logo ? `<div style="margin-bottom:10px;">${logo}</div>` : ''}
-          <div style="font-size:28px;font-weight:700;color:${titleColor};letter-spacing:0.5px;">${lbl}</div>
-          <div style="font-size:16px;font-weight:700;color:${docAccent};margin-top:2px;">${d.docNum}</div>
+          <div style="font-size:30px;font-weight:700;color:${titleColor};letter-spacing:0.5px;">${lbl}</div>
+          <div style="font-size:18px;font-weight:700;color:${docAccent};margin-top:2px;">${d.docNum}</div>
           ${paidBadge ? `<div style="margin:4px 0;">${paidBadge}</div>` : ''}
-          <div style="font-size:15px;font-weight:700;color:${titleColor};margin-top:4px;">${bizDisplayName}</div>
-          <div style="font-size:12px;font-weight:400;color:${textMuted};margin-top:3px;">
+          <div style="font-size:17px;font-weight:700;color:${titleColor};margin-top:4px;">${bizDisplayName}</div>
+          <div style="font-size:13.5px;font-weight:400;color:${textMuted};margin-top:3px;">
             ${[d.biz && d.biz.address, bizPhoneFmt, d.biz && d.biz.email].filter(Boolean).join(' · ')}
             ${bizLegal}
           </div>
-          <div style="font-size:12px;font-weight:400;color:${textMuted};margin-top:5px;">
+          <div style="font-size:13px;font-weight:400;color:${textMuted};margin-top:5px;">
             ${_t('doc_issue_date_label')} <strong style="color:${titleColor};font-weight:700;">${issueDateStr}</strong> ${dueDateStr ? `· ${_t('doc_due_date_label')} <strong style="color:${titleColor};font-weight:700;">${dueDateStr}</strong>` : ''}
           </div>
           ${subjectHtml}
@@ -745,9 +771,9 @@ window.KivoTemplates = {
       <div style="margin-bottom:24px;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;">
           <div>
-            <div style="font-size:28px;font-weight:700;color:${titleColor};letter-spacing:0.5px;margin-bottom:4px;">${lbl}</div>
-            <div style="font-size:15px;font-weight:700;color:${titleColor};">${bizDisplayName}</div>
-            <div style="font-size:12px;font-weight:400;color:${textMuted};line-height:1.5;margin-top:3px;">
+            <div style="font-size:30px;font-weight:700;color:${titleColor};letter-spacing:0.5px;margin-bottom:4px;">${lbl}</div>
+            <div style="font-size:17px;font-weight:700;color:${titleColor};">${bizDisplayName}</div>
+            <div style="font-size:13.5px;font-weight:400;color:${textMuted};line-height:1.5;margin-top:4px;">
               ${d.biz && d.biz.address ? d.biz.address + '<br>' : ''}
               ${bizPhoneFmt ? 'Tél. : ' + bizPhoneFmt + '<br>' : ''}
               ${(d.biz && d.biz.email) ? d.biz.email + '<br>' : ''}
@@ -756,10 +782,10 @@ window.KivoTemplates = {
           </div>
           <div style="text-align:right;">
             ${logo ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px;">${logo}</div>` : ''}
-            <div style="font-size:16px;font-weight:700;color:${docAccent};">${d.docNum}</div>
+            <div style="font-size:18px;font-weight:700;color:${docAccent};">${d.docNum}</div>
             ${paidBadge ? `<div style="margin-top:3px;">${paidBadge}</div>` : ''}
-            <div style="font-size:12px;font-weight:400;color:${textMuted};margin-top:5px;">${_t('doc_issue_date_label')} <strong style="color:${titleColor};font-weight:700;">${issueDateStr}</strong></div>
-            ${dueDateStr ? `<div style="font-size:12px;font-weight:400;color:${textMuted};">${_t('doc_due_date_label')} <strong style="color:${titleColor};font-weight:700;">${dueDateStr}</strong></div>` : ''}
+            <div style="font-size:13px;font-weight:400;color:${textMuted};margin-top:5px;">${_t('doc_issue_date_label')} <strong style="color:${titleColor};font-weight:700;">${issueDateStr}</strong></div>
+            ${dueDateStr ? `<div style="font-size:13px;font-weight:400;color:${textMuted};">${_t('doc_due_date_label')} <strong style="color:${titleColor};font-weight:700;">${dueDateStr}</strong></div>` : ''}
           </div>
         </div>
         ${subjectHtml}
@@ -782,11 +808,11 @@ window.KivoTemplates = {
     if (!hasContact) {
       // Pleine largeur si aucun contact (pas de colonne CONTACT vide et aucun "--")
       return `
-        <div style="margin-bottom:20px;background:${isDark ? '#222631' : '#F8FAFC'};padding:14px 18px;border-radius:8px;border:1px solid ${borderStyle};border-left:3px solid ${secColor};">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_billed_to')}</div>
-          <div style="font-size:14px;font-weight:700;color:${titleColor};margin-top:3px;">${hasClient ? d.client.name : '<span style="font-size:12px;font-weight:400;color:' + textMuted + ';font-style:italic;">' + _t('doc_select_client') + '</span>'}</div>
+        <div style="margin-bottom:22px;background:${isDark ? '#222631' : '#F8FAFC'};padding:15px 18px;border-radius:8px;border:1px solid ${borderStyle};border-left:3px solid ${secColor};">
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_billed_to')}</div>
+          <div style="font-size:15.5px;font-weight:700;color:${titleColor};margin-top:4px;">${hasClient ? d.client.name : '<span style="font-size:13.5px;font-weight:400;color:' + textMuted + ';font-style:italic;">' + _t('doc_select_client') + '</span>'}</div>
           ${(d.client && (d.client.address || taxIdVal)) ? `
-          <div style="font-size:12px;font-weight:400;color:${textMuted};line-height:1.4;margin-top:3px;">
+          <div style="font-size:13.5px;font-weight:400;color:${textMuted};line-height:1.45;margin-top:4px;">
             ${d.client.address ? d.client.address + '<br>' : ''}
             ${taxIdVal ? '<span style="font-weight:600;">N° Fiscal / Registre :</span> ' + taxIdVal : ''}
           </div>` : ''}
@@ -795,19 +821,19 @@ window.KivoTemplates = {
     }
 
     return `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;background:${isDark ? '#222631' : '#F8FAFC'};padding:14px 18px;border-radius:8px;border:1px solid ${borderStyle};border-left:3px solid ${secColor};">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;background:${isDark ? '#222631' : '#F8FAFC'};padding:15px 18px;border-radius:8px;border:1px solid ${borderStyle};border-left:3px solid ${secColor};">
         <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_billed_to')}</div>
-          <div style="font-size:14px;font-weight:700;color:${titleColor};margin-top:3px;">${hasClient ? d.client.name : '<span style="font-size:12px;font-weight:400;color:' + textMuted + ';font-style:italic;">' + _t('doc_select_client') + '</span>'}</div>
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_billed_to')}</div>
+          <div style="font-size:15.5px;font-weight:700;color:${titleColor};margin-top:4px;">${hasClient ? d.client.name : '<span style="font-size:13.5px;font-weight:400;color:' + textMuted + ';font-style:italic;">' + _t('doc_select_client') + '</span>'}</div>
           ${(d.client && (d.client.address || taxIdVal)) ? `
-          <div style="font-size:12px;font-weight:400;color:${textMuted};line-height:1.4;margin-top:3px;">
+          <div style="font-size:13.5px;font-weight:400;color:${textMuted};line-height:1.45;margin-top:4px;">
             ${d.client.address ? d.client.address + '<br>' : ''}
             ${taxIdVal ? '<span style="font-weight:600;">N° Fiscal / Registre :</span> ' + taxIdVal : ''}
           </div>` : ''}
         </div>
         <div style="text-align:right;">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_contact')}</div>
-          <div style="font-size:12px;font-weight:400;color:${textMuted};margin-top:3px;line-height:1.4;">
+          <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:${textMuted};">${_t('doc_contact')}</div>
+          <div style="font-size:13.5px;font-weight:400;color:${textMuted};margin-top:4px;line-height:1.45;">
             ${emailVal ? `<div>${emailVal}</div>` : ''}
             ${phoneVal ? `<div>${phoneVal}</div>` : ''}
           </div>
@@ -1046,25 +1072,25 @@ window.KivoTemplates = {
         <!-- Totals Block -->
         <div style="display:flex;justify-content:flex-end;margin-bottom:18px;">
           <div style="width:300px;">
-            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;font-weight:400;color:${isDark ? '#94A3B8' : '#64748B'};">
+            <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:14px;font-weight:400;color:${isDark ? '#94A3B8' : '#64748B'};">
               <span>${lblSubtotal}</span><strong style="color:${isDark ? '#E2E8F0' : '#0F172A'};font-weight:600;">${this.fmt(d.subtotal, d.currency)}</strong>
             </div>
             ${showDiscount ? `
-              <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;color:#EF4444;">
+              <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:14px;color:#EF4444;">
                 <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
               </div>` : ''}
             ${showVat ? `
-              <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;font-weight:400;color:${isDark ? '#94A3B8' : '#64748B'};">
+              <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:14px;font-weight:400;color:${isDark ? '#94A3B8' : '#64748B'};">
                 <span>${lblTax}</span><strong style="color:${isDark ? '#E2E8F0' : '#0F172A'};font-weight:600;">${this.fmt(d.taxAmount, d.currency)}</strong>
               </div>` : ''}
-            <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700;color:${isDark ? '#F5D0B5' : ac};border-top:2.5px solid ${ac};padding-top:10px;margin-top:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:700;color:${isDark ? '#F5D0B5' : ac};border-top:2.5px solid ${ac};padding-top:10px;margin-top:8px;">
               <span>${lblTotal}</span><span>${this.fmt(d.grandTotal, d.currency)}</span>
             </div>
             ${showDeposit ? `
-              <div style="display:flex;justify-content:space-between;padding:5px 0;color:#059669;font-size:12px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;padding:5px 0;color:#059669;font-size:13px;margin-top:4px;">
                 <span>${d.lblDeposit || 'Acompte déjà versé'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong>
               </div>
-              <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:800;color:#D97706;border-top:1px dashed ${isDark ? '#475569' : '#CBD5E1'};padding-top:6px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:800;color:#D97706;border-top:1px dashed ${isDark ? '#475569' : '#CBD5E1'};padding-top:6px;margin-top:4px;">
                 <span>${d.lblBalance || 'Solde net à payer'}</span><span>${this.fmt(balanceDue, d.currency)}</span>
               </div>` : ''}
           </div>
@@ -1075,23 +1101,23 @@ window.KivoTemplates = {
 
         <!-- Thank-you note -->
         ${(d.showThankYou !== false && d.thankYouText) ? `
-          <div style="text-align:center;font-size:13px;font-weight:700;color:${ac};margin:8px 0 10px 0;letter-spacing:0.02em;">
+          <div style="text-align:center;font-size:13.5px;font-weight:700;color:${ac};margin:8px 0 10px 0;letter-spacing:0.02em;">
             ${d.thankYouText}
           </div>` : ''}
 
         <!-- Footer / Mentions légales -->
         ${d.showLegalNotices !== false ? `
-        <div style="text-align:center;font-size:11px;font-weight:400;color:${isDark ? '#94A3B8' : '#6B7280'};padding-top:10px;border-top:1px solid ${isDark ? '#2D323F' : '#E2E8F0'};line-height:1.6;">
+        <div style="text-align:center;font-size:12px;font-weight:400;color:${isDark ? '#94A3B8' : '#6B7280'};padding-top:10px;border-top:1px solid ${isDark ? '#2D323F' : '#E2E8F0'};line-height:1.6;">
           <div>${[(d.biz && d.biz.name) || (d.biz && d.biz.owner) || 'Mon Entreprise', d.biz && d.biz.address, d.biz && d.biz.phone, d.biz && d.biz.email].filter(Boolean).join(' · ')}</div>
-          ${d.legalNotices ? `<div style="margin-top:4px;font-size:11px;color:${isDark ? '#94A3B8' : '#6B7280'};">${d.legalNotices}</div>` : ''}
+          ${d.legalNotices ? `<div style="margin-top:4px;font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};">${d.legalNotices}</div>` : ''}
           ${(() => {
             const legals = [];
             if (d.biz && d.biz.rccm) legals.push(`RCCM : <strong>${d.biz.rccm}</strong>`);
             if (d.biz && d.biz.niu) legals.push(`NIU : <strong>${d.biz.niu}</strong>`);
             if (legals.length === 0 && d.biz && d.biz.taxId) legals.push(`${this.getLegalLabel(d.biz)} : <strong>${d.biz.taxId}</strong>`);
-            return legals.length > 0 ? `<div style="font-size:11px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
+            return legals.length > 0 ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
           })()}
-          ${(d.client && d.client.taxId) ? `<div style="font-size:11px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>` : ''}
+          ${(d.client && d.client.taxId) ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>` : ''}
         </div>` : ''}
       </div>
     `;
@@ -1269,18 +1295,18 @@ window.KivoTemplates = {
           ${this.renderHeader(d, ac, '#475569')}
           ${this.renderClient(d, '#0F172A', '#475569')}
 
-          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
               <tr style="border-bottom:2px solid ${ac};">
-                <th style="padding:9px 12px;text-align:left;color:#0F172A;font-weight:700;">Description</th>
-                <th style="padding:9px 12px;text-align:center;color:#0F172A;font-weight:700;">Quantité</th>
-                <th style="padding:9px 12px;text-align:right;color:#0F172A;font-weight:700;">Prix Unitaire</th>
-                <th style="padding:9px 12px;text-align:center;color:#0F172A;font-weight:700;">TVA</th>
-                <th style="padding:9px 12px;text-align:right;color:#0F172A;font-weight:700;">Total</th>
+                <th style="padding:10px 12px;text-align:left;color:#0F172A;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 12px;text-align:center;color:#0F172A;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 12px;text-align:right;color:#0F172A;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 12px;text-align:center;color:#0F172A;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 12px;text-align:right;color:#0F172A;font-weight:700;">${d.colTotal || 'Total'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency)}</tbody>
+            <tbody>${this.rows(d.items, d.currency, '', false, d)}</tbody>
           </table>
         </div>
 
@@ -1302,18 +1328,18 @@ window.KivoTemplates = {
           <div style="padding:0 40px;">
             ${this.renderClient(d, '#0F172A', '#64748B')}
 
-            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
               ${this.tableColgroup()}
               <thead>
                 <tr style="background:${ac};color:#FFFFFF;">
-                  <th style="padding:9px 12px;text-align:left;font-weight:700;">Description</th>
-                  <th style="padding:9px 12px;text-align:center;font-weight:700;">Quantité</th>
-                  <th style="padding:9px 12px;text-align:right;font-weight:700;">Prix Unitaire</th>
-                  <th style="padding:9px 12px;text-align:center;font-weight:700;">TVA</th>
-                  <th style="padding:9px 12px;text-align:right;font-weight:700;">Total</th>
+                  <th style="padding:10px 12px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                  <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                  <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                  <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                  <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
                 </tr>
               </thead>
-              <tbody>${this.rows(d.items, d.currency, '#EFF6FF')}</tbody>
+              <tbody>${this.rows(d.items, d.currency, '#EFF6FF', false, d)}</tbody>
             </table>
           </div>
         </div>
@@ -1335,18 +1361,18 @@ window.KivoTemplates = {
           ${this.renderHeader(d, ac, '#6B5C2A')}
           ${this.renderClient(d, '#2D241E', '#6B5C2A')}
 
-          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
               <tr style="border-bottom:2px solid ${ac};color:${ac};">
-                <th style="padding:9px 12px;text-align:left;font-weight:700;">Description</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">Quantité</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Prix Unitaire</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">TVA</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Montant</th>
+                <th style="padding:10px 12px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colTotal || 'Montant'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency, '#FDF9EF')}</tbody>
+            <tbody>${this.rows(d.items, d.currency, '#FDF9EF', false, d)}</tbody>
           </table>
         </div>
 
@@ -1367,18 +1393,18 @@ window.KivoTemplates = {
           ${this.renderHeader(d, ac, '#64748B')}
           ${this.renderClient(d, ac, '#64748B')}
 
-          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
               <tr style="background:${ac};color:#FFFFFF;">
-                <th style="padding:9px 12px;text-align:left;font-weight:700;border-radius:4px 0 0 4px;">Description</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">Quantité</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Prix Unitaire</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">TVA</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;border-radius:0 4px 4px 0;">Total</th>
+                <th style="padding:10px 12px;text-align:left;font-weight:700;border-radius:4px 0 0 4px;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;border-radius:0 4px 4px 0;">${d.colTotal || 'Total'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency, '#F5F3FF')}</tbody>
+            <tbody>${this.rows(d.items, d.currency, '#F5F3FF', false, d)}</tbody>
           </table>
         </div>
 
@@ -1397,18 +1423,18 @@ window.KivoTemplates = {
           ${this.renderHeader(d, ac, '#64748B')}
           ${this.renderClient(d, '#0F172A', '#64748B')}
 
-          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
               <tr style="background:${ac};color:#FFFFFF;">
-                <th style="padding:9px 12px;text-align:left;font-weight:700;">Description</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">Quantité</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Prix Unitaire</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">TVA</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Total</th>
+                <th style="padding:10px 12px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency, '#F0FDFA')}</tbody>
+            <tbody>${this.rows(d.items, d.currency, '#F0FDFA', false, d)}</tbody>
           </table>
         </div>
 
@@ -1430,18 +1456,18 @@ window.KivoTemplates = {
           <div style="padding:0 40px;">
             ${this.renderClient(d, '#111', '#4B5563')}
 
-            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
               ${this.tableColgroup()}
               <thead>
                 <tr style="background:#111;color:#FFFFFF;">
-                  <th style="padding:9px 12px;text-align:left;font-weight:800;">DESCRIPTION</th>
-                  <th style="padding:9px 12px;text-align:center;font-weight:800;">QTÉ</th>
-                  <th style="padding:9px 12px;text-align:right;font-weight:800;">P.U</th>
-                  <th style="padding:9px 12px;text-align:center;font-weight:800;">TVA</th>
-                  <th style="padding:9px 12px;text-align:right;font-weight:800;background:${ac};">TOTAL</th>
+                  <th style="padding:10px 12px;text-align:left;font-weight:800;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 12px;text-align:center;font-weight:800;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 12px;text-align:right;font-weight:800;">${(d.colPrice || 'P.U').toUpperCase()}</th>
+                  <th style="padding:10px 12px;text-align:center;font-weight:800;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 12px;text-align:right;font-weight:800;background:${ac};">${(d.colTotal || 'Total').toUpperCase()}</th>
                 </tr>
               </thead>
-              <tbody>${this.rows(d.items, d.currency, '#FEE2E2')}</tbody>
+              <tbody>${this.rows(d.items, d.currency, '#FEE2E2', false, d)}</tbody>
             </table>
           </div>
         </div>
@@ -1464,18 +1490,18 @@ window.KivoTemplates = {
           <div style="height:8px;background:linear-gradient(90deg,${ac} 0%,#FFFFFF 50%,${sec} 100%);border-radius:2px;margin-bottom:20px;box-shadow:0 3px 10px rgba(0,0,0,0.3);"></div>
           ${this.renderClient(d, '#FFFFFF', '#94A3B8', true)}
 
-          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
+          <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
               <tr style="background:#222631;color:${ac};border-bottom:1.5px solid ${ac};">
-                <th style="padding:9px 12px;text-align:left;font-weight:700;">Description</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">Quantité</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Prix Unitaire</th>
-                <th style="padding:9px 12px;text-align:center;font-weight:700;">TVA</th>
-                <th style="padding:9px 12px;text-align:right;font-weight:700;">Total</th>
+                <th style="padding:10px 12px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency, '#2A221E', true)}</tbody>
+            <tbody>${this.rows(d.items, d.currency, '#2A221E', true, d)}</tbody>
           </table>
         </div>
 
