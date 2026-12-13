@@ -103,8 +103,8 @@ window.KivoApp = {
 
   PLAN_FEATURES: {
     gratuit:  { docsPerMonth: 3,        maxClients: 3,        users: 1, autosave: false, ai: 'soon', allTemplates: false, advancedStyle: false, fullStats: false, team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: false },
-    pro:      { docsPerMonth: Infinity, maxClients: Infinity, users: 1, autosave: true,  ai: 'soon', allTemplates: true,  advancedStyle: true,  fullStats: true,  team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: true },
-    business: { docsPerMonth: Infinity, maxClients: Infinity, users: 5, autosave: true,  ai: 'soon', allTemplates: true,  advancedStyle: true,  fullStats: true,  team: true,  integrations: true,  notificationsEmail: true,  exportCsv: true,  exportExcel: true }
+    pro:      { docsPerMonth: Infinity, maxClients: Infinity, users: 1, autosave: true,  ai: 'soon', allTemplates: false, advancedStyle: true,  fullStats: true,  team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: true },
+    business: { docsPerMonth: Infinity, maxClients: Infinity, users: 5, autosave: true,  ai: 'soon', allTemplates: true,  advancedStyle: true,  fullStats: true,  team: true,  integrations: true,  notificationsEmail: 'soon', exportCsv: true,  exportExcel: true }
   },
 
   getPlan: function () {
@@ -224,9 +224,22 @@ window.KivoApp = {
    * @param {string} [meta]   - templateId si feature === 'template'
    * @returns {boolean}
    */
+  getTemplateTierRequired: function (templateId) {
+    const FREE_TEMPLATES = ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium'];
+    if (FREE_TEMPLATES.includes(templateId)) return 'gratuit';
+    const list = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn)) ? window.KivoTemplates.builtIn : [];
+    const idx = list.findIndex(t => t.id === templateId);
+    if (idx !== -1 && idx < 27) return 'pro';
+    const PRO_FALLBACK = [
+      'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber',
+      'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc'
+    ];
+    if (PRO_FALLBACK.includes(templateId)) return 'pro';
+    return 'business';
+  },
+
   canUse: function (feature, meta) {
     const plan = this.getPlan();
-    const FREE_TEMPLATES = ['minimalist', 'corporate'];
     switch (feature) {
       case 'create_doc':
       case 'new_document':
@@ -241,9 +254,13 @@ window.KivoApp = {
           return (this.state.clients || []).length < limit;
         }
         return true;
-      case 'template':
-        if (plan.features.allTemplates) return true;
-        return FREE_TEMPLATES.includes(meta);
+      case 'template': {
+        if (plan.isBusiness || (plan.features && plan.features.allTemplates)) return true;
+        const req = this.getTemplateTierRequired(meta);
+        if (req === 'gratuit') return true;
+        if (req === 'pro') return !!plan.isPro;
+        return false;
+      }
       case 'customizer':
       case 'advancedStyle':
         return !!plan.features.advancedStyle;
@@ -289,10 +306,21 @@ window.KivoApp = {
         title: 'Limite de 3 clients atteinte',
         desc:  'Le forfait Gratuit permet d\'enregistrer jusqu\'à 3 clients. Passez au forfait Pro pour une gestion illimitée de votre carnet clients.'
       },
-      template: {
-        title: 'Modèle réservé Pro & Business',
-        desc:  `Le modèle « ${meta || 'sélectionné'} » est réservé aux forfaits Pro et Business. Le forfait Gratuit inclut les modèles Minimalist et Corporate.`
-      },
+      template: (() => {
+        const list = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn)) ? window.KivoTemplates.builtIn : [];
+        const found = list.find(t => t.id === meta || t.name === meta);
+        const reqTier = found ? this.getTemplateTierRequired(found.id) : 'pro';
+        if (reqTier === 'business') {
+          return {
+            title: 'Modèle réservé au forfait Business',
+            desc: `Le modèle « ${meta || 'sélectionné'} » est inclus dans le forfait Business (37 modèles complets). Gratuit : 7 modèles · Pro : 27 modèles.`
+          };
+        }
+        return {
+          title: 'Modèle réservé Pro & Business',
+          desc: `Le modèle « ${meta || 'sélectionné'} » nécessite Pro (27 modèles) ou Business (37 modèles). Le forfait Gratuit inclut 7 modèles.`
+        };
+      })(),
       customizer: {
         title: 'Personnalisation avancée — Pro & Business',
         desc:  'La sauvegarde de modèles personnalisés est réservée aux forfaits Pro et Business.'
@@ -320,6 +348,10 @@ window.KivoApp = {
       analyticsWhatsApp: {
         title: 'Résumé WhatsApp — Pro & Business',
         desc:  "Le partage instantané du résumé financier mensuel sur WhatsApp est réservé aux forfaits Pro et Business."
+      },
+      notificationsEmail: {
+        title: 'Notifications & Alertes — Bientôt disponible',
+        desc:  'Les alertes automatiques par email et WhatsApp sont en cours de déploiement et seront incluses automatiquement dans le forfait Business.'
       }
     };
     const msg = MSGS[feature] || { title: 'Fonctionnalité réservée', desc: 'Cette fonctionnalité est disponible dans un forfait supérieur.' };
@@ -328,26 +360,52 @@ window.KivoApp = {
     this.openModal('modal-upgrade-prompt');
   },
 
-  /** Alternative EXPLICITE au paiement en ligne : support WhatsApp (jamais automatique) */
-  requestAdditionalSeatWhatsApp: function () {
-    const biz   = (this.state && this.state.business) || {};
-    const owner = biz.owner || biz.name || 'Client Business';
-    const email = (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '') || biz.email || '';
-    const extra = Math.max(0, parseInt(biz.extraSeats || 0, 10) || 0);
-    const msg   = encodeURIComponent(`Bonjour KIVO MATIQUE ! Je suis ${owner} (${email}), abonné au forfait Business. Je souhaite ajouter un siège supplémentaire (+1 500 FCFA/mois)${extra > 0 ? ` — j'ai déjà ${extra} siège(s) supplémentaire(s)` : ''}. Pouvez-vous m'aider ?`);
-    window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
-  },
+  SUPPORT_EMAIL: 'kivomatique@gmail.com',
 
-  /**
-   * Alternative EXPLICITE au paiement en ligne (jamais automatique) :
-   * l'utilisateur choisit volontairement de contacter le support sur WhatsApp.
-   */
-  contactSupportWhatsApp: function () {
+  contactSupportEmail: function (subject, extraBody) {
     const biz   = (this.state && this.state.business) || {};
     const owner = biz.owner || biz.name || '';
     const email = (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '') || biz.email || '';
-    const msg   = encodeURIComponent(`Bonjour KIVO MATIQUE ! Je souhaite souscrire à un forfait.${owner ? ` Je suis ${owner}.` : ''}${email ? ` Mon compte : ${email}.` : ''}`);
-    window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
+    const subj  = encodeURIComponent(subject || 'Support KIVO MATIQUE');
+    const lines = [
+      'Bonjour l\'équipe KIVO MATIQUE,',
+      extraBody || '',
+      owner ? `Nom / Entreprise : ${owner}` : '',
+      email ? `Compte : ${email}` : ''
+    ].filter(Boolean).join('\n');
+    const url = `mailto:${this.SUPPORT_EMAIL}?subject=${subj}&body=${encodeURIComponent(lines)}`;
+    window.location.href = url;
+    this.showToast(`Support disponible par email : ${this.SUPPORT_EMAIL}`, 'info', 6000);
+  },
+
+  copySupportEmail: function () {
+    const email = this.SUPPORT_EMAIL;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(email).then(() => {
+        this.showToast(`Email support copié : ${email}`, 'success');
+      }).catch(() => {
+        this.showToast(`Email support : ${email}`, 'info');
+      });
+    } else {
+      this.showToast(`Email support : ${email}`, 'info');
+    }
+  },
+
+  /** Support siège supplémentaire : contact email officiel (WhatsApp Pro bientôt disponible) */
+  requestAdditionalSeatWhatsApp: function () {
+    const extra = Math.max(0, parseInt((this.state && this.state.business && this.state.business.extraSeats) || 0, 10) || 0);
+    this.contactSupportEmail(
+      'KIVO MATIQUE — Siège supplémentaire Business',
+      `Je souhaite ajouter un siège supplémentaire (+1 500 FCFA/mois)${extra > 0 ? ` — sièges supplémentaires actuels : ${extra}` : ''}.`
+    );
+  },
+
+  /** Support abonnement : redirection email officiel (WhatsApp Pro bientôt disponible) */
+  contactSupportWhatsApp: function () {
+    this.contactSupportEmail(
+      'KIVO MATIQUE — Aide abonnement / paiement',
+      'J\'ai besoin d\'assistance concernant mon abonnement ou paiement en ligne.'
+    );
   },
 
   /** Affiche un message dans la modale d'ajout de siège (toujours visible) + toast. */
@@ -6365,7 +6423,8 @@ window.KivoApp = {
       const currentVal = selectEl.value;
       selectEl.innerHTML = window.KivoTemplates.builtIn.map(function(t) {
         const locked = !self.canUse('template', t.id);
-        return `<option value="${t.id}">${t.name}${locked ? ' (PRO)' : ''}</option>`;
+        const reqBadge = self.getTemplateTierRequired(t.id) === 'business' ? 'BUSINESS' : 'PRO';
+        return `<option value="${t.id}">${t.name}${locked ? ` (${reqBadge})` : ''}</option>`;
       }).join('');
       // Ne jamais écraser le modèle déjà choisi pour le document en cours.
       // Le verrouillage d'un modèle ne concerne que la création d'un nouveau
@@ -6382,15 +6441,18 @@ window.KivoApp = {
 
     gallery.innerHTML = window.KivoTemplates.builtIn.map((t) => {
       const isLocked = !this.canUse('template', t.id);
+      const reqTier = this.getTemplateTierRequired(t.id);
+      const lockBadgeLabel = reqTier === 'business' ? 'BUSINESS' : 'PRO';
+      const lockBadgeBg = reqTier === 'business' ? '#0F172A' : '#4F46E5';
       return `
-        <div class="kivo-template-card ${isLocked ? 'template-locked' : ''}" data-template="${t.id}" style="cursor:pointer; position:relative;" onclick="${isLocked ? `KivoApp.promptProTemplate('${t.name}')` : `KivoApp.startTemplateDocument('${docType}', '${t.id}')`}">
+        <div class="kivo-template-card ${isLocked ? 'template-locked' : ''}" data-template="${t.id}" style="cursor:pointer; position:relative;" onclick="${isLocked ? `KivoApp.showUpgradePrompt('template', '${t.name}')` : `KivoApp.startTemplateDocument('${docType}', '${t.id}')`}">
           ${isLocked ? `
-            <div style="position:absolute; top:8px; right:8px; z-index:5; background:#4F46E5; color:white; font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:12px; display:inline-flex; align-items:center; gap:3px;">
+            <div style="position:absolute; top:8px; right:8px; z-index:5; background:${lockBadgeBg}; color:white; font-size:0.68rem; font-weight:700; padding:2px 8px; border-radius:12px; display:inline-flex; align-items:center; gap:3px;">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              PRO
+              ${lockBadgeLabel}
             </div>
           ` : ''}
-          <div class="kivo-template-card-preview" style="height: 255px; padding: 0.85rem 0.75rem 0 0.75rem; ${isLocked ? 'opacity:0.65; filter:grayscale(30%);' : ''}">
+          <div class="kivo-template-card-preview" style="height: 295px; padding: 1rem; ${isLocked ? 'opacity:0.72; filter:grayscale(25%);' : ''}">
             ${window.KivoTemplates.miniPreview(t.id)}
           </div>
           <div class="kivo-template-card-body" style="padding: 1rem;">
@@ -6410,7 +6472,7 @@ window.KivoApp = {
       } else {
         cGallery.innerHTML = customs.map((t, idx) => `
           <div class="kivo-template-card" style="cursor:pointer; position:relative;" onclick="KivoApp.startTemplateDocument('${docType}', '${t.id}', true)">
-            <div class="kivo-template-card-preview" style="height: 255px; padding: 0.85rem 0.75rem 0 0.75rem;">
+            <div class="kivo-template-card-preview" style="height: 295px; padding: 1rem;">
               ${window.KivoTemplates.miniPreview(t.baseTemplateId || t.id, t.primaryColor, t.secondaryColor, t.bgColor)}
             </div>
             <div class="kivo-template-card-body" style="padding: 1rem;">
@@ -8182,12 +8244,16 @@ window.KivoApp = {
       container.innerHTML = KivoTemplates.builtIn.map(tmpl => {
         const isActive  = tmpl.id === currentTmpl;
         const isLocked  = !this.canUse('template', tmpl.id);
+        const reqTier   = this.getTemplateTierRequired(tmpl.id);
+        const lockLabel = reqTier === 'business' ? 'BUSINESS' : 'PRO';
+        const lockBg    = reqTier === 'business' ? '#0F172A' : '#4F46E5';
+        const ctaText   = isActive ? 'Modèle actif' : isLocked ? (reqTier === 'business' ? 'Passer à Business' : 'Passer à Pro') : 'Utiliser ce modèle';
         return `
           <div class="kivo-template-card ${isActive ? 'active-card' : ''} ${isLocked ? 'template-locked' : ''}" data-template="${tmpl.id}" style="position:relative;">
             ${isLocked ? `
-              <div style="position:absolute;top:8px;right:8px;z-index:5;background:#4F46E5;color:white;font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:12px;display:inline-flex;align-items:center;gap:3px;">
+              <div style="position:absolute;top:8px;right:8px;z-index:5;background:${lockBg};color:white;font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:12px;display:inline-flex;align-items:center;gap:3px;">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                PRO
+                ${lockLabel}
               </div>` : ''}
             <div class="kivo-template-card-preview" style="${isLocked ? 'opacity:0.72;filter:grayscale(25%);' : ''}" onclick="KivoApp.openTemplateFullPreview('${tmpl.id}')" title="Cliquer pour agrandir la facture complète">
               ${KivoTemplates.miniPreview(tmpl.id)}
@@ -8199,8 +8265,8 @@ window.KivoApp = {
             <div class="kivo-template-card-body">
               <h3 class="kivo-template-card-title">${tmpl.name}</h3>
               <p class="kivo-template-card-desc">${tmpl.desc}</p>
-              <button class="kivo-template-card-btn ${isActive ? 'active-template-btn' : ''}" onclick="${isLocked ? `KivoApp.promptProTemplate('${tmpl.name}')` : `KivoApp.useTemplate('${tmpl.id}')`}">
-                ${isActive ? 'Modèle actif' : isLocked ? 'Passer à Pro' : 'Utiliser ce modèle'}
+              <button class="kivo-template-card-btn ${isActive ? 'active-template-btn' : ''}" onclick="${isLocked ? `KivoApp.showUpgradePrompt('template', '${tmpl.name}')` : `KivoApp.useTemplate('${tmpl.id}')`}">
+                ${ctaText}
               </button>
             </div>
           </div>
@@ -8394,11 +8460,12 @@ window.KivoApp = {
     bodyEl.innerHTML = `<div style="width:794px;min-height:1123px;background:${sample.bgColor || '#fff'};box-shadow:0 20px 50px rgba(0,0,0,0.22);border-radius:4px;overflow:hidden;flex-shrink:0;">${fullHtml}</div>`;
 
     if (useBtn) {
-      useBtn.textContent = isLocked ? 'Passer à Pro pour utiliser' : 'Utiliser ce modèle';
+      const reqTier = this.getTemplateTierRequired(templateId);
+      useBtn.textContent = isLocked ? (reqTier === 'business' ? 'Passer à Business pour utiliser' : 'Passer à Pro pour utiliser') : 'Utiliser ce modèle';
       useBtn.onclick = () => {
         this.closeModal('modal-template-full-preview');
         if (isLocked) {
-          this.promptProTemplate(tmplObj ? tmplObj.name : templateId);
+          this.showUpgradePrompt('template', tmplObj ? tmplObj.name : templateId);
         } else {
           this.useTemplate(templateId);
         }
@@ -13171,6 +13238,9 @@ window.KivoApp = {
     const headerPlanText = document.getElementById('profile-header-plan-text');
     if (headerPlanText) headerPlanText.textContent = `Forfait ${plan.name.toUpperCase()}`;
 
+    // Adapter l'onglet Notifications au forfait actif (jamais demander Business à un compte Business)
+    this._updateNotificationsCardForPlan(plan);
+
     // Sauvegarder l'état initial des champs pour le dirty state et l'annulation
     this._snapshotSettingsState();
 
@@ -13504,7 +13574,8 @@ window.KivoApp = {
       'security': { id: 'card-profile-security', slug: 'securite', key: 'security' },
       'securite': { id: 'card-profile-security', slug: 'securite', key: 'security' },
       'plan': { id: 'card-profile-plan', slug: 'forfait', key: 'plan' },
-      'forfait': { id: 'card-profile-plan', slug: 'forfait', key: 'plan' }
+      'forfait': { id: 'card-profile-plan', slug: 'forfait', key: 'plan' },
+      'support': { id: 'card-profile-support', slug: 'support', key: 'support' }
     };
 
     const target = (tabKey && tabMap[tabKey.toLowerCase()]) || tabMap['identity'];
@@ -13536,6 +13607,8 @@ window.KivoApp = {
       }, 20);
       if (target.key === 'plan') {
         this.renderProfilePlanSection();
+      } else if (target.key === 'notifications') {
+        this._updateNotificationsCardForPlan(this.getPlan());
       }
     }
 
@@ -16782,11 +16855,60 @@ window.KivoApp = {
   },
 
   /**
-   * Opens WhatsApp to contact enterprise support
+   * Adapte le bandeau Notifications du profil selon le forfait (évite de réclamer Business à un abonné Business)
+   */
+  _updateNotificationsCardForPlan: function (plan) {
+    const p = plan || this.getPlan();
+    const badge = document.getElementById('profile-notifications-badge');
+    const desc = document.getElementById('profile-notifications-desc');
+    const banner = document.getElementById('profile-notifications-upsell-banner');
+    const upTitle = document.getElementById('profile-notifications-upsell-title');
+    const upDesc = document.getElementById('profile-notifications-upsell-desc');
+    const upBtn = document.getElementById('profile-notifications-upsell-btn');
+
+    if (p && p.isBusiness) {
+      if (badge) badge.textContent = 'Inclus Business · Bientôt disponible';
+      if (desc) desc.textContent = 'Alertes automatiques par email et WhatsApp — bientôt activées sur votre forfait Business.';
+      if (banner) {
+        banner.style.background = '#ECFDF5';
+        banner.style.borderColor = '#A7F3D0';
+      }
+      if (upTitle) {
+        upTitle.style.color = '#065F46';
+        upTitle.textContent = 'Inclus dans votre forfait Business — Bientôt disponible';
+      }
+      if (upDesc) {
+        upDesc.style.color = '#047857';
+        upDesc.textContent = 'Votre abonnement Business inclut déjà ces notifications dès leur lancement prochain, sans surcoût.';
+      }
+      if (upBtn) upBtn.style.display = 'none';
+    } else {
+      if (badge) badge.textContent = 'Bientôt disponible';
+      if (desc) desc.textContent = 'Alertes d\'envoi et de relance automatique — bientôt disponibles sur KIVO MATIQUE.';
+      if (banner) {
+        banner.style.background = '#FAF5FF';
+        banner.style.borderColor = '#E9D5FF';
+      }
+      if (upTitle) {
+        upTitle.style.color = '#6D28D9';
+        upTitle.textContent = 'Bientôt disponible — Inclus avec le forfait Business';
+      }
+      if (upDesc) {
+        upDesc.style.color = '#7E22CE';
+        upDesc.textContent = 'Les notifications automatiques par email & WhatsApp sont en cours de finalisation.';
+      }
+      if (upBtn) upBtn.style.display = this.isTeamMember() ? 'none' : 'inline-block';
+    }
+  },
+
+  /**
+   * Enterprise / custom support via email officiel (WhatsApp Pro bientôt disponible)
    */
   contactEnterpriseSupport: function () {
-    const msg = encodeURIComponent("Bonjour, je suis intéressé par l'offre Enterprise KIVO MATIQUE. Pouvez-vous me contacter ?");
-    window.open(`https://wa.me/242068286376?text=${msg}`, '_blank');
+    this.contactSupportEmail(
+      'KIVO MATIQUE — Demande offre Enterprise',
+      'Je suis intéressé(e) par une offre Enterprise sur mesure KIVO MATIQUE.'
+    );
   },
 
   /**

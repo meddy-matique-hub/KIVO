@@ -1684,8 +1684,8 @@ window.KivoTemplates = {
   miniPreview: function (id, customPrimary, customSecondary, customBg) {
     const sample = this.getPreviewSample(id, customPrimary, customSecondary, customBg);
     const fullHtml = this.render(id, sample);
-    return `<div class="tmpl-mini-wrap" style="background:${sample.bgColor || '#fff'};width:206px;height:262px;position:relative;overflow:hidden;box-shadow:0 12px 26px -4px rgba(0,0,0,0.22);box-sizing:border-box;">
-      <div style="width:794px;height:1123px;min-height:1123px;transform:scale(0.2594);transform-origin:top left;pointer-events:none;overflow:hidden;">
+    return `<div class="tmpl-mini-wrap" style="background:${sample.bgColor || '#fff'};width:186px;height:263px;position:relative;overflow:hidden;border-radius:6px;box-shadow:0 12px 26px -4px rgba(15,23,42,0.22);box-sizing:border-box;">
+      <div style="width:794px;height:1123px;min-height:1123px;transform:scale(0.2342);transform-origin:top left;pointer-events:none;overflow:hidden;">
         ${fullHtml}
       </div>
     </div>`;
