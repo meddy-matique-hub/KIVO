@@ -195,7 +195,6 @@ module.exports = async function handler(req, res) {
     const session = await createCheckoutSession({
       amount: price.amountStr,
       currency: price.currency,
-      country: 'CG',
       customer_email: userEmail,
       customer_name: customerName,
       description,

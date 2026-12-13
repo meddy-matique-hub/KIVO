@@ -151,7 +151,7 @@ function isEmailInRollout(email) {
 
 /**
  * Indique si SasPay peut réellement encaisser pour cet utilisateur.
- * Le motif est renvoyé sans secret pour faciliter le diagnostic côté client.
+ * Le paiement hébergé (Mobile Money et carte bancaire) est ouvert à tous les pays.
  */
 function getSasPayStatus(email, country) {
   const keyInfo = getApiKeyInfo(process.env.SASPAY_API_KEY);
@@ -160,9 +160,6 @@ function getSasPayStatus(email, country) {
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { enabled: false, reason: 'SUPABASE_SERVICE_ROLE_KEY_MISSING', keyInfo };
-  }
-  if (!isCountryCongo(country)) {
-    return { enabled: false, reason: 'COUNTRY_NOT_SUPPORTED', keyInfo };
   }
   if (!isEmailInRollout(email)) {
     return { enabled: false, reason: 'EMAIL_NOT_ALLOWED', keyInfo };
