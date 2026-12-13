@@ -443,14 +443,27 @@ window.KivoTemplates = {
 
   // ── Colgroup HTML (colonnes fixes pour table-layout:fixed) ────────────
   tableColgroup: function () {
-    // Ordre colonnes : Description (flex), Quantité 70px, Prix 120px, TVA 70px, Total 130px
+    // Ordre colonnes : Description (flex), Quantité 88px, Prix 128px, TVA 68px, Total 132px
     return `<colgroup>
       <col style="width:auto;min-width:120px;">
-      <col style="width:70px;">
-      <col style="width:120px;">
-      <col style="width:70px;">
-      <col style="width:130px;">
+      <col style="width:88px;">
+      <col style="width:128px;">
+      <col style="width:68px;">
+      <col style="width:132px;">
     </colgroup>`;
+  },
+
+  isHexDark: function (hex) {
+    const cleanHex = String(hex || '').replace('#', '').trim();
+    if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(cleanHex)) return false;
+    const full = cleanHex.length === 3
+      ? cleanHex.split('').map(c => c + c).join('')
+      : cleanHex;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum < 0.55;
   },
 
   // ── Nettoyage description multilignes ─────────────────────────────────
@@ -697,8 +710,8 @@ window.KivoTemplates = {
     const showLogo = d.showLogo !== false;
     const logo = showLogo ? this.logoHtml(d.biz, 70, 'square', isDark) : '';
     const bizDisplayName = (d.biz && d.biz.name) ? d.biz.name : ((d.biz && d.biz.owner) || 'Mon Entreprise');
-    const textMuted = isDark ? '#94A3B8' : '#6B7280';
-    const docAccent = d.primaryColor || (isDark ? '#F5D0B5' : '#4F46E5');
+    const textMuted = subtitleColor || (isDark ? '#94A3B8' : '#6B7280');
+    const docAccent = isDark ? (d.primaryColor || '#F5D0B5') : (subtitleColor && String(subtitleColor).includes('255') ? '#FFFFFF' : (d.primaryColor || '#4F46E5'));
     const bizLegal = (d.biz && d.biz.legal) ? `<div style="font-size:11px;color:${textMuted};margin-top:2px;">${d.biz.legal}</div>` : '';
     const subjectHtml = (d.showSubject !== false && d.subject && d.subject.trim())
       ? `<div style="margin-top:10px;font-size:13px;font-weight:700;color:${titleColor};background:${isDark ? '#232733' : '#F1F5F9'};padding:4px 10px;border-radius:4px;display:inline-block;"><span style="color:${textMuted};font-weight:500;">Objet :</span> ${d.subject.trim()}</div>`
@@ -1323,7 +1336,7 @@ window.KivoTemplates = {
       <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:#1E293B;position:relative;">
         <div>
           <div style="background:${ac};padding:22px 40px;color:#FFFFFF;margin-bottom:22px;">
-            ${this.renderHeader(d, '#FFFFFF', 'rgba(255,255,255,0.75)')}
+            ${this.renderHeader(d, '#FFFFFF', 'rgba(255,255,255,0.9)')}
           </div>
           <div style="padding:0 40px;">
             ${this.renderClient(d, '#0F172A', '#64748B')}
@@ -1451,20 +1464,20 @@ window.KivoTemplates = {
       <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:#111;position:relative;">
         <div>
           <div style="background:#111;padding:20px 40px;color:#FFFFFF;margin-bottom:22px;">
-            ${this.renderHeader(d, '#FFFFFF', '#9CA3AF')}
+            ${this.renderHeader(d, '#FFFFFF', '#E2E8F0')}
           </div>
           <div style="padding:0 40px;">
             ${this.renderClient(d, '#111', '#4B5563')}
 
-            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
+            <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13px;table-layout:fixed;">
               ${this.tableColgroup()}
               <thead>
                 <tr style="background:#111;color:#FFFFFF;">
-                  <th style="padding:10px 12px;text-align:left;font-weight:800;">${(d.colDesc || 'Description').toUpperCase()}</th>
-                  <th style="padding:10px 12px;text-align:center;font-weight:800;">${(d.colQty || 'Qté').toUpperCase()}</th>
-                  <th style="padding:10px 12px;text-align:right;font-weight:800;">${(d.colPrice || 'P.U').toUpperCase()}</th>
-                  <th style="padding:10px 12px;text-align:center;font-weight:800;">${(d.colTax || 'TVA').toUpperCase()}</th>
-                  <th style="padding:10px 12px;text-align:right;font-weight:800;background:${ac};">${(d.colTotal || 'Total').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:800;font-size:12.5px;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:center;font-weight:800;font-size:12.5px;white-space:nowrap;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:800;font-size:12.5px;white-space:nowrap;">${(d.colPrice || 'P.U').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:center;font-weight:800;font-size:12.5px;white-space:nowrap;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:800;font-size:12.5px;white-space:nowrap;background:${ac};">${(d.colTotal || 'Total').toUpperCase()}</th>
                 </tr>
               </thead>
               <tbody>${this.rows(d.items, d.currency, '#FEE2E2', false, d)}</tbody>
@@ -1479,21 +1492,27 @@ window.KivoTemplates = {
     `;
   },
 
-  // 7. PREMIUM (Copper Metallic & Dark Matte)
+  // 7. PREMIUM (Copper Metallic & Configurable Dark/Light)
   renderPremium: function (d) {
     const ac = d.primaryColor || '#D49B7A';
     const sec = d.secondaryColor || '#B87352';
+    const bg = d.bgColor || '#181A20';
+    const isDarkBg = this.isHexDark(bg);
+    const titleCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const subCol = isDarkBg ? '#CBD5E1' : '#64748B';
+    const theadBg = isDarkBg ? '#222631' : '#F8FAFC';
+    const theadText = isDarkBg ? ac : '#0F172A';
     return `
-      <div class="kivo-invoice-sheet" style="background:#181A20;font-family:Inter,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:32px 40px;color:#F1F5F9;position:relative;">
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:32px 40px;color:${isDarkBg ? '#F1F5F9' : '#1E293B'};position:relative;">
         <div>
-          ${this.renderHeader(d, ac, '#94A3B8', true)}
-          <div style="height:8px;background:linear-gradient(90deg,${ac} 0%,#FFFFFF 50%,${sec} 100%);border-radius:2px;margin-bottom:20px;box-shadow:0 3px 10px rgba(0,0,0,0.3);"></div>
-          ${this.renderClient(d, '#FFFFFF', '#94A3B8', true)}
+          ${this.renderHeader(d, isDarkBg ? ac : titleCol, subCol, isDarkBg)}
+          <div style="height:6px;background:linear-gradient(90deg,${ac} 0%,${isDarkBg ? '#FFFFFF' : sec} 50%,${sec} 100%);border-radius:2px;margin-bottom:20px;box-shadow:0 2px 8px rgba(0,0,0,0.12);"></div>
+          ${this.renderClient(d, titleCol, subCol, isDarkBg)}
 
           <table style="width:100%;border-collapse:collapse;margin-bottom:20px;font-size:13.5px;table-layout:fixed;">
             ${this.tableColgroup()}
             <thead>
-              <tr style="background:#222631;color:${ac};border-bottom:1.5px solid ${ac};">
+              <tr style="background:${theadBg};color:${theadText};border-bottom:1.5px solid ${ac};">
                 <th style="padding:10px 12px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
                 <th style="padding:10px 12px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
                 <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
@@ -1501,11 +1520,11 @@ window.KivoTemplates = {
                 <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
               </tr>
             </thead>
-            <tbody>${this.rows(d.items, d.currency, '#2A221E', true, d)}</tbody>
+            <tbody>${this.rows(d.items, d.currency, isDarkBg ? '#2A221E' : '#F8FAFC', isDarkBg, d)}</tbody>
           </table>
         </div>
 
-        ${this.renderBottom(d, ac, true)}
+        ${this.renderBottom(d, ac, isDarkBg)}
       </div>
     `;
   },

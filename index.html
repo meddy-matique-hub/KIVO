@@ -2873,8 +2873,8 @@
                   style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem;">
                   <h3 style="font-size: 1rem; font-weight: 700; color: #0F172A; margin: 0;">Moyens de paiement acceptés
                   </h3>
-                  <a href="#settings/paiements"
-                    onclick="KivoApp.navigate('settings'); KivoApp.switchProfileTab('payments'); return false;"
+                  <a href="#settings/paiements" id="builder-manage-pm-link"
+                    onclick="KivoApp._settingsPendingSubTab = 'payments'; KivoApp.navigate('settings'); return false;"
                     style="font-size: 0.78rem; color: #4F46E5; font-weight: 600; text-decoration: none;">Gérer les
                     moyens de paiement →</a>
                 </div>
@@ -2951,8 +2951,8 @@
                         <select id="builder-discount-type"
                           style="padding: 0.5rem; border-radius: 6px; border: 1px solid #CBD5E1; font-size: 0.85rem; background: #FFF;"
                           onchange="KivoApp.recalculateBuilderTotals()">
+                          <option value="percent" selected>Pourcentage (%)</option>
                           <option value="amount">Montant fixe</option>
-                          <option value="percent">Pourcentage (%)</option>
                         </select>
                       </div>
                     </div>
@@ -3103,20 +3103,7 @@
                     </div>
 
                     <div id="builder-payment-methods-box">
-                      <div id="builder-payment-methods-list"
-                        style="display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.65rem;">
-                        <!-- Dynamic checkboxes rendered by KivoApp.renderBuilderPaymentCheckboxes() -->
-                      </div>
-
-                      <div id="builder-payment-methods-empty-hint"
-                        style="display:none; font-size: 0.78rem; color: #D97706; background: #FEF3C7; padding: 8px 10px; border-radius: 6px; margin-bottom: 0.5rem;">
-                        Aucun moyen de paiement actif dans vos paramètres. <a href="#settings"
-                          onclick="KivoApp.navigate('settings')"
-                          style="color: #B45309; font-weight: 600; text-decoration: underline;">Configurer dans les
-                          Paramètres</a>
-                      </div>
-
-                      <div style="border-top: 1px dashed #E2E8F0; padding-top: 0.5rem;">
+                      <div>
                         <label
                           style="font-size: 0.72rem; color: #64748B; display: block; margin-bottom: 0.25rem;">Consignes
                           de paiement complémentaires <span style="font-weight:400;">(optionnel)</span></label>
@@ -3469,7 +3456,7 @@
               <!-- Payment instructions & terms -->
               <div
                 style="border-top: 1px solid var(--border-color); padding-top: 1.5rem; font-size: 0.85rem; color: var(--text-secondary);">
-                <p><strong>Conditions :</strong> <span id="pub-terms">Paiement à réception.</span></p>
+                <p><strong>Conditions :</strong> <span id="pub-terms">—</span></p>
                 <p style="margin-top: 0.25rem;"><strong>Notes :</strong> <span id="pub-notes">Merci pour votre
                     confiance.</span></p>
               </div>

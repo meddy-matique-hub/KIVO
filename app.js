@@ -3009,6 +3009,18 @@ window.KivoApp = {
         // Reset mobile tab to "form" view each time builder is opened
         this.switchBuilderMobileTab('form');
         this.populateBuilderCatalogDropdown();
+        {
+          const pmBox = document.getElementById('builder-pm-checkboxes-container');
+          if (pmBox && pmBox.children.length === 0 && typeof this.renderBuilderPaymentMethodsSelection === 'function') {
+            this.renderBuilderPaymentMethodsSelection([]);
+          }
+          const chkDisc = document.getElementById('builder-toggle-discount');
+          const rowDisc = document.getElementById('builder-discount-inputs-row');
+          if (chkDisc && rowDisc) rowDisc.style.display = chkDisc.checked ? 'flex' : 'none';
+          const chkDep = document.getElementById('builder-toggle-deposit');
+          const rowDep = document.getElementById('builder-deposit-inputs-row');
+          if (chkDep && rowDep) rowDep.style.display = chkDep.checked ? 'flex' : 'none';
+        }
         this.updateLiveInvoicePreview();
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(() => this._resizeLivePreviewSheet());
@@ -5204,7 +5216,7 @@ window.KivoApp = {
     const chkDiscount = document.getElementById('builder-toggle-discount');
     const showDiscount = chkDiscount ? chkDiscount.checked : false;
     const discountVal = parseFloat(document.getElementById('builder-discount-value')?.value) || 0;
-    const discountType = document.getElementById('builder-discount-type')?.value || 'amount';
+    const discountType = document.getElementById('builder-discount-type')?.value || 'percent';
     let globalDiscount = 0;
     if (showDiscount && discountVal > 0) {
       if (discountType === 'percent') {
@@ -5316,7 +5328,7 @@ window.KivoApp = {
           previewContainer.innerHTML = renderedHtml;
           previewContainer.style.padding = '0';
           previewContainer.style.overflow = 'hidden';
-          previewContainer.style.background = (templateId === 'premium') ? '#181A20' : '#FFFFFF';
+          previewContainer.style.background = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
           this._resizeLivePreviewSheet(previewContainer);
         }
         const pubArea = document.getElementById('public-doc-printable-area');
@@ -5324,7 +5336,7 @@ window.KivoApp = {
           pubArea.innerHTML = renderedHtml;
           pubArea.style.padding = '0';
           pubArea.style.overflow = 'hidden';
-          pubArea.style.background = (templateId === 'premium') ? '#181A20' : '#FFFFFF';
+          pubArea.style.background = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
         }
         this.triggerBuilderAutoSave();
         return;
@@ -5679,12 +5691,19 @@ window.KivoApp = {
     const checkChecked = isSelected('check');
     const cardChecked = isSelected('card');
 
+    const isBankCfg = !!(bDetails.active || bDetails.bankName || bDetails.iban || bDetails.accountNumber);
+    const isMomoCfg = !!(bDetails.mobileMoney && (bDetails.mobileMoney.active || bDetails.mobileMoney.phone));
+    const isCashCfg = !!(bDetails.cash && bDetails.cash.active);
+    const isCheckCfg = !!(bDetails.check && (bDetails.check.active || bDetails.check.payable));
+    const isCardCfg = !!(bDetails.card && (bDetails.card.active || bDetails.card.paymentLink));
+    const cfgBadge = '<span style="margin-left:auto;font-size:0.7rem;font-weight:600;padding:2px 8px;border-radius:999px;background:#ECFDF5;color:#047857;">Configuré</span>';
+
     container.innerHTML = `
       <!-- 1. Virement bancaire -->
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="bank" ${bankChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>Virement bancaire</span>
+          <span>Virement bancaire</span>${isBankCfg ? cfgBadge : ''}
         </label>
         <div id="builder-pm-details-bank" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${bankChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.65rem;">
@@ -5712,7 +5731,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="momo" ${momoChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>Mobile Money</span>
+          <span>Mobile Money</span>${isMomoCfg ? cfgBadge : ''}
         </label>
         <div id="builder-pm-details-momo" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${momoChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.65rem;">
@@ -5742,7 +5761,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="cash" ${cashChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>Espèces (Cash)</span>
+          <span>Espèces (Cash)</span>${isCashCfg ? cfgBadge : ''}
         </label>
         <div id="builder-pm-details-cash" style="margin-top:0.5rem; padding-top:0.5rem; border-top:1px dashed #E2E8F0; display:${cashChecked ? 'block' : 'none'}; font-size:0.8rem; color:#64748B; font-style:italic;">
           Ce mode sera mentionné comme « Paiement en espèces à la livraison ou au comptoir » sur vos documents.
@@ -5753,7 +5772,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="check" ${checkChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>Chèque</span>
+          <span>Chèque</span>${isCheckCfg ? cfgBadge : ''}
         </label>
         <div id="builder-pm-details-check" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${checkChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:flex; flex-direction:column; gap:0.65rem;">
@@ -5773,7 +5792,7 @@ window.KivoApp = {
       <div class="builder-pm-card-item" style="border:1px solid #E2E8F0; border-radius:10px; padding:0.75rem 1rem; background:#FFFFFF; transition:all 0.2s ease;">
         <label style="display:flex; align-items:center; gap:0.65rem; font-weight:700; font-size:0.9rem; cursor:pointer; color:#1E293B; margin:0;">
           <input type="checkbox" name="builder_pm" value="card" ${cardChecked ? 'checked' : ''} onchange="KivoApp.onBuilderPaymentMethodChange()" style="width:17px; height:17px; accent-color:#2563EB; cursor:pointer;">
-          <span>Carte bancaire / Paiement en ligne</span>
+          <span>Carte bancaire / Paiement en ligne</span>${isCardCfg ? cfgBadge : ''}
         </label>
         <div id="builder-pm-details-card" style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px dashed #E2E8F0; display:${cardChecked ? 'block' : 'none'}; transition:all 0.2s ease;">
           <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.65rem;">
@@ -8189,6 +8208,22 @@ window.KivoApp = {
     }
     this.state.business = this.state.business || {};
     this.state.business.visualTemplate = templateId;
+
+    // Adapter la couleur de fond et les couleurs par défaut lorsqu'on bascule vers/depuis Premium
+    const bgPicker = document.getElementById('builder-color-bg');
+    const bgText = document.getElementById('builder-color-bg-text');
+    if (templateId === 'premium') {
+      if (bgPicker && (!bgPicker.value || bgPicker.value.toUpperCase() === '#FFFFFF')) {
+        bgPicker.value = '#181A20';
+        if (bgText) bgText.value = '#181A20';
+        this.state.business.docBgColor = '#181A20';
+      }
+    } else if (bgPicker && bgPicker.value.toUpperCase() === '#181A20') {
+      bgPicker.value = '#FFFFFF';
+      if (bgText) bgText.value = '#FFFFFF';
+      this.state.business.docBgColor = '#FFFFFF';
+    }
+
     this.saveState();
     this.updateLiveInvoicePreview();
     const tmplObj = window.KivoTemplates?.builtIn?.find(t => t.id === templateId);
@@ -11069,62 +11104,6 @@ window.KivoApp = {
     input.type = isPassword ? 'text' : 'password';
     if (btn) {
       btn.innerHTML = isPassword
-        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`
-        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
-    }
-  },
-
-  /**
-   * Évaluation en direct de la force du mot de passe
-   */
-  checkResetPasswordStrength: function (pwd) {
-    const p = pwd || '';
-    const hasLen = p.length >= 8;
-    const hasDigit = /[0-9]/.test(p);
-    const hasUpper = /[A-Z]/.test(p);
-
-    const updateRule = (id, valid) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.style.color = valid ? '#10B981' : 'var(--text-muted)';
-      const icon = el.querySelector('.pwd-rule-icon');
-      if (icon) icon.textContent = valid ? '✓' : '○';
-    };
-
-    updateRule('pwd-rule-len', hasLen);
-    updateRule('pwd-rule-digit', hasDigit);
-    updateRule('pwd-rule-upper', hasUpper);
-
-    const score = (hasLen ? 1 : 0) + (hasDigit ? 1 : 0) + (hasUpper ? 1 : 0);
-    const b1 = document.getElementById('pwd-strength-bar-1');
-    const b2 = document.getElementById('pwd-strength-bar-2');
-    const b3 = document.getElementById('pwd-strength-bar-3');
-    const label = document.getElementById('pwd-strength-label');
-
-    const colors = {
-      empty: '#E2E8F0',
-      red: '#EF4444',
-      yellow: '#F59E0B',
-      green: '#10B981'
-    };
-
-    if (score === 0) {
-      if (b1) b1.style.background = colors.empty;
-      if (b2) b2.style.background = colors.empty;
-      if (b3) b3.style.background = colors.empty;
-      if (label) { label.textContent = 'Non renseigné'; label.style.color = 'var(--text-muted)'; }
-    } else if (score === 1) {
-      if (b1) b1.style.background = colors.red;
-      if (b2) b2.style.background = colors.empty;
-      if (b3) b3.style.background = colors.empty;
-      if (label) { label.textContent = 'Faible'; label.style.color = colors.red; }
-    } else if (score === 2) {
-      if (b1) b1.style.background = colors.yellow;
-      if (b2) b2.style.background = colors.yellow;
-      if (b3) b3.style.background = colors.empty;
-      if (label) { label.textContent = 'Moyen'; label.style.color = colors.yellow; }
-    } else {
-      if (b1) b1.style.background = colors.green;
       if (b2) b2.style.background = colors.green;
       if (b3) b3.style.background = colors.green;
       if (label) { label.textContent = 'Fort & Sécurisé'; label.style.color = colors.green; }
@@ -15900,6 +15879,8 @@ window.KivoApp = {
         }
       });
       document.querySelectorAll('#view-document-builder [onclick*="saveAsTemplate"]').forEach(el => el.remove());
+      const managePmLink = document.getElementById('builder-manage-pm-link');
+      if (managePmLink) managePmLink.remove();
 
       const builderTypeSelect = document.getElementById('builder-doc-type');
       if (builderTypeSelect) {
