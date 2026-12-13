@@ -46,8 +46,19 @@ window.KivoAuth = {
           new Promise((_, reject) => setTimeout(() => reject(new Error('Auth getUser timeout (25s)')), 25000))
         ]);
         if (userError || !userData?.user) {
-          console.warn('[KivoAuth] Stale or invalid session found — purging.');
+          console.warn('[KivoAuth] Stale or invalid session found — purging and flagging expired.');
           try { await KivoDb.supabase.auth.signOut(); } catch (_) {}
+          try {
+            localStorage.setItem('kivo_session_expired', '1');
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && (k.startsWith('sb-') || k.startsWith('supabase.') || k.includes('auth-token') || k.includes('kivo_app_state'))) {
+                keys.push(k);
+              }
+            }
+            keys.forEach(k => localStorage.removeItem(k));
+          } catch (_) {}
           this.session = null;
           this.user = null;
         } else {
@@ -97,13 +108,19 @@ window.KivoAuth = {
           this.session = null;
           this.user = null;
           this._isLoggingIn = false;
-          if (window.KivoApp) {
+          if (window.KivoApp && !window.KivoApp._logoutInFlight) {
             window.KivoApp.isSessionLoading = false;
             window.KivoApp._isAuthenticating = false;
             window.KivoApp.state = JSON.parse(JSON.stringify(window.KivoApp.BLANK_STATE));
             window.KivoApp.state.isOnboarded = false;
             window.KivoApp.supabaseConnected = false;
-            window.KivoApp.navigate('landing');
+            const expired = localStorage.getItem('kivo_session_expired') === '1';
+            window.KivoApp.navigate(expired ? 'auth?tab=login' : 'landing');
+          }
+        } else if (event === 'TOKEN_REFRESHED' && !session) {
+          console.warn('[KivoAuth] Token refresh failed — disconnecting expired session.');
+          if (window.KivoApp && typeof window.KivoApp.handleSessionExpired === 'function') {
+            window.KivoApp.handleSessionExpired();
           }
         } else if (event === 'SIGNED_IN' && session?.user) {
           // Use prevUserId from closure (captured before listener registered) to

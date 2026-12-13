@@ -232,9 +232,13 @@ if (window.KivoDb) {
         issueDate: resolvedIssueDate,
         dueDate: resolvedDueDate || '',
         currency: resolvedCurrency,
-        primaryColor: doc.primaryColor || doc.primary_color || null,
-        secondaryColor: doc.secondaryColor || doc.secondary_color || null,
-        templateId: doc.templateId || doc.visualTemplate || doc.template_id || 'minimalist',
+        primaryColor: doc.primaryColor || doc.primary_color || existingMeta.primaryColor || null,
+        secondaryColor: doc.secondaryColor || doc.secondary_color || existingMeta.secondaryColor || null,
+        bgColor: doc.bgColor || existingMeta.bgColor || null,
+        templateId: (function () {
+          const rawTpl = doc.templateId || doc.visualTemplate || doc.template_id || existingMeta.templateId || 'minimalist';
+          return (!rawTpl || rawTpl === 'classic') ? 'minimalist' : rawTpl;
+        })(),
         docTitleText: doc.docTitleText !== undefined ? doc.docTitleText : (existingMeta.docTitleText || ''),
         subject: doc.subject !== undefined ? doc.subject : (existingMeta.subject || ''),
         showSubject: doc.showSubject !== undefined ? !!doc.showSubject : (existingMeta.showSubject !== undefined ? !!existingMeta.showSubject : true),
@@ -257,6 +261,8 @@ if (window.KivoDb) {
         depositAmount: doc.depositAmount !== undefined ? doc.depositAmount : (existingMeta.depositAmount || 0),
         labels: doc.labels || existingMeta.labels || {},
         showPaymentMethods: doc.showPaymentMethods !== undefined ? !!doc.showPaymentMethods : (existingMeta.showPaymentMethods !== undefined ? !!existingMeta.showPaymentMethods : true),
+        selectedPaymentMethods: Array.isArray(doc.selectedPaymentMethods) ? doc.selectedPaymentMethods : (existingMeta.selectedPaymentMethods || []),
+        paymentConfig: doc.paymentConfig !== undefined ? doc.paymentConfig : (existingMeta.paymentConfig || null),
         paymentDetails: doc.paymentDetails !== undefined ? doc.paymentDetails : (existingMeta.paymentDetails || ''),
         showNotes: doc.showNotes !== undefined ? !!doc.showNotes : (existingMeta.showNotes !== undefined ? !!existingMeta.showNotes : true),
         showThankYou: doc.showThankYou !== undefined ? !!doc.showThankYou : (existingMeta.showThankYou !== undefined ? !!existingMeta.showThankYou : true),

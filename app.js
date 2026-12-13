@@ -886,12 +886,13 @@ window.KivoApp = {
       const session = window.KivoAuth?.session || null;
       const user = window.KivoAuth?.user || null;
 
-      // Session expirée lors d'une visite précédente : on informe l'utilisateur
-      // sur l'écran de connexion au lieu de le laisser sur une page morte.
+      // Session expirée lors d'une visite précédente : on déconnecte et on
+      // affiche directement l'écran de connexion avec le message explicite.
       try {
         if (!user && localStorage.getItem('kivo_session_expired') === '1') {
           localStorage.removeItem('kivo_session_expired');
           this._pendingAuthLinkError = 'Votre session a expiré. Veuillez vous reconnecter.';
+          window.location.hash = '#auth?tab=login';
         }
       } catch (_) {}
 
@@ -1199,7 +1200,9 @@ window.KivoApp = {
         plan_period_start: s.plan_period_start || this.state.business.plan_period_start || null,
         extraSeats: s.extra_seats !== undefined ? s.extra_seats : (this.state.business.extraSeats || 0),
         cancelAtPeriodEnd: !!s.cancel_at_period_end,
-        visualTemplate: s.visual_template || this.state.business.visualTemplate || 'classic',
+        visualTemplate: (s.visual_template && s.visual_template !== 'classic')
+          ? s.visual_template
+          : ((this.state.business.visualTemplate && this.state.business.visualTemplate !== 'classic') ? this.state.business.visualTemplate : 'minimalist'),
         primaryColor: (!s.primary_color || s.primary_color === '#000000' || s.primary_color === '#000') ? '#4F46E5' : s.primary_color,
         secondaryColor: (!s.secondary_color || s.secondary_color === '#000000' || s.secondary_color === '#000') ? '#64748B' : s.secondary_color,
         logoSize: s.logo_size !== undefined ? s.logo_size : (this.state.business.logoSize || 100),
@@ -1220,9 +1223,13 @@ window.KivoApp = {
       }
     }
 
-    // Update UI elements with current settings
+    // Update UI elements with current settings (sans écraser le modèle d'un document en cours d'édition)
+    const isEditingSpecificDoc = !!(document.getElementById('builder-doc-id')?.value) || this.activeView === 'document-builder';
     const tSelect = document.getElementById('builder-visual-template');
-    if (tSelect) tSelect.value = this.state.business.visualTemplate;
+    if (tSelect && !isEditingSpecificDoc) {
+      const safeBizTpl = (this.state.business.visualTemplate && this.state.business.visualTemplate !== 'classic') ? this.state.business.visualTemplate : 'minimalist';
+      tSelect.value = safeBizTpl;
+    }
     const pColor = document.getElementById('builder-color-primary');
     if (pColor) pColor.value = this.state.business.primaryColor;
     const sColor = document.getElementById('builder-color-secondary');
@@ -1287,19 +1294,23 @@ window.KivoApp = {
 
       let storedPrimaryColor = null;
       let storedSecondaryColor = null;
+      let storedBgColor = null;
       let storedTemplateId = null;
+      let storedMeta = null;
 
       if (typeof parsedItems === 'string') {
         try {
           const wrapper = JSON.parse(parsedItems);
           if (wrapper && !Array.isArray(wrapper) && Array.isArray(wrapper.lines)) {
+            storedMeta = wrapper;
             parsedItems = wrapper.lines;
             storedIssueDate = wrapper.issueDate || storedIssueDate;
             storedDueDate = wrapper.dueDate || storedDueDate;
             storedCurrency = wrapper.currency || storedCurrency;
             storedPrimaryColor = wrapper.primaryColor || null;
             storedSecondaryColor = wrapper.secondaryColor || null;
-            storedTemplateId = wrapper.templateId || null;
+            storedBgColor = wrapper.bgColor || null;
+            storedTemplateId = (wrapper.templateId && wrapper.templateId !== 'classic') ? wrapper.templateId : null;
           } else if (Array.isArray(wrapper)) {
             parsedItems = wrapper;
           } else {
@@ -1307,16 +1318,52 @@ window.KivoApp = {
           }
         } catch (_) { parsedItems = []; }
       } else if (parsedItems && !Array.isArray(parsedItems) && Array.isArray(parsedItems.lines)) {
+        storedMeta = parsedItems;
         storedIssueDate = parsedItems.issueDate || storedIssueDate;
         storedDueDate = parsedItems.dueDate || storedDueDate;
         storedCurrency = parsedItems.currency || storedCurrency;
         storedPrimaryColor = parsedItems.primaryColor || null;
         storedSecondaryColor = parsedItems.secondaryColor || null;
-        storedTemplateId = parsedItems.templateId || null;
+        storedBgColor = parsedItems.bgColor || null;
+        storedTemplateId = (parsedItems.templateId && parsedItems.templateId !== 'classic') ? parsedItems.templateId : null;
         parsedItems = parsedItems.lines;
       }
 
-      return {
+      const resolvedTpl = storedTemplateId || 'minimalist';
+      const metaFields = storedMeta ? {
+        docTitleText: storedMeta.docTitleText,
+        subject: storedMeta.subject,
+        showSubject: storedMeta.showSubject,
+        showLogo: storedMeta.showLogo,
+        logoSize: storedMeta.logoSize,
+        logoPosition: storedMeta.logoPosition,
+        logoUrl: storedMeta.logoUrl,
+        issuerName: storedMeta.issuerName,
+        issuerAddress: storedMeta.issuerAddress,
+        issuerPhone: storedMeta.issuerPhone,
+        issuerEmail: storedMeta.issuerEmail,
+        issuerLegal: storedMeta.issuerLegal,
+        clientAddress: storedMeta.clientAddress,
+        columnLabels: storedMeta.columnLabels,
+        labels: storedMeta.labels,
+        showVat: storedMeta.showVat,
+        showDiscount: storedMeta.showDiscount,
+        discountType: storedMeta.discountType,
+        discountVal: storedMeta.discountVal,
+        showDeposit: storedMeta.showDeposit,
+        depositAmount: storedMeta.depositAmount,
+        showPaymentMethods: storedMeta.showPaymentMethods,
+        selectedPaymentMethods: storedMeta.selectedPaymentMethods,
+        paymentConfig: storedMeta.paymentConfig,
+        paymentDetails: storedMeta.paymentDetails,
+        showNotes: storedMeta.showNotes,
+        showThankYou: storedMeta.showThankYou,
+        thankYouText: storedMeta.thankYouText,
+        showLegalNotices: storedMeta.showLegalNotices,
+        legalNoticesText: storedMeta.legalNoticesText
+      } : {};
+
+      return Object.assign({
         id: d.id,
         number: d.number,
         type: d.type || 'invoice',
@@ -1343,9 +1390,10 @@ window.KivoApp = {
         viewsCount: d.views_count || 0,
         primaryColor: storedPrimaryColor,
         secondaryColor: storedSecondaryColor,
-        templateId: storedTemplateId || 'minimalist',
-        visualTemplate: storedTemplateId || 'minimalist'
-      };
+        bgColor: storedBgColor,
+        templateId: resolvedTpl,
+        visualTemplate: resolvedTpl
+      }, metaFields);
     });
 
     // Deduplicate orphan draft sessions: if multiple drafts exist with the same document number, keep only the latest one and purge stale duplicates
@@ -1407,24 +1455,15 @@ window.KivoApp = {
   syncDocumentToSupabase: async function (doc) {
     if (!window.KivoDb || !this.supabaseConnected) return;
     try {
-      await window.KivoDb.saveDocument({
-        id: doc.id, number: doc.number, type: doc.type, status: doc.status,
+      await window.KivoDb.saveDocument(Object.assign({}, doc, {
         currency: doc.currency || (this.state && this.state.business && this.state.business.currency) || 'FCFA',
-        clientId: doc.clientId,       // saveDocument maps these internally
-        clientName: doc.clientName,
-        clientType: doc.clientType,
-        clientTaxId: doc.clientTaxId,
-        clientEmail: doc.clientEmail,
-        clientPhone: doc.clientPhone,
-        issueDate: doc.issueDate, dueDate: doc.dueDate,
-        items: doc.items,             // saveDocument wraps this in {lines:[...]}
-        subtotal: doc.subtotal, discount: doc.discount, taxRate: doc.taxRate,
-        taxAmount: doc.tax,           // saveDocument maps taxAmount → tax_amount
-        total: doc.total, amountPaid: doc.amountPaid || 0,
-        notes: doc.notes,
-        conditions: doc.terms,        // saveDocument uses conditions as primary
-        publicToken: doc.publicToken, viewsCount: doc.viewsCount || 0
-      });
+        taxAmount: doc.taxAmount !== undefined ? doc.taxAmount : doc.tax,
+        amountPaid: doc.amountPaid || 0,
+        conditions: doc.conditions || doc.terms || '',
+        templateId: doc.templateId || doc.visualTemplate || 'minimalist',
+        visualTemplate: doc.visualTemplate || doc.templateId || 'minimalist',
+        viewsCount: doc.viewsCount || 0
+      }));
     } catch (e) {
       console.error('[KivoApp] Supabase doc sync error:', e);
     }
@@ -1549,7 +1588,10 @@ window.KivoApp = {
       let signOutError = null;
       if (window.KivoDb && window.KivoDb.supabase) {
         try {
-          const res = await window.KivoDb.supabase.auth.signOut();
+          const res = await Promise.race([
+            window.KivoDb.supabase.auth.signOut(),
+            new Promise(resolve => setTimeout(() => resolve({ error: null }), 2500))
+          ]);
           signOutError = res?.error || null;
         } catch (authErr) {
           signOutError = authErr;
@@ -4788,18 +4830,15 @@ window.KivoApp = {
 
     // Colors & Template
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
-    // Un document existant conserve toujours le modèle avec lequel il a été
-    // enregistré. On ne le remplace plus par « Minimalist » si le forfait a
-    // changé ou si le modèle est devenu réservé : les données de l'utilisateur
-    // restent intactes.
-    const templateVal = rawTemplateVal || 'minimalist';
+    const validTemplates = ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium'];
+    const templateVal = validTemplates.includes(rawTemplateVal) ? rawTemplateVal : 'minimalist';
     setVal('builder-visual-template', templateVal);
     const rawPrim = doc.primaryColor || meta.primaryColor || biz.primaryColor;
     const primColor = (!rawPrim || rawPrim === '#000000' || rawPrim === '#000') ? '#4F46E5' : rawPrim;
     const rawSec = doc.secondaryColor || meta.secondaryColor || biz.secondaryColor;
     const secColor = (!rawSec || rawSec === '#000000' || rawSec === '#000') ? '#64748B' : rawSec;
-    const rawBg = doc.bgColor || meta.bgColor || biz.docBgColor;
-    const bgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? '#FFFFFF' : rawBg;
+    const rawBg = doc.bgColor || meta.bgColor || (templateVal === 'premium' ? '#181A20' : (biz.docBgColor || '#FFFFFF'));
+    const bgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? (templateVal === 'premium' ? '#181A20' : '#FFFFFF') : rawBg;
     setVal('builder-color-primary', primColor);
     setVal('builder-color-primary-text', primColor);
     setVal('builder-color-secondary', secColor);
@@ -6489,7 +6528,7 @@ window.KivoApp = {
       this.showUpgradePrompt('customizer');
       return;
     }
-    const templateId = document.getElementById('builder-visual-template')?.value || 'classic';
+    const templateId = document.getElementById('builder-visual-template')?.value || 'minimalist';
     const name = prompt("Nom du modèle personnalisé :");
     if (!name || !name.trim()) {
       console.log('[DEBUG-TEMPLATE] Saisie annulée par l\'utilisateur');
@@ -6912,8 +6951,8 @@ window.KivoApp = {
       showThankYou: showThankYou,
       legalNoticesText: legalNoticesText,
       showLegalNotices: showLegalNotices,
-      visualTemplate: document.getElementById('builder-visual-template') ? document.getElementById('builder-visual-template').value : ((this.state.business && this.state.business.visualTemplate) || 'minimalist'),
-      templateId: document.getElementById('builder-visual-template') ? document.getElementById('builder-visual-template').value : ((this.state.business && this.state.business.visualTemplate) || 'minimalist'),
+      visualTemplate: (document.getElementById('builder-visual-template')?.value) || ((this.state.business && this.state.business.visualTemplate && this.state.business.visualTemplate !== 'classic') ? this.state.business.visualTemplate : 'minimalist'),
+      templateId: (document.getElementById('builder-visual-template')?.value) || ((this.state.business && this.state.business.visualTemplate && this.state.business.visualTemplate !== 'classic') ? this.state.business.visualTemplate : 'minimalist'),
       logoUrl: this._invoiceLogoRemoved ? null : (this.builderCustomLogoUrl !== undefined && this.builderCustomLogoUrl !== null ? this.builderCustomLogoUrl : ((this.state.business && this.state.business.logoUrl) || null)),
       primaryColor: (() => { const c = document.getElementById('builder-color-primary')?.value || ''; return (!c || c === '#000000' || c === '#000') ? '#4F46E5' : c; })(),
       secondaryColor: (() => { const c = document.getElementById('builder-color-secondary')?.value || ''; return (!c || c === '#000000' || c === '#000') ? '#64748B' : c; })(),
@@ -7326,7 +7365,7 @@ window.KivoApp = {
               currency: cloudBiz.currency || 'FCFA',
               logoUrl: cloudBiz.logo_url || '',
               logoText: cloudBiz.company_name ? cloudBiz.company_name.substring(0, 2).toUpperCase() : 'KM',
-              visualTemplate: cloudBiz.visual_template || 'classic',
+              visualTemplate: (cloudBiz.visual_template && cloudBiz.visual_template !== 'classic') ? cloudBiz.visual_template : 'minimalist',
               primaryColor: cloudBiz.primary_color || '#0F172A',
               secondaryColor: cloudBiz.secondary_color || '#64748B'
             };
@@ -7443,13 +7482,13 @@ window.KivoApp = {
     }
 
     // Unify rendering with builder and PDF via KivoTemplates.render
-    const { renderedHtml, templateId } = this._getDocForRender(doc);
+    const { renderedHtml, templateId, bgColor } = this._getDocForRender(doc);
     const pubArea = document.getElementById('public-doc-printable-area');
     if (pubArea && renderedHtml) {
       pubArea.innerHTML = renderedHtml;
       pubArea.style.padding = '0';
       pubArea.style.overflow = (window.innerWidth <= 1024) ? 'visible' : 'hidden';
-      pubArea.style.background = (templateId === 'premium') ? '#181A20' : '#FFFFFF';
+      pubArea.style.background = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
     }
 
     const pubBarTotal = document.getElementById('pub-bar-total');
@@ -8587,7 +8626,7 @@ window.KivoApp = {
     try {
       const token = await this._getAuthAccessToken();
       if (!token) {
-        showError("Votre session a expiré. Reconnectez-vous puis réessayez.");
+        this.handleSessionExpired();
         return;
       }
 
@@ -8604,6 +8643,11 @@ window.KivoApp = {
         body: JSON.stringify(payload)
       });
       const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401 || data.error === 'NOT_AUTHENTICATED') {
+        this.handleSessionExpired();
+        return;
+      }
 
       if (!res.ok) {
         const messages = {
@@ -8938,7 +8982,7 @@ window.KivoApp = {
     try {
       const token = await this._getAuthAccessToken();
       if (!token) {
-        this.showToast('Veuillez vous reconnecter.', 'warning');
+        this.handleSessionExpired();
         return;
       }
       const res = await fetch('/api/team/invite', {
@@ -8954,6 +8998,11 @@ window.KivoApp = {
         })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'NOT_AUTHENTICATED') {
+        this.handleSessionExpired();
+        return;
+      }
+
       if (!res.ok) {
         this.showToast(data.message || 'Impossible de mettre à jour les permissions.', 'error');
         return;
@@ -9036,6 +9085,11 @@ window.KivoApp = {
         body: JSON.stringify({ email })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'NOT_AUTHENTICATED') {
+        this.handleSessionExpired();
+        return;
+      }
+
       if (!res.ok) {
         this.showToast(data.message || data.error || 'Impossible de renvoyer l\'invitation.', 'error');
         return;
@@ -9082,6 +9136,11 @@ window.KivoApp = {
         body: JSON.stringify({ action: 'remove', memberId })
       });
       const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401 || data.error === 'NOT_AUTHENTICATED') {
+        this.handleSessionExpired();
+        return;
+      }
 
       if (!res.ok) {
         const messages = {
@@ -12725,7 +12784,7 @@ window.KivoApp = {
           quote_prefix: biz.quotePrefix || 'DEV-2026-',
           default_vat_rate: biz.defaultVatRate !== undefined ? biz.defaultVatRate : 0,
           logo_url: biz.logoUrl || '',
-          visual_template: biz.visualTemplate || 'classic',
+          visual_template: (biz.visualTemplate && biz.visualTemplate !== 'classic') ? biz.visualTemplate : 'minimalist',
           primary_color: biz.primaryColor || '#4F46E5',
           secondary_color: biz.secondaryColor || '#7C3AED'
         };
@@ -14486,7 +14545,12 @@ window.KivoApp = {
       return "Un compte existe déjà avec cette adresse email. Veuillez vous connecter.";
     }
     if (lower.includes('auth session missing') || lower.includes('jwt expired') || lower.includes('token is expired') || lower.includes('session_not_found') || lower.includes('pgrst301')) {
-      return "Votre session a expiré. Veuillez vous reconnecter.";
+      setTimeout(() => {
+        if (window.KivoApp && typeof window.KivoApp.handleSessionExpired === 'function') {
+          window.KivoApp.handleSessionExpired();
+        }
+      }, 250);
+      return "Votre session a expiré. Déconnexion et redirection vers la connexion...";
     }
     if (lower.includes('password should be at least') || lower.includes('password is too short')) {
       return "Le mot de passe doit comporter au moins 6 caractères.";
@@ -14591,7 +14655,7 @@ window.KivoApp = {
   updateDocumentPreviewVisuals: function () {
     const biz = this.state.business || {};
     const tInput = document.getElementById('builder-visual-template');
-    const template = tInput ? tInput.value : (biz.visualTemplate || 'classic');
+    const template = (tInput && tInput.value) ? tInput.value : ((biz.visualTemplate && biz.visualTemplate !== 'classic') ? biz.visualTemplate : 'minimalist');
     
     const pInput = document.getElementById('builder-color-primary');
     const primary = pInput ? pInput.value : (biz.primaryColor || '#0F172A');
@@ -15897,15 +15961,27 @@ window.KivoApp = {
   },
 
   _getAuthAccessToken: async function () {
-    if (window.KivoAuth && window.KivoAuth.session && window.KivoAuth.session.access_token) {
-      return window.KivoAuth.session.access_token;
+    const cachedSession = window.KivoAuth && window.KivoAuth.session;
+    if (cachedSession && cachedSession.access_token) {
+      const expMs = cachedSession.expires_at ? Number(cachedSession.expires_at) * 1000 : 0;
+      if (!expMs || (expMs - Date.now() > 30000)) {
+        return cachedSession.access_token;
+      }
     }
     if (window.KivoDb && window.KivoDb.supabase && window.KivoDb.supabase.auth) {
       try {
         const { data } = await window.KivoDb.supabase.auth.getSession();
-        const freshToken = (data && data.session && data.session.access_token) || '';
+        let activeSession = data && data.session;
+        if (activeSession && activeSession.expires_at && (Number(activeSession.expires_at) * 1000 - Date.now() <= 30000)) {
+          const { data: refData } = await window.KivoDb.supabase.auth.refreshSession();
+          activeSession = (refData && refData.session) || null;
+        }
+        const freshToken = (activeSession && activeSession.access_token) || '';
+        if (freshToken && window.KivoAuth) {
+          window.KivoAuth.session = activeSession;
+        }
         if (!freshToken && window.KivoAuth && window.KivoAuth.user) {
-          // L'utilisateur était connecté mais la session n'existe plus : vraie déconnexion.
+          // L'utilisateur était connecté mais la session a expiré : vraie déconnexion.
           this.handleSessionExpired();
         }
         return freshToken;
