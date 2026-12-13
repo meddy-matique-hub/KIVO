@@ -24,24 +24,15 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'Configuration serveur incomplète.' });
   }
 
-  // Un membre d'équipe ne souscrit pas : l'abonnement appartient à l'entreprise.
-  try {
-    const ownRes = await supabaseFetch(
-      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&limit=1&select=current_plan,subscription_tier`
-    );
-    const ownSettings = (ownRes.status === 200 && Array.isArray(ownRes.data) && ownRes.data[0]) ? ownRes.data[0] : null;
-    const ownPlan = plansConfig.normalizePlanId(ownSettings && (ownSettings.current_plan || ownSettings.subscription_tier));
-    if (ownPlan === 'gratuit') {
-      const memRes = await supabaseFetch(
-        `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id,user_id`
-      );
-      if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
-        return res.status(403).json({
-          error: 'Votre abonnement est géré par votre entreprise. Contactez votre directeur pour modifier le forfait.'
-        });
-      }
-    }
-  } catch (_) { }
+  // L'espace personnel (« Mon espace ») reste toujours libre de souscrire,
+  // passer à Pro/Business ou ajouter des sièges pour sa propre entreprise.
+  // Seules les requêtes effectuées dans un espace entreprise invité sont bloquées.
+  const requestedWorkspace = String((req.body && req.body.workspace) || 'personal').toLowerCase().trim();
+  if (requestedWorkspace === 'company') {
+    return res.status(403).json({
+      error: 'Votre abonnement est géré par votre entreprise. Contactez votre directeur pour modifier le forfait.'
+    });
+  }
 
   const { planId, cycle, forceNew } = req.body || {};
   const requestedPlanId = String(planId || '').toLowerCase().trim();

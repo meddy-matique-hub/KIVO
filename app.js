@@ -467,11 +467,19 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ planId: 'seat', forceNew: true }),
+        body: JSON.stringify({
+          planId: 'seat',
+          forceNew: true,
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
+        }),
         signal: controller.signal
       });
 
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        this.handleSessionExpired();
+        return;
+      }
       if (!res.ok || !data.checkoutUrl) {
         errorText = data.error || `Impossible de démarrer le paiement (HTTP ${res.status}).`;
         console.error('[SasPay] Achat de siège échoué :', res.status, data);
@@ -8631,8 +8639,8 @@ window.KivoApp = {
       }
 
       const payload = isDirect
-        ? { action: 'create_member', name: memberName, email, password: memberPwd }
-        : { email };
+        ? { action: 'create_member', name: memberName, email, password: memberPwd, workspace: (this._workspace && this._workspace.workspace) || 'personal' }
+        : { email, workspace: (this._workspace && this._workspace.workspace) || 'personal' };
 
       const res = await fetch('/api/team/invite', {
         method: 'POST',
@@ -8994,7 +9002,8 @@ window.KivoApp = {
         body: JSON.stringify({
           action: 'update_permissions',
           memberId,
-          permissions
+          permissions,
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -9071,7 +9080,7 @@ window.KivoApp = {
     if (!email || this.isTeamMember()) return;
     const token = await this._getAuthAccessToken();
     if (!token) {
-      this.showToast('Veuillez vous reconnecter.', 'warning');
+      this.handleSessionExpired();
       return;
     }
     try {
@@ -9082,7 +9091,10 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({
+          email,
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
+        })
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'NOT_AUTHENTICATED') {
@@ -9122,7 +9134,7 @@ window.KivoApp = {
     }
     const token = await this._getAuthAccessToken();
     if (!token) {
-      this.showToast('Veuillez vous connecter.', 'warning');
+      this.handleSessionExpired();
       return;
     }
 
@@ -9133,7 +9145,11 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ action: 'remove', memberId })
+        body: JSON.stringify({
+          action: 'remove',
+          memberId,
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
+        })
       });
       const data = await res.json().catch(() => ({}));
 
@@ -16242,11 +16258,20 @@ window.KivoApp = {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ planId: targetPlan, cycle, forceNew: true }),
+        body: JSON.stringify({
+          planId: targetPlan,
+          cycle,
+          forceNew: true,
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
+        }),
         signal: controller.signal
       });
 
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        this.handleSessionExpired();
+        return false;
+      }
       if (!res.ok || !data.checkoutUrl) {
         const msg = data.error || `Impossible de démarrer le paiement (HTTP ${res.status}).`;
         console.error('[SasPay] /api/payments/create a échoué :', res.status, data);

@@ -184,17 +184,7 @@ async function removeTeamMember(res, ownerId, memberId) {
     return res.status(400).json({ error: 'MEMBRE_INVALIDE' });
   }
 
-  // Un membre d'équipe ne peut jamais retirer personne.
-  try {
-    const selfRes = await supabaseFetch(
-      `/team_members?member_user_id=eq.${encodeURIComponent(ownerId)}&status=eq.active&limit=1&select=id`
-    );
-    if (selfRes.status === 200 && Array.isArray(selfRes.data) && selfRes.data.length > 0) {
-      return res.status(403).json({ error: 'OWNER_ONLY' });
-    }
-  } catch (_) {}
-
-  // La ligne doit appartenir à l'entreprise de l'appelant.
+  // La ligne doit appartenir à l'entreprise de l'appelant (row.user_id === ownerId).
   let row = null;
   try {
     const rowRes = await supabaseFetch(
@@ -336,6 +326,10 @@ module.exports = async function handler(req, res) {
 
   // Action « retirer un membre », « créer un accès collaborateur direct » ou « permissions »
   const action = String((req.body && req.body.action) || '').toLowerCase();
+  const reqWorkspace = String((req.body && req.body.workspace) || 'personal').toLowerCase().trim();
+  if (reqWorkspace === 'company') {
+    return res.status(403).json({ error: 'TEAM_MEMBER' });
+  }
   if (action === 'remove') {
     return removeTeamMember(res, userId, req.body && req.body.memberId);
   }
@@ -351,18 +345,9 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'EMAIL_INVALIDE' });
   }
 
-  // Le propriétaire doit avoir un forfait Business actif.
+  // Le propriétaire doit avoir un forfait Business actif sur son propre espace.
   const subscription = await getUserSubscription(userId);
   if (subscription.planId !== 'business' || subscription.isExpired) {
-    // Si l'appelant n'a pas de forfait Business actif, vérifier s'il est membre d'une équipe
-    try {
-      const memRes = await supabaseFetch(
-        `/team_members?member_user_id=eq.${encodeURIComponent(userId)}&status=eq.active&limit=1&select=id`
-      );
-      if (memRes.status === 200 && Array.isArray(memRes.data) && memRes.data.length > 0) {
-        return res.status(403).json({ error: 'TEAM_MEMBER' });
-      }
-    } catch (_) {}
     return res.status(403).json({ error: 'PLAN_BUSINESS_REQUIRED' });
   }
 
