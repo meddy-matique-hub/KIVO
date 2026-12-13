@@ -4841,7 +4841,7 @@ window.KivoApp = {
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
     const validTemplates = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn))
       ? window.KivoTemplates.builtIn.map(t => t.id)
-      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber'];
+      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber', 'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc'];
     const templateVal = validTemplates.includes(rawTemplateVal) ? rawTemplateVal : 'minimalist';
     setVal('builder-visual-template', templateVal);
     const docTplPal = this.getTemplatePalette(templateVal);
@@ -8272,8 +8272,18 @@ window.KivoApp = {
       violet:     { primary: '#5B4FA3', secondary: '#8B5CF6', bg: '#FFFFFF' },
       cobalt:     { primary: '#36499B', secondary: '#4F67D8', bg: '#F6F7FB' },
       sage:       { primary: '#255442', secondary: '#6B8F7B', bg: '#F7F6F2' },
-      mint:       { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
-      amber:      { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' }
+      mint:         { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
+      amber:        { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' },
+      terracotta:   { primary: '#B43B0B', secondary: '#E06C3A', bg: '#FFFFFF' },
+      olive:        { primary: '#715C3A', secondary: '#E2E2E0', bg: '#FFFFFF' },
+      ocean:        { primary: '#3B4CCA', secondary: '#06B6D4', bg: '#EAEEF2' },
+      amberline:    { primary: '#E08E26', secondary: '#475569', bg: '#FFFFFF' },
+      emeraldframe: { primary: '#2EB872', secondary: '#52585E', bg: '#FFFFFF' },
+      skyblue:      { primary: '#2B72C9', secondary: '#1D4ED8', bg: '#FFFFFF' },
+      noirslant:    { primary: '#33373B', secondary: '#64748B', bg: '#FFFFFF' },
+      azurearrow:   { primary: '#1E73FF', secondary: '#475569', bg: '#FFFFFF' },
+      tealcurve:    { primary: '#009E93', secondary: '#171C21', bg: '#FFFFFF' },
+      cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' }
     };
     return map[templateId] || map.minimalist;
   },
@@ -8316,6 +8326,12 @@ window.KivoApp = {
   openTemplateEditor: function () {
     const modal = document.getElementById('modal-template-editor');
     if (!modal) return;
+    const baseSel = document.getElementById('template-editor-base');
+    if (baseSel && window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn)) {
+      const prev = baseSel.value || 'corporate';
+      baseSel.innerHTML = window.KivoTemplates.builtIn.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+      if (baseSel.querySelector(`option[value="${prev}"]`)) baseSel.value = prev;
+    }
     
     const nameInput = document.getElementById('template-editor-name');
     if (nameInput) nameInput.value = '';
