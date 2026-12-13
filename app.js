@@ -4567,12 +4567,13 @@ window.KivoApp = {
     setVal('builder-doc-currency', this.state.business.currency || 'FCFA');
     const safeTemplate3880 = (this.state.business.visualTemplate && this.canUse('template', this.state.business.visualTemplate)) ? this.state.business.visualTemplate : 'minimalist';
     setVal('builder-visual-template', safeTemplate3880);
+    const tplPal = this.getTemplatePalette(safeTemplate3880);
     const rawP = this.state.business.primaryColor;
-    const initPrimaryColor = (!rawP || rawP === '#000000' || rawP === '#000') ? '#4F46E5' : rawP;
+    const initPrimaryColor = (!rawP || rawP === '#000000' || rawP === '#000') ? tplPal.primary : rawP;
     const rawS = this.state.business.secondaryColor;
-    const initSecondaryColor = (!rawS || rawS === '#000000' || rawS === '#000') ? '#64748B' : rawS;
+    const initSecondaryColor = (!rawS || rawS === '#000000' || rawS === '#000') ? tplPal.secondary : rawS;
     const rawBg = this.state.business.docBgColor;
-    const initBgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? '#FFFFFF' : rawBg;
+    const initBgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? tplPal.bg : rawBg;
     setVal('builder-color-primary', initPrimaryColor);
     setVal('builder-color-primary-text', initPrimaryColor);
     setVal('builder-color-secondary', initSecondaryColor);
@@ -4838,15 +4839,18 @@ window.KivoApp = {
 
     // Colors & Template
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
-    const validTemplates = ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium'];
+    const validTemplates = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn))
+      ? window.KivoTemplates.builtIn.map(t => t.id)
+      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber'];
     const templateVal = validTemplates.includes(rawTemplateVal) ? rawTemplateVal : 'minimalist';
     setVal('builder-visual-template', templateVal);
+    const docTplPal = this.getTemplatePalette(templateVal);
     const rawPrim = doc.primaryColor || meta.primaryColor || biz.primaryColor;
-    const primColor = (!rawPrim || rawPrim === '#000000' || rawPrim === '#000') ? '#4F46E5' : rawPrim;
+    const primColor = (!rawPrim || rawPrim === '#000000' || rawPrim === '#000') ? docTplPal.primary : rawPrim;
     const rawSec = doc.secondaryColor || meta.secondaryColor || biz.secondaryColor;
-    const secColor = (!rawSec || rawSec === '#000000' || rawSec === '#000') ? '#64748B' : rawSec;
-    const rawBg = doc.bgColor || meta.bgColor || (templateVal === 'premium' ? '#181A20' : (biz.docBgColor || '#FFFFFF'));
-    const bgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? (templateVal === 'premium' ? '#181A20' : '#FFFFFF') : rawBg;
+    const secColor = (!rawSec || rawSec === '#000000' || rawSec === '#000') ? docTplPal.secondary : rawSec;
+    const rawBg = doc.bgColor || meta.bgColor || biz.docBgColor || docTplPal.bg;
+    const bgColor = (!rawBg || rawBg === '#000000' || rawBg === '#000') ? docTplPal.bg : rawBg;
     setVal('builder-color-primary', primColor);
     setVal('builder-color-primary-text', primColor);
     setVal('builder-color-secondary', secColor);
@@ -6463,11 +6467,18 @@ window.KivoApp = {
       const customs = this.state.business?.customTemplates || [];
       const t = customs.find(c => c.id === templateId);
       if (t) {
-        const cp = document.getElementById('builder-color-primary');
-        if (cp) cp.value = t.primaryColor || '#4F46E5';
-        const cs = document.getElementById('builder-color-secondary');
-        if (cs) cs.value = t.secondaryColor || '#6366F1';
+        const baseId = t.baseTemplateId || 'corporate';
+        if (selectEl) selectEl.value = baseId;
+        this.state.business.visualTemplate = baseId;
+        this.setBuilderPresetColors(
+          t.primaryColor || '#4F46E5',
+          t.secondaryColor || '#6366F1',
+          t.bgColor || '#FFFFFF'
+        );
       }
+      this.navigate('document-builder');
+      this.onBuilderTemplateChange(this.state.business.visualTemplate || 'corporate', true);
+      return;
     }
 
     this.navigate('document-builder');
@@ -8241,9 +8252,33 @@ window.KivoApp = {
 
     // 4. Open invoice document with this template applied
     this.startNewDocument('invoice');
+    this.onBuilderTemplateChange(templateId);
   },
 
-  onBuilderTemplateChange: function (templateId) {
+  getTemplatePalette: function (templateId) {
+    const map = (window.KivoTemplates && window.KivoTemplates.defaultPalettes) || {
+      minimalist: { primary: '#0F172A', secondary: '#475569', bg: '#FFFFFF' },
+      corporate:  { primary: '#1E3A5F', secondary: '#2563EB', bg: '#FFFFFF' },
+      elegant:    { primary: '#C9A84C', secondary: '#6B5C2A', bg: '#FFFDF7' },
+      modern:     { primary: '#7C3AED', secondary: '#EC4899', bg: '#FFFFFF' },
+      clean:      { primary: '#0E7490', secondary: '#06B6D4', bg: '#FFFFFF' },
+      editorial:  { primary: '#EF4444', secondary: '#111827', bg: '#FFFFFF' },
+      premium:    { primary: '#D49B7A', secondary: '#B87352', bg: '#181A20' },
+      strategy:   { primary: '#2D3134', secondary: '#64748B', bg: '#FFFFFF' },
+      ribbon:     { primary: '#E11D48', secondary: '#0F2942', bg: '#FFFFFF' },
+      ledger:     { primary: '#0F2942', secondary: '#B4882E', bg: '#FFFFFF' },
+      prism:      { primary: '#0B1340', secondary: '#EAB308', bg: '#FFFFFF' },
+      horizon:    { primary: '#0B4F78', secondary: '#22A6B3', bg: '#FFFFFF' },
+      violet:     { primary: '#5B4FA3', secondary: '#8B5CF6', bg: '#FFFFFF' },
+      cobalt:     { primary: '#36499B', secondary: '#4F67D8', bg: '#F6F7FB' },
+      sage:       { primary: '#255442', secondary: '#6B8F7B', bg: '#F7F6F2' },
+      mint:       { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
+      amber:      { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' }
+    };
+    return map[templateId] || map.minimalist;
+  },
+
+  onBuilderTemplateChange: function (templateId, keepColors = false) {
     // Guard PRO : revenir au template précédent et afficher l'invite d'upgrade si template verrouillé
     if (!this.canUse('template', templateId)) {
       const prevTemplate = this.state.business?.visualTemplate || 'minimalist';
@@ -8256,23 +8291,14 @@ window.KivoApp = {
     this.state.business = this.state.business || {};
     this.state.business.visualTemplate = templateId;
 
-    // Adapter la couleur de fond et les couleurs par défaut lorsqu'on bascule vers/depuis Premium
-    const bgPicker = document.getElementById('builder-color-bg');
-    const bgText = document.getElementById('builder-color-bg-text');
-    if (templateId === 'premium') {
-      if (bgPicker && (!bgPicker.value || bgPicker.value.toUpperCase() === '#FFFFFF')) {
-        bgPicker.value = '#181A20';
-        if (bgText) bgText.value = '#181A20';
-        this.state.business.docBgColor = '#181A20';
-      }
-    } else if (bgPicker && bgPicker.value.toUpperCase() === '#181A20') {
-      bgPicker.value = '#FFFFFF';
-      if (bgText) bgText.value = '#FFFFFF';
-      this.state.business.docBgColor = '#FFFFFF';
+    if (!keepColors) {
+      const palette = this.getTemplatePalette(templateId);
+      this.setBuilderPresetColors(palette.primary, palette.secondary, palette.bg);
+    } else {
+      this.updateLiveInvoicePreview();
     }
 
     this.saveState();
-    this.updateLiveInvoicePreview();
     const tmplObj = window.KivoTemplates?.builtIn?.find(t => t.id === templateId);
     if (tmplObj) {
       this.showToast(this._t('toast_template_applied_invoice').replace('{name}', tmplObj.name), 'success');
@@ -8282,17 +8308,8 @@ window.KivoApp = {
   applyTemplateDefaultColors: function () {
     const tSelect = document.getElementById('builder-visual-template');
     const templateId = (tSelect && tSelect.value) ? tSelect.value : (this.state.business?.visualTemplate || 'minimalist');
-    const defaultPaletteMap = {
-      minimalist: { primary: '#0F172A', secondary: '#475569' },
-      corporate:  { primary: '#1E3A5F', secondary: '#2563EB' },
-      elegant:    { primary: '#C9A84C', secondary: '#6B5C2A' },
-      modern:     { primary: '#7C3AED', secondary: '#EC4899' },
-      clean:      { primary: '#0E7490', secondary: '#06B6D4' },
-      editorial:  { primary: '#EF4444', secondary: '#111827' },
-      premium:    { primary: '#D49B7A', secondary: '#B87352' }
-    };
-    const palette = defaultPaletteMap[templateId] || defaultPaletteMap.minimalist;
-    this.setBuilderPresetColors(palette.primary, palette.secondary);
+    const palette = this.getTemplatePalette(templateId);
+    this.setBuilderPresetColors(palette.primary, palette.secondary, palette.bg);
     this.showToast(this._t('toast_template_colors_applied'), 'info');
   },
 
@@ -14841,7 +14858,7 @@ window.KivoApp = {
   /**
    * Set builder colors from preset swatches
    */
-  setBuilderPresetColors: function (primary, secondary) {
+  setBuilderPresetColors: function (primary, secondary, bg) {
     const pPicker = document.getElementById('builder-color-primary');
     const sPicker = document.getElementById('builder-color-secondary');
     const pText = document.getElementById('builder-color-primary-text');
@@ -14851,6 +14868,13 @@ window.KivoApp = {
     if (pText) pText.value = primary;
     if (sPicker) sPicker.value = secondary;
     if (sText) sText.value = secondary;
+
+    if (bg) {
+      const bgPicker = document.getElementById('builder-color-bg');
+      const bgText = document.getElementById('builder-color-bg-text');
+      if (bgPicker) bgPicker.value = bg;
+      if (bgText) bgText.value = bg;
+    }
 
     this.updateLiveInvoicePreview();
   },

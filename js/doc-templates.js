@@ -6,16 +6,46 @@
 
 window.KivoTemplates = {
 
-  // ── Template Registry (7 models matching reference design) ───────────
+  // ── Template Registry (17 models — 7 core + 10 Pro studio designs) ────
   builtIn: [
-    { id: 'minimalist', name: 'Minimalist',   desc: 'Clair et concis, design épuré officiel KIVO.' },
-    { id: 'corporate',  name: 'Corporate',    desc: 'Formel, bandeau bleu marine et structure nette.' },
-    { id: 'elegant',    name: 'Elegant',      desc: 'Raffiné, dorure subtile et typographie noble.' },
-    { id: 'modern',     name: 'Modern',       desc: 'Vibrant, dégradé coloré et badges arrondis.' },
-    { id: 'clean',      name: 'Modern Clean', desc: 'Clair, précis, liseré cyan et lisibilité optimale.' },
-    { id: 'editorial',  name: 'Editorial',    desc: 'Typographie forte, contraste noir et rouge.' },
-    { id: 'premium',    name: 'Premium',      desc: 'Édition exclusive sombre avec bande cuivre brossé.' }
+    { id: 'minimalist', name: 'Minimalist',      desc: 'Clair et concis, design épuré officiel KIVO.' },
+    { id: 'corporate',  name: 'Corporate',       desc: 'Formel, bandeau bleu marine et structure nette.' },
+    { id: 'elegant',    name: 'Elegant',         desc: 'Raffiné, dorure subtile et typographie noble.' },
+    { id: 'modern',     name: 'Modern',          desc: 'Vibrant, dégradé coloré et badges arrondis.' },
+    { id: 'clean',      name: 'Modern Clean',    desc: 'Clair, précis, liseré cyan et lisibilité optimale.' },
+    { id: 'editorial',  name: 'Editorial',       desc: 'Typographie forte, contraste noir et rouge.' },
+    { id: 'premium',    name: 'Premium',         desc: 'Édition exclusive sombre avec bande cuivre brossé.' },
+    { id: 'strategy',   name: 'Studio Slate',    desc: 'Bandeau ardoise avec titre projet et colonne totaux.' },
+    { id: 'ribbon',     name: 'Crimson Navy',    desc: 'Double ruban rose et marine avec badges structurés.' },
+    { id: 'ledger',     name: 'Prestige Ledger', desc: 'Style mémorandum encadré marine, or et cachet.' },
+    { id: 'prism',      name: 'Midnight Prism',  desc: 'En-tête géométrique prisme marine et accents or.' },
+    { id: 'horizon',    name: 'Teal Horizon',    desc: 'Lignes épurées bleu pétrole et bloc total pastel.' },
+    { id: 'violet',     name: 'Violet Studio',   desc: 'Design agence violet moderne avec pied structuré.' },
+    { id: 'cobalt',     name: 'Cobalt Pill',     desc: 'Lignes en pilules arrondies bleu roi et fond doux.' },
+    { id: 'sage',       name: 'Botanical Sage',  desc: 'Éditorial vert sauge raffiné sur papier crème.' },
+    { id: 'mint',       name: 'Mint Curve',      desc: 'Moderne vert menthe avec pilules et arches épurées.' },
+    { id: 'amber',      name: 'Amber Pixel',     desc: 'En-tête bicolore rouge et ambre à grille géométrique.' }
   ],
+
+  defaultPalettes: {
+    minimalist: { primary: '#0F172A', secondary: '#475569', bg: '#FFFFFF' },
+    corporate:  { primary: '#1E3A5F', secondary: '#2563EB', bg: '#FFFFFF' },
+    elegant:    { primary: '#C9A84C', secondary: '#6B5C2A', bg: '#FFFDF7' },
+    modern:     { primary: '#7C3AED', secondary: '#EC4899', bg: '#FFFFFF' },
+    clean:      { primary: '#0E7490', secondary: '#06B6D4', bg: '#FFFFFF' },
+    editorial:  { primary: '#EF4444', secondary: '#111827', bg: '#FFFFFF' },
+    premium:    { primary: '#D49B7A', secondary: '#B87352', bg: '#181A20' },
+    strategy:   { primary: '#2D3134', secondary: '#64748B', bg: '#FFFFFF' },
+    ribbon:     { primary: '#E11D48', secondary: '#0F2942', bg: '#FFFFFF' },
+    ledger:     { primary: '#0F2942', secondary: '#B4882E', bg: '#FFFFFF' },
+    prism:      { primary: '#0B1340', secondary: '#EAB308', bg: '#FFFFFF' },
+    horizon:    { primary: '#0B4F78', secondary: '#22A6B3', bg: '#FFFFFF' },
+    violet:     { primary: '#5B4FA3', secondary: '#8B5CF6', bg: '#FFFFFF' },
+    cobalt:     { primary: '#36499B', secondary: '#4F67D8', bg: '#F6F7FB' },
+    sage:       { primary: '#255442', secondary: '#6B8F7B', bg: '#F7F6F2' },
+    mint:       { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
+    amber:      { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' }
+  },
 
   isFullHtml: function () {
     return true;
@@ -464,6 +494,240 @@ window.KivoTemplates = {
     const b = parseInt(full.slice(4, 6), 16);
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     return lum < 0.55;
+  },
+
+  hexToRgba: function (hex, alpha) {
+    const cleanHex = String(hex || '').replace('#', '').trim();
+    if (!/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(cleanHex)) return `rgba(79,70,229,${alpha})`;
+    const full = cleanHex.length === 3 ? cleanHex.split('').map(c => c + c).join('') : cleanHex;
+    const r = parseInt(full.slice(0, 2), 16);
+    const g = parseInt(full.slice(2, 4), 16);
+    const b = parseInt(full.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  },
+
+  docStatusBadge: function (d) {
+    const _t = (key) => (window.KivoI18n ? KivoI18n.t(key, d.lang || 'fr') : key);
+    if (d.status === 'paid' && d.docType !== 'quote') {
+      return `<div style="display:inline-flex;align-items:center;gap:5px;padding:3px 11px;background:#ECFDF5;border:1.5px solid #10B981;border-radius:20px;font-size:10.5px;font-weight:800;color:#047857;letter-spacing:0.04em;text-transform:uppercase;margin-top:5px;">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+        ${_t('doc_paid_badge')}
+      </div>`;
+    }
+    if (d.status === 'refunded') {
+      return `<div style="display:inline-flex;align-items:center;gap:5px;padding:3px 11px;background:#FEF2F2;border:1.5px solid #EF4444;border-radius:20px;font-size:10.5px;font-weight:800;color:#B91C1C;letter-spacing:0.04em;text-transform:uppercase;margin-top:5px;">
+        ${_t('doc_refunded_badge')}
+      </div>`;
+    }
+    return '';
+  },
+
+  docTitleLabel: function (d) {
+    const _t = (key) => (window.KivoI18n ? KivoI18n.t(key, d.lang || 'fr') : key);
+    const def = d.docType === 'quote' ? _t('doc_quote') : _t('doc_invoice');
+    return (d.docTitleText && d.docTitleText.trim()) ? d.docTitleText.trim() : def;
+  },
+
+  formatLegalLine: function (d) {
+    if (!d || d.showLegalNotices === false) return '';
+    const legals = [];
+    if (d.biz && d.biz.rccm) legals.push(`RCCM : <strong>${d.biz.rccm}</strong>`);
+    if (d.biz && d.biz.niu) legals.push(`NIU : <strong>${d.biz.niu}</strong>`);
+    if (legals.length === 0 && d.biz && d.biz.taxId) legals.push(`${this.getLegalLabel(d.biz)} : <strong>${d.biz.taxId}</strong>`);
+    const parts = [];
+    if (d.legalNotices) parts.push(`<div>${d.legalNotices}</div>`);
+    if (legals.length > 0) parts.push(`<div>${legals.join(' · ')}</div>`);
+    if (d.client && d.client.taxId) {
+      parts.push(`<div>Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>`);
+    }
+    return parts.join('');
+  },
+
+  renderRowsCustom: function (d, opts) {
+    const o = opts || {};
+    const isDark = !!o.isDark;
+    const list = (d.items || []).filter(it => {
+      const lbl = it.name || it.description || '';
+      return String(lbl).trim().length > 0 || Number(it.totalHT || it.total || it.price || 0) > 0;
+    });
+    const colspan = o.showIndex ? 6 : 5;
+    if (list.length === 0) {
+      return `<tr><td colspan="${colspan}" style="text-align:center;color:${isDark ? '#64748B' : '#94A3B8'};padding:18px;font-size:13.5px;">Aucun article saisi</td></tr>`;
+    }
+    const showVat = d.showVat !== false;
+    const evenBg = o.rowEvenBg !== undefined ? o.rowEvenBg : (isDark ? '#1E222B' : '#FFFFFF');
+    const oddBg = o.rowOddBg !== undefined ? o.rowOddBg : (isDark ? '#181A20' : '#F8FAFC');
+    const textCol = o.textColor || (isDark ? '#E2E8F0' : '#1E293B');
+    const mutedCol = o.mutedColor || (isDark ? '#94A3B8' : '#64748B');
+    const totalCol = o.totalColor || (isDark ? '#F8FAFC' : '#0F172A');
+    const borderCss = o.borderCss || `1px solid ${isDark ? '#2D323F' : '#E2E8F0'}`;
+    const cellBorder = o.gridBorder ? `border:${borderCss};` : `border-bottom:${borderCss};`;
+    const pad = o.pad || '10px 10px';
+    const isPill = !!o.pill;
+
+    return list.map((it, i) => {
+      const unitStr = it.unit ? `\u00a0<span style="font-size:11.5px;color:${mutedCol};">${it.unit}</span>` : '';
+      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:11.5px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
+      const descHtml = this.cleanDesc(it.name || it.description || 'Article');
+      const bg = i % 2 === 0 ? evenBg : oddBg;
+      const totBg = o.totalColBg ? `background:${o.totalColBg};` : '';
+      const numStr = String(i + 1).padStart(2, '0');
+      const rStart = isPill ? 'border-radius:999px 0 0 999px;' : '';
+      const rEnd = isPill ? 'border-radius:0 999px 999px 0;' : '';
+      const idxCell = o.showIndex
+        ? `<td style="padding:${pad};font-size:13px;vertical-align:top;${cellBorder}${rStart}background:${bg};color:${mutedCol};text-align:center;font-weight:600;white-space:nowrap;">${numStr}</td>`
+        : '';
+      const descRad = (!o.showIndex && isPill) ? rStart : '';
+      return `
+        <tr style="${isPill ? '' : `background:${bg};`}page-break-inside:avoid;break-inside:avoid;">
+          ${idxCell}
+          <td style="padding:${pad};font-size:13.5px;vertical-align:top;${cellBorder}${descRad}background:${bg};color:${textCol};white-space:normal;overflow-wrap:anywhere;word-break:break-word;">
+            <strong style="font-weight:600;">${descHtml}</strong>
+          </td>
+          <td style="padding:${pad};font-size:13.5px;text-align:center;vertical-align:top;${cellBorder}background:${bg};color:${mutedCol};white-space:nowrap;">${it.quantity}${unitStr}</td>
+          <td style="padding:${pad};font-size:13.5px;text-align:right;vertical-align:top;${cellBorder}background:${bg};color:${textCol};white-space:nowrap;">${this.fmt(it.price, d.currency)}${discStr}</td>
+          <td style="padding:${pad};font-size:13px;text-align:center;vertical-align:top;${cellBorder}background:${bg};color:${mutedCol};white-space:nowrap;">${taxStr}</td>
+          <td style="padding:${pad};font-size:13.5px;text-align:right;vertical-align:top;font-weight:700;${cellBorder}${rEnd}background:${o.totalColBg || bg};${totBg}color:${totalCol};white-space:nowrap;">${this.fmt(it.totalHT || it.total, d.currency)}</td>
+        </tr>`;
+    }).join('');
+  },
+
+  renderTotalsCustom: function (d, opts) {
+    const o = opts || {};
+    const ac = o.ac || d.primaryColor || '#4F46E5';
+    const sec = o.sec || d.secondaryColor || '#64748B';
+    const isDark = !!o.isDark;
+    const _t = (key) => (window.KivoI18n ? KivoI18n.t(key, d.lang || 'fr') : key);
+    const lblSubtotal = d.lblSubtotal || _t('doc_subtotal_ht');
+    const lblTax = d.lblTax || _t('doc_vat_calc');
+    const lblTotal = d.lblTotal || _t('doc_total_ttc');
+    const showVat = d.showVat !== false;
+    const showDiscount = d.showDiscount !== false && (d.discount > 0);
+    const showDeposit = d.showDeposit !== false && (d.deposit > 0);
+    const depositAmount = showDeposit ? (d.deposit || 0) : 0;
+    const balanceDue = Math.max(0, (d.grandTotal || 0) - depositAmount);
+
+    const mutedCol = o.labelColor || (isDark ? '#94A3B8' : '#64748B');
+    const valCol = o.valueColor || (isDark ? '#F1F5F9' : '#0F172A');
+    const acDark = this.isHexDark(ac);
+    const secDark = this.isHexDark(sec);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const w = o.width || '295px';
+
+    if (o.variant === 'pill') {
+      const rowPillBg = isDark ? '#222631' : '#EAECEF';
+      return `<div style="width:${w};display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;background:${rowPillBg};padding:7px 16px;border-radius:999px;font-size:13px;color:${valCol};">
+          <span>${lblSubtotal}</span><strong>${this.fmt(d.subtotal, d.currency)}</strong>
+        </div>
+        ${showDiscount ? `<div style="display:flex;justify-content:space-between;background:${rowPillBg};padding:7px 16px;border-radius:999px;font-size:13px;color:#EF4444;">
+          <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
+        </div>` : ''}
+        ${showVat ? `<div style="display:flex;justify-content:space-between;background:${rowPillBg};padding:7px 16px;border-radius:999px;font-size:13px;color:${valCol};">
+          <span>${lblTax}</span><strong>${this.fmt(d.taxAmount, d.currency)}</strong>
+        </div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;background:${ac};color:${acTxt};padding:9px 16px;border-radius:999px;font-size:15.5px;font-weight:800;">
+          <span>${lblTotal}</span><span>${this.fmt(d.grandTotal, d.currency)}</span>
+        </div>
+        ${showDeposit ? `<div style="display:flex;justify-content:space-between;padding:4px 12px;color:#059669;font-size:12.5px;"><span>${d.lblDeposit || 'Acompte'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 12px;color:#D97706;font-size:14px;font-weight:800;"><span>${d.lblBalance || 'Solde net'}</span><span>${this.fmt(balanceDue, d.currency)}</span></div>` : ''}
+      </div>`;
+    }
+
+    if (o.variant === 'mintStack') {
+      const rowBg = o.rowBg || (isDark ? '#222631' : this.hexToRgba(sec, 0.14));
+      return `<div style="width:${w};display:flex;flex-direction:column;gap:3px;">
+        <div style="display:flex;justify-content:space-between;background:${rowBg};padding:8px 14px;font-size:13.5px;color:${valCol};">
+          <span>${lblSubtotal}</span><strong>${this.fmt(d.subtotal, d.currency)}</strong>
+        </div>
+        ${showDiscount ? `<div style="display:flex;justify-content:space-between;background:${rowBg};padding:8px 14px;font-size:13.5px;color:#EF4444;">
+          <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
+        </div>` : ''}
+        ${showVat ? `<div style="display:flex;justify-content:space-between;background:${rowBg};padding:8px 14px;font-size:13.5px;color:${valCol};">
+          <span>${lblTax}</span><strong>${this.fmt(d.taxAmount, d.currency)}</strong>
+        </div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;background:${rowBg};padding:10px 14px;font-size:16px;font-weight:800;color:${isDark ? '#F8FAFC' : '#0F172A'};">
+          <span>${lblTotal}</span><span>${this.fmt(d.grandTotal, d.currency)}</span>
+        </div>
+        ${showDeposit ? `<div style="display:flex;justify-content:space-between;padding:5px 10px 0;color:#059669;font-size:12.5px;"><span>${d.lblDeposit || 'Acompte'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:3px 10px 0;color:#D97706;font-size:14px;font-weight:800;"><span>${d.lblBalance || 'Solde net'}</span><span>${this.fmt(balanceDue, d.currency)}</span></div>` : ''}
+      </div>`;
+    }
+
+    if (o.variant === 'splitBar') {
+      const bdr = `1px solid ${isDark ? '#2D323F' : '#CBD5E1'}`;
+      return `<div style="width:${w};font-size:13.5px;">
+        <div style="display:flex;justify-content:space-between;padding:7px 8px;border-bottom:${bdr};color:${mutedCol};">
+          <span>${lblSubtotal}</span><strong style="color:${valCol};">${this.fmt(d.subtotal, d.currency)}</strong>
+        </div>
+        ${showDiscount ? `<div style="display:flex;justify-content:space-between;padding:7px 8px;border-bottom:${bdr};color:#EF4444;">
+          <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
+        </div>` : ''}
+        ${showVat ? `<div style="display:flex;justify-content:space-between;padding:7px 8px;border-bottom:${bdr};color:${mutedCol};">
+          <span>${lblTax}</span><strong style="color:${valCol};">${this.fmt(d.taxAmount, d.currency)}</strong>
+        </div>` : ''}
+        <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:6px;margin-top:8px;">
+          <div style="background:${sec};color:${secTxt};padding:9px 12px;font-weight:800;font-size:14px;display:flex;align-items:center;">${lblTotal}</div>
+          <div style="background:${ac};color:${acTxt};padding:9px 12px;font-weight:800;font-size:15.5px;text-align:right;display:flex;align-items:center;justify-content:flex-end;">${this.fmt(d.grandTotal, d.currency)}</div>
+        </div>
+        ${showDeposit ? `<div style="display:flex;justify-content:space-between;padding:6px 4px 0;color:#059669;font-size:12.5px;"><span>${d.lblDeposit || 'Acompte'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:3px 4px 0;color:#D97706;font-size:14px;font-weight:800;"><span>${d.lblBalance || 'Solde net'}</span><span>${this.fmt(balanceDue, d.currency)}</span></div>` : ''}
+      </div>`;
+    }
+
+    if (o.variant === 'filledBox') {
+      const boxBg = o.rowBg || (isDark ? '#222631' : '#F8FAFC');
+      const totalBarBg = o.totalBg || ac;
+      const totalBarTxt = o.totalTxt || (this.isHexDark(totalBarBg) ? '#FFFFFF' : '#0F172A');
+      const rowTxt = o.rowLabelColor || mutedCol;
+      return `<div style="width:${w};font-size:13.5px;">
+        <div style="background:${boxBg};padding:8px 14px;">
+          <div style="display:flex;justify-content:space-between;padding:4px 0;color:${rowTxt};">
+            <span>${lblSubtotal}</span><strong style="color:${valCol};">${this.fmt(d.subtotal, d.currency)}</strong>
+          </div>
+          ${showDiscount ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:#EF4444;">
+            <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
+          </div>` : ''}
+          ${showVat ? `<div style="display:flex;justify-content:space-between;padding:4px 0;color:${rowTxt};">
+            <span>${lblTax}</span><strong style="color:${valCol};">${this.fmt(d.taxAmount, d.currency)}</strong>
+          </div>` : ''}
+        </div>
+        <div style="background:${totalBarBg};color:${totalBarTxt};padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:800;">
+          <span>${lblTotal}</span><span>${this.fmt(d.grandTotal, d.currency)}</span>
+        </div>
+        ${showDeposit ? `<div style="display:flex;justify-content:space-between;padding:5px 10px 0;color:#059669;font-size:12.5px;"><span>${d.lblDeposit || 'Acompte'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:3px 10px 0;color:#D97706;font-size:14px;font-weight:800;"><span>${d.lblBalance || 'Solde net'}</span><span>${this.fmt(balanceDue, d.currency)}</span></div>` : ''}
+      </div>`;
+    }
+
+    // Default clean rule / doubleRule variant
+    const lineCol = o.lineColor || ac;
+    return `<div style="width:${w};font-size:13.5px;">
+      <div style="display:flex;justify-content:space-between;padding:5px 0;color:${mutedCol};">
+        <span>${lblSubtotal}</span><strong style="color:${valCol};font-weight:600;">${this.fmt(d.subtotal, d.currency)}</strong>
+      </div>
+      ${showDiscount ? `<div style="display:flex;justify-content:space-between;padding:5px 0;color:#EF4444;">
+        <span>Remise</span><strong>-${this.fmt(d.discount, d.currency)}</strong>
+      </div>` : ''}
+      ${showVat ? `<div style="display:flex;justify-content:space-between;padding:5px 0;color:${mutedCol};">
+        <span>${lblTax}</span><strong style="color:${valCol};font-weight:600;">${this.fmt(d.taxAmount, d.currency)}</strong>
+      </div>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;margin-top:6px;border-top:2px solid ${lineCol};${o.doubleRule ? `border-bottom:2px solid ${lineCol};` : ''}font-size:17.5px;font-weight:800;color:${o.totalColor || (isDark ? '#F8FAFC' : ac)};">
+        <span>${lblTotal}</span><span>${this.fmt(d.grandTotal, d.currency)}</span>
+      </div>
+      ${showDeposit ? `<div style="display:flex;justify-content:space-between;padding:5px 0 0;color:#059669;font-size:12.5px;"><span>${d.lblDeposit || 'Acompte'}</span><strong>-${this.fmt(depositAmount, d.currency)}</strong></div>
+        <div style="display:flex;justify-content:space-between;padding:3px 0 0;color:#D97706;font-size:14px;font-weight:800;"><span>${d.lblBalance || 'Solde net'}</span><span>${this.fmt(balanceDue, d.currency)}</span></div>` : ''}
+    </div>`;
+  },
+
+  renderTermsNotesBlock: function (d, titleCol, textCol, isDark) {
+    const _t = (key) => (window.KivoI18n ? KivoI18n.t(key, d.lang || 'fr') : key);
+    const payHtml = this.renderPaymentSection(d, titleCol, isDark);
+    const showSoloTerms = (!payHtml && d.terms && d.terms.trim());
+    const hasNotes = (d.showNotes !== false && d.notes && d.notes.trim());
+    return { payHtml, showSoloTerms, hasNotes, termsLabel: _t('doc_terms'), notesLabel: _t('doc_notes') };
   },
 
   // ── Nettoyage description multilignes ─────────────────────────────────
@@ -1288,6 +1552,193 @@ window.KivoTemplates = {
             <span style="font-size:6.5px;font-weight:900;color:#F5D0B5;">389 400 FCFA</span>
           </div>
         </div>`, '#181A20'),
+
+      strategy: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
+          <div style="background:#2D3134;color:#fff;padding:7px 8px;">
+            <div style="display:flex;justify-content:space-between;font-size:5px;opacity:0.85;margin-bottom:3px;">
+              <span>KIVO MATIQUE</span><span>FACTURE</span>
+            </div>
+            <div style="font-size:8px;font-weight:900;line-height:1.1;">STRATÉGIE DIGITALE</div>
+          </div>
+          <div style="padding:6px 8px;flex:1;display:flex;gap:5px;">
+            <div style="width:42px;font-size:4.5px;color:#475569;">
+              <strong style="color:#0F172A;">CLIENT</strong><br>Studio Pulse<br><br><strong style="color:#0F172A;">DATE</strong><br>22/06/2026
+            </div>
+            <div style="flex:1;background:#F1F5F9;padding:3px;display:flex;flex-direction:column;">
+              <div style="display:flex;font-size:4.5px;font-weight:800;border-bottom:1px solid #CBD5E1;padding-bottom:2px;margin-bottom:2px;">
+                <span style="flex:1;">Description</span><span>Total</span>
+              </div>
+              <div style="font-size:4.3px;color:#475569;display:flex;justify-content:space-between;"><span>UI Design</span><span>250k</span></div>
+              <div style="margin-top:auto;background:#E2E8F0;padding:2px 3px;display:flex;justify-content:space-between;font-size:5px;font-weight:900;">
+                <span>TOTAL</span><span>389 400</span>
+              </div>
+            </div>
+          </div>
+        </div>`, '#fff'),
+
+      ribbon: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
+          <div style="height:4px;background:#E11D48;"></div>
+          <div style="height:2.5px;background:#0F2942;margin-bottom:5px;"></div>
+          <div style="padding:0 8px;flex:1;display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <span style="font-size:6.5px;font-weight:900;color:#0F2942;">KIVO</span>
+              <span style="font-size:8px;font-weight:900;color:#E11D48;">FACTURE</span>
+            </div>
+            <div style="background:#E11D48;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
+              <span>N° Description</span><span>Total</span>
+            </div>
+            <div style="background:#FFF1F2;font-size:4.5px;padding:2px 4px;display:flex;justify-content:space-between;color:#1E293B;">
+              <span>01 Design UI</span><span>250 000</span>
+            </div>
+            <div style="margin-top:auto;margin-left:auto;background:#E11D48;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;margin-bottom:5px;">389 400 FCFA</div>
+          </div>
+          <div style="height:2.5px;background:#E11D48;"></div>
+          <div style="height:5px;background:#0F2942;"></div>
+        </div>`, '#fff'),
+
+      ledger: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
+          <div style="padding:6px 8px 4px;display:flex;justify-content:space-between;font-size:6px;font-weight:900;color:#0F2942;">
+            <span>KIVO</span><span style="font-size:4.5px;color:#64748B;">N° 001</span>
+          </div>
+          <div style="text-align:center;font-size:6.5px;font-weight:900;color:#0F2942;border-top:1px solid #B4882E;border-bottom:1px solid #B4882E;padding:2px 0;margin:0 8px 5px;">FACTURE</div>
+          <div style="padding:0 8px;flex:1;display:flex;flex-direction:column;">
+            <div style="background:#0F2942;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
+              <span>N° Description</span><span>Total</span>
+            </div>
+            <div style="border:1px solid #CBD5E1;font-size:4.3px;padding:3px 4px;display:flex;justify-content:space-between;"><span>1 Service Web</span><span>250k</span></div>
+            <div style="margin-top:auto;margin-bottom:4px;background:#0F2942;color:#F5D06B;padding:2px 5px;display:flex;justify-content:space-between;font-size:5px;font-weight:800;">
+              <span>TOTAL</span><span>389 400</span>
+            </div>
+          </div>
+          <div style="background:#0F2942;color:#F5D06B;font-size:4.5px;text-align:center;padding:3px;">Merci pour votre confiance</div>
+        </div>`, '#fff'),
+
+      prism: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
+          <div style="background:#0B1340;color:#fff;padding:8px 8px 10px;clip-path:polygon(0 0,100% 0,100% 82%,0 100%);display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:6px;font-weight:800;">KIVO</span>
+            <span style="font-size:8px;font-weight:900;">FACTURE</span>
+          </div>
+          <div style="padding:5px 8px;flex:1;display:flex;flex-direction:column;">
+            <div style="font-size:4.8px;font-weight:800;color:#EAB308;margin-bottom:3px;">FACTURÉ À : Studio Pulse</div>
+            <div style="background:#0B1340;color:#EAB308;font-size:4.5px;font-weight:800;padding:2px 4px;display:flex;justify-content:space-between;">
+              <span>DESCRIPTION</span><span>TOTAL</span>
+            </div>
+            <div style="margin-top:auto;margin-left:auto;background:#0B1340;color:#EAB308;padding:2px 6px;font-size:5px;font-weight:900;">389 400 FCFA</div>
+          </div>
+          <div style="background:#0B1340;height:14px;clip-path:polygon(0 0,100% 28%,100% 100%,0 100%);"></div>
+        </div>`, '#fff'),
+
+      horizon: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <span style="font-size:6.5px;font-weight:900;color:#0B4F78;">KIVO</span>
+            <span style="font-size:8.5px;font-weight:900;color:#0B4F78;">FACTURE</span>
+          </div>
+          <div style="font-size:4.8px;color:#334155;margin-bottom:5px;"><strong>Client :</strong> Studio Pulse</div>
+          <div style="background:#0B4F78;color:#fff;font-size:4.5px;font-weight:700;padding:2.5px 4px;display:flex;justify-content:space-between;">
+            <span>Description</span><span>Total</span>
+          </div>
+          <div style="border-bottom:1px solid #CBD5E1;font-size:4.5px;padding:2.5px 4px;display:flex;justify-content:space-between;">
+            <span>UI Design</span><span>250k</span>
+          </div>
+          <div style="margin-top:auto;margin-left:auto;width:72px;background:#E0F2F5;padding:3px 5px;display:flex;justify-content:space-between;font-size:5px;font-weight:800;color:#0F172A;">
+            <span>Total</span><span>389 400</span>
+          </div>
+        </div>`, '#fff'),
+
+      violet: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;">
+            <span style="font-size:6.5px;font-weight:900;color:#1E293B;">KIVO<br><span style="color:#5B4FA3;">Matique.</span></span>
+            <span style="font-size:7.5px;font-weight:900;color:#5B4FA3;">FACTURE</span>
+          </div>
+          <div style="background:#5B4FA3;color:#fff;font-size:4.5px;font-weight:700;padding:2.5px 4px;display:flex;justify-content:space-between;">
+            <span>Description</span><span>Total</span>
+          </div>
+          <div style="border-bottom:1px solid #5B4FA3;font-size:4.5px;padding:3px 4px;display:flex;justify-content:space-between;">
+            <span>Studio UI</span><span>250k</span>
+          </div>
+          <div style="margin-top:auto;margin-left:auto;background:#5B4FA3;color:#fff;padding:3px 6px;font-size:5px;font-weight:800;">TOTAL : 389 400</div>
+        </div>`, '#fff'),
+
+      cobalt: () => wrap(`
+        <div style="background:#F6F7FB;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #36499B;padding-bottom:4px;margin-bottom:5px;">
+            <span style="font-size:10px;font-weight:900;color:#36499B;">Facture</span>
+            <span style="font-size:4.5px;color:#475569;">N° 001</span>
+          </div>
+          <div style="background:#36499B;color:#fff;border-radius:999px;font-size:4.5px;font-weight:700;padding:2.5px 6px;display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span>No · Description</span><span>Total</span>
+          </div>
+          <div style="background:#EAECEF;border-radius:999px;font-size:4.3px;padding:2px 6px;display:flex;justify-content:space-between;margin-bottom:3px;">
+            <span>01 Design</span><span>250k</span>
+          </div>
+          <div style="margin-top:auto;margin-left:auto;background:#36499B;color:#fff;border-radius:999px;padding:2.5px 8px;font-size:5px;font-weight:800;">
+            Total : 389 400
+          </div>
+        </div>`, '#F6F7FB'),
+
+      sage: () => wrap(`
+        <div style="background:#F7F6F2;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
+          <div style="font-size:8.5px;font-weight:900;color:#255442;margin-bottom:4px;">FACTURE</div>
+          <div style="font-size:4.5px;color:#475569;margin-bottom:5px;"><strong>CLIENT :</strong> Studio Pulse</div>
+          <div style="border-top:1px solid #255442;border-bottom:1px solid #255442;padding:2px 0;font-size:4.5px;font-weight:700;color:#255442;display:flex;justify-content:space-between;">
+            <span>Articles</span><span>Total</span>
+          </div>
+          <div style="border-bottom:1px solid #D1D5DB;padding:2.5px 0;font-size:4.3px;display:flex;justify-content:space-between;">
+            <span>Prestation</span><span>250k</span>
+          </div>
+          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #255442;padding-top:3px;">
+            <span style="font-size:5.5px;font-weight:900;color:#255442;">MERCI !</span>
+            <span style="font-size:5.5px;font-weight:800;color:#0F172A;">389 400</span>
+          </div>
+        </div>`, '#F7F6F2'),
+
+      mint: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+            <span style="font-size:6px;font-weight:800;color:#4CB963;">KIVO</span>
+            <span style="font-size:8px;font-weight:900;color:#4CB963;">FACTURE</span>
+          </div>
+          <div style="height:4px;width:65%;background:#4CB963;border-radius:999px;margin-bottom:5px;"></div>
+          <div style="background:#4CB963;color:#fff;border-radius:999px;font-size:4.5px;font-weight:700;padding:2.5px 6px;display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span>Description</span><span>Total</span>
+          </div>
+          <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;">
+            <span>Dev App</span><span>250k</span>
+          </div>
+          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;">
+            <div style="width:14px;height:14px;background:#4CB963;border-radius:0 6px 6px 0;"></div>
+            <span style="font-size:5.5px;font-weight:900;color:#0F172A;">389 400 FCFA</span>
+          </div>
+        </div>`, '#fff'),
+
+      amber: () => wrap(`
+        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
+          <div style="height:6px;background:linear-gradient(90deg,transparent 40%,#F59E0B 40%);"></div>
+          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+              <span style="font-size:6px;font-weight:800;color:#B91C1C;">KIVO</span>
+              <span style="font-size:7.5px;font-weight:900;color:#F59E0B;border-bottom:2px solid #B91C1C;">FACTURE</span>
+            </div>
+            <div style="display:flex;font-size:4.5px;font-weight:700;color:#fff;">
+              <div style="flex:1.4;background:#B91C1C;padding:2px 4px;">Description</div>
+              <div style="flex:1;background:#F59E0B;padding:2px 4px;text-align:right;">Total</div>
+            </div>
+            <div style="border:1px solid #E2E8F0;font-size:4.3px;padding:2.5px 4px;display:flex;justify-content:space-between;">
+              <span>Service</span><span>250k</span>
+            </div>
+            <div style="margin-top:auto;margin-left:auto;display:flex;font-size:5px;font-weight:800;color:#fff;">
+              <span style="background:#F59E0B;padding:2px 5px;">Total</span>
+              <span style="background:#B91C1C;padding:2px 6px;">389 400</span>
+            </div>
+          </div>
+          <div style="height:5px;background:linear-gradient(90deg,#B91C1C 45%,#F59E0B 45%,#F59E0B 92%,#B91C1C 92%);"></div>
+        </div>`, '#fff'),
     };
 
     const fn = templates[id] || templates['minimalist'];
@@ -1529,6 +1980,1166 @@ window.KivoTemplates = {
     `;
   },
 
+  // 8. STUDIO SLATE (Strategy Banner + Total Column Shading)
+  renderStrategy: function (d) {
+    const ac = d.primaryColor || '#2D3134';
+    const sec = d.secondaryColor || '#64748B';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const bannerTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const bannerMuted = acDark ? 'rgba(255,255,255,0.75)' : '#475569';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const panelBg = isDarkBg ? '#222631' : '#F3F4F6';
+    const totColBg = isDarkBg ? '#2A303D' : '#E5E7EB';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 48, 'square', acDark) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const heroTitle = (d.showSubject !== false && d.subject && d.subject.trim()) ? d.subject.trim().toUpperCase() : docLbl;
+    const block = this.renderTermsNotesBlock(d, headCol, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <!-- Dark/Primary Top Banner -->
+          <div style="background:${ac};color:${bannerTxt};padding:26px 38px 24px 38px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px;">
+              <div style="display:flex;align-items:center;gap:12px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+                ${logo}
+                <div>
+                  <div style="font-size:15px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">${bizName}</div>
+                  ${d.biz && d.biz.legal ? `<div style="font-size:10.5px;color:${bannerMuted};margin-top:2px;">${d.biz.legal}</div>` : ''}
+                </div>
+              </div>
+              <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+                <div style="font-size:24px;font-weight:900;letter-spacing:0.04em;line-height:1;">${docLbl}</div>
+                <div style="font-size:11.5px;color:${bannerMuted};margin-top:4px;">DATE : ${issueDateStr}</div>
+                ${this.docStatusBadge(d)}
+              </div>
+            </div>
+            ${d.showSubject !== false ? `<div style="font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:${bannerMuted};margin-bottom:4px;">Objet du document</div>` : ''}
+            <div style="font-size:25px;font-weight:900;letter-spacing:0.01em;line-height:1.15;color:${bannerTxt};">${heroTitle}</div>
+          </div>
+
+          <!-- Split Body: Client Sidebar Left + Table Right -->
+          <div style="padding:24px 36px 14px 36px;display:grid;grid-template-columns:178px 1fr;gap:22px;align-items:start;">
+            <div>
+              <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${headCol};margin-bottom:6px;">FACTURÉ À</div>
+              <div style="font-size:13px;font-weight:700;color:${headCol};margin-bottom:3px;">${(d.client && d.client.name) || 'Client'}</div>
+              <div style="font-size:12px;color:${mutedCol};line-height:1.5;">
+                ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                ${cPhone ? `<div>${cPhone}</div>` : ''}
+                ${d.client && d.client.email ? `<div>${d.client.email}</div>` : ''}
+              </div>
+
+              <div style="margin-top:18px;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${headCol};margin-bottom:4px;">DATE D'ÉMISSION</div>
+                <div style="font-size:12.5px;color:${textCol};">${issueDateStr}</div>
+                ${dueDateStr ? `<div style="font-size:11px;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:${headCol};margin:12px 0 3px;">ÉCHÉANCE</div>
+                  <div style="font-size:12.5px;color:${textCol};">${dueDateStr}</div>` : ''}
+              </div>
+            </div>
+
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;font-weight:800;text-transform:uppercase;margin-bottom:6px;">
+                <span style="color:${sec};">${d.docNum ? 'RÉFÉRENCE : ' + d.docNum : ''}</span>
+                <span style="color:${headCol};">N° ${d.docNum}</span>
+              </div>
+              <div style="background:${panelBg};border-top:2px solid ${ac};">
+                <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+                  <colgroup><col style="width:32px;"><col style="width:auto;"><col style="width:82px;"><col style="width:52px;"><col style="width:46px;"><col style="width:94px;"></colgroup>
+                  <thead>
+                    <tr style="border-bottom:1px solid ${isDarkBg ? '#334155' : '#CBD5E1'};color:${headCol};">
+                      <th style="padding:9px 6px;text-align:center;font-weight:800;font-size:10.5px;">N°</th>
+                      <th style="padding:9px 8px;text-align:left;font-weight:800;font-size:10.5px;">${(d.colDesc || 'DESCRIPTION').toUpperCase()}</th>
+                      <th style="padding:9px 6px;text-align:right;font-weight:800;font-size:10.5px;">${(d.colPrice || 'P.U').toUpperCase()}</th>
+                      <th style="padding:9px 4px;text-align:center;font-weight:800;font-size:10.5px;">${(d.colQty || 'QTÉ').toUpperCase()}</th>
+                      <th style="padding:9px 4px;text-align:center;font-weight:800;font-size:10.5px;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                      <th style="padding:9px 8px;text-align:right;font-weight:800;font-size:10.5px;background:${totColBg};">${(d.colTotal || 'TOTAL').toUpperCase()}</th>
+                    </tr>
+                  </thead>
+                  <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: panelBg, rowOddBg: panelBg, totalColBg: totColBg, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E5E7EB'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '8px 6px' })}</tbody>
+                </table>
+              </div>
+
+              <!-- Highlighted Total Due Left + Breakdown Right -->
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:16px;">
+                <div>
+                  <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:${headCol};margin-bottom:4px;">TOTAL DÛ</div>
+                  <div style="font-size:22px;font-weight:900;color:${headCol};background:${panelBg};padding:8px 14px;border-left:4px solid ${ac};display:inline-block;">${this.fmt(d.grandTotal, d.currency)}</div>
+                </div>
+                ${this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '235px', lineColor: ac })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Info + Signature + Contact Footer -->
+        <div style="padding:10px 38px 24px 38px;">
+          <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:end;margin-bottom:14px;">
+            <div style="font-size:12px;line-height:1.5;color:${mutedCol};">
+              ${block.payHtml ? `<div style="margin-bottom:8px;">${block.payHtml}</div>` : ''}
+              ${block.showSoloTerms ? `<div style="margin-bottom:6px;"><strong style="color:${headCol};">${block.termsLabel} :</strong> ${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div><strong style="color:${headCol};">${block.notesLabel} :</strong> ${d.notes}</div>` : ''}
+            </div>
+            <div style="text-align:right;">
+              ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:12.5px;font-weight:700;color:${acDark ? ac : headCol};margin-bottom:10px;">${d.thankYouText}</div>` : ''}
+              <div style="font-size:10.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${mutedCol};">SIGNATURE AUTORISÉE</div>
+              <div style="width:155px;height:1px;background:${isDarkBg ? '#475569' : '#CBD5E1'};margin:22px 0 5px auto;"></div>
+              <div style="font-size:12px;font-weight:800;color:${headCol};">${(d.biz && (d.biz.owner || d.biz.name)) || ''}</div>
+            </div>
+          </div>
+          <div style="border-top:1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'};padding-top:10px;text-align:center;font-size:11.5px;color:${mutedCol};line-height:1.5;">
+            <div>${[bizName, d.biz && d.biz.address, bizPhone, d.biz && d.biz.email].filter(Boolean).join(' · ')}</div>
+            ${legalHtml}
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 9. CRIMSON NAVY (Dual Top & Bottom Accent Ribbon)
+  renderRibbon: function (d) {
+    const ac = d.primaryColor || '#E11D48';
+    const sec = d.secondaryColor || '#0F2942';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const headCol = isDarkBg ? '#FFFFFF' : sec;
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const rowRose = isDarkBg ? '#261D24' : this.hexToRgba(ac, 0.08);
+    const rowNavy = isDarkBg ? '#1D222D' : this.hexToRgba(sec, 0.06);
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 54, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, headCol, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <!-- Top Dual Ribbon -->
+          <div style="height:12px;background:${ac};"></div>
+          <div style="height:7px;background:${sec};margin-bottom:22px;"></div>
+
+          <div style="padding:0 38px;">
+            <!-- Header -->
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;">
+              <div style="${pos === 'center' ? 'margin:0 auto;text-align:center;' : pos === 'right' ? 'order:2;text-align:right;' : ''}">
+                ${logo ? `<div style="margin-bottom:6px;">${logo}</div>` : ''}
+                <div style="font-size:18px;font-weight:900;color:${headCol};letter-spacing:0.03em;text-transform:uppercase;">${bizName}</div>
+                ${d.biz && d.biz.legal ? `<div style="font-size:10.5px;color:${ac};font-weight:700;margin-top:2px;">${d.biz.legal}</div>` : ''}
+              </div>
+              <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+                <div style="font-size:32px;font-weight:900;color:${ac};letter-spacing:0.02em;line-height:1;">${docLbl}</div>
+                <div style="margin-top:8px;font-size:12.5px;color:${textCol};line-height:1.55;">
+                  <div><strong style="color:${mutedCol};">N° :</strong> <strong>${d.docNum}</strong></div>
+                  <div><strong style="color:${mutedCol};">Date :</strong> ${issueDateStr}</div>
+                  ${dueDateStr ? `<div><strong style="color:${mutedCol};">Échéance :</strong> ${dueDateStr}</div>` : ''}
+                </div>
+                ${this.docStatusBadge(d)}
+              </div>
+            </div>
+
+            ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-bottom:14px;padding:6px 12px;background:${rowNavy};border-left:3.5px solid ${ac};font-size:12.5px;font-weight:700;color:${headCol};"><span style="color:${mutedCol};font-weight:600;">Objet :</span> ${d.subject.trim()}</div>` : ''}
+
+            <!-- Payment/Issuer Info Left + Bill To Right -->
+            <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:24px;margin-bottom:20px;">
+              <div style="font-size:12.5px;line-height:1.55;">
+                ${block.payHtml ? block.payHtml : `
+                  <div style="font-weight:800;color:${headCol};font-size:12.5px;text-transform:uppercase;margin-bottom:4px;">ÉMETTEUR</div>
+                  ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+                  ${bizPhone ? `<div>Tél. : ${bizPhone}</div>` : ''}
+                  ${d.biz && d.biz.email ? `<div>${d.biz.email}</div>` : ''}`}
+              </div>
+              <div style="text-align:right;font-size:12.5px;line-height:1.55;">
+                <div style="font-weight:800;color:${headCol};font-size:11.5px;text-transform:uppercase;margin-bottom:4px;">FACTURÉ À :</div>
+                <div style="font-size:14px;font-weight:800;color:${ac};">${(d.client && d.client.name) || 'Client'}</div>
+                ${d.client && d.client.company ? `<div style="font-weight:600;">${d.client.company}</div>` : ''}
+                ${d.client && d.client.address ? `<div style="color:${mutedCol};">${d.client.address}</div>` : ''}
+                ${cPhone ? `<div style="color:${mutedCol};">${cPhone}</div>` : ''}
+                ${d.client && d.client.email ? `<div style="color:${mutedCol};">${d.client.email}</div>` : ''}
+              </div>
+            </div>
+
+            <!-- Crimson Table -->
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:12px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:70px;"><col style="width:112px;"><col style="width:56px;"><col style="width:118px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 8px;text-align:center;font-weight:800;font-size:11.5px;">N°</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:800;font-size:11.5px;">${(d.colDesc || 'DESCRIPTION').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:800;font-size:11.5px;">${(d.colQty || 'QTÉ').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:800;font-size:11.5px;">${(d.colPrice || 'PRIX').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:800;font-size:11.5px;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:800;font-size:11.5px;">${(d.colTotal || 'TOTAL').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: rowRose, rowOddBg: rowNavy, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#FFFFFF'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+
+            <!-- Totals Box Right -->
+            <div style="display:flex;justify-content:flex-end;margin-bottom:18px;">
+              ${this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowRose, totalBg: ac, totalTxt: acTxt })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Info + Signature + Dual Bottom Ribbon -->
+        <div>
+          <div style="padding:0 38px 14px 38px;">
+            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:end;">
+              <div style="font-size:12px;color:${mutedCol};line-height:1.5;">
+                ${block.showSoloTerms ? `<div style="margin-bottom:6px;"><strong style="color:${headCol};display:block;">${block.termsLabel.toUpperCase()}</strong>${d.terms}</div>` : ''}
+                ${block.hasNotes ? `<div style="margin-bottom:8px;"><strong style="color:${headCol};display:block;">${block.notesLabel.toUpperCase()}</strong>${d.notes}</div>` : ''}
+                <div style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;">
+                  ${bizPhone ? `<div><span style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:${ac};color:${acTxt};font-size:9px;margin-right:6px;">T</span>${bizPhone}</div>` : ''}
+                  ${d.biz && d.biz.email ? `<div><span style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:${sec};color:#fff;font-size:9px;margin-right:6px;">@</span>${d.biz.email}</div>` : ''}
+                  ${d.biz && d.biz.address ? `<div><span style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:${sec};color:#fff;font-size:9px;margin-right:6px;">A</span>${d.biz.address}</div>` : ''}
+                </div>
+                ${legalHtml ? `<div style="margin-top:5px;font-size:11px;">${legalHtml}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div style="width:150px;height:1px;background:${isDarkBg ? '#475569' : '#CBD5E1'};margin:18px 0 5px auto;"></div>
+                <div style="font-size:12px;font-weight:700;color:${headCol};margin-bottom:14px;">Signature · ${(d.biz && (d.biz.owner || d.biz.name)) || ''}</div>
+                ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:12px;font-weight:800;color:${headCol};letter-spacing:0.03em;">${d.thankYouText.toUpperCase()}</div>` : ''}
+              </div>
+            </div>
+          </div>
+          <div style="height:6px;background:linear-gradient(125deg,${ac} 0%,${ac} 12%,#FFFFFF 12%,#FFFFFF 13.5%,${ac} 13.5%,${ac} 100%);"></div>
+          <div style="height:14px;background:linear-gradient(125deg,${sec} 0%,${sec} 11%,${ac} 11%,${ac} 12.5%,#FFFFFF 12.5%,#FFFFFF 14.5%,${sec} 14.5%,${sec} 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 10. PRESTIGE LEDGER (Executive Grid + Gold Flourish + Stamp)
+  renderLedger: function (d) {
+    const ac = d.primaryColor || '#0F2942';
+    const sec = d.secondaryColor || '#B4882E';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const headCol = isDarkBg ? '#F8FAFC' : ac;
+    const mutedCol = isDarkBg ? '#94A3B8' : '#475569';
+    const gridBdr = isDarkBg ? '#334155' : '#94A3B8';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 56, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, sec, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:26px 36px 14px 36px;">
+          <!-- Header -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:12px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+              ${logo}
+              <div>
+                <div style="font-size:19px;font-weight:900;color:${headCol};letter-spacing:0.02em;text-transform:uppercase;">${bizName}</div>
+                ${d.biz && d.biz.legal ? `<div style="font-size:10px;font-weight:700;color:${sec};letter-spacing:0.05em;">${d.biz.legal}</div>` : ''}
+              </div>
+            </div>
+            <div style="font-size:11.5px;color:${mutedCol};line-height:1.55;text-align:${pos === 'right' ? 'left' : 'right'};">
+              <div style="font-size:13px;font-weight:800;color:${headCol};margin-bottom:2px;">${bizName}</div>
+              ${d.biz && d.biz.owner ? `<div>Responsable : ${d.biz.owner}</div>` : ''}
+              ${d.biz && d.biz.email ? `<div>Email : ${d.biz.email}</div>` : ''}
+              ${bizPhone ? `<div>Tél. : ${bizPhone}</div>` : ''}
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <!-- Ornamental Centered Title -->
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+            <div style="flex:1;height:1.5px;background:${sec};opacity:0.7;"></div>
+            <div style="text-align:center;">
+              <div style="font-size:21px;font-weight:900;color:${headCol};letter-spacing:0.06em;">${docLbl}</div>
+              <div style="font-size:10px;color:${sec};letter-spacing:0.35em;margin-top:-2px;">&#9670;</div>
+            </div>
+            <div style="flex:1;height:1.5px;background:${sec};opacity:0.7;"></div>
+          </div>
+
+          <!-- Customer Info + Invoice No Box -->
+          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:22px;align-items:start;margin-bottom:16px;">
+            <div>
+              <div style="background:${ac};color:${acTxt};font-size:11px;font-weight:800;letter-spacing:0.06em;padding:5px 10px;text-transform:uppercase;margin-bottom:8px;">INFORMATIONS CLIENT</div>
+              <div style="font-size:12.5px;line-height:1.65;">
+                <div style="border-bottom:1px solid ${gridBdr};padding:2px 0;"><strong>Client :</strong> ${(d.client && d.client.name) || '—'}</div>
+                ${d.client && d.client.address ? `<div style="border-bottom:1px solid ${gridBdr};padding:2px 0;"><strong>Adresse :</strong> ${d.client.address}</div>` : ''}
+                ${(cPhone || (d.client && d.client.email)) ? `<div style="border-bottom:1px solid ${gridBdr};padding:2px 0;"><strong>Contact :</strong> ${[cPhone, d.client && d.client.email].filter(Boolean).join(' · ')}</div>` : ''}
+                ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="border-bottom:1px solid ${gridBdr};padding:2px 0;"><strong>Objet :</strong> ${d.subject.trim()}</div>` : ''}
+              </div>
+            </div>
+            <div style="border:1.5px solid ${gridBdr};padding:10px 14px;font-size:12.5px;line-height:1.7;">
+              <div style="display:flex;justify-content:space-between;"><strong>N° :</strong> <strong>${d.docNum}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><strong>Date :</strong> <span>${issueDateStr}</span></div>
+              ${dueDateStr ? `<div style="display:flex;justify-content:space-between;"><strong>Échéance :</strong> <span>${dueDateStr}</span></div>` : ''}
+            </div>
+          </div>
+
+          <!-- Full Grid-Bordered Table -->
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;margin-bottom:0;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:8px 6px;text-align:center;border:1px solid ${ac};font-weight:800;font-size:11px;">N°</th>
+                <th style="padding:8px 8px;text-align:left;border:1px solid ${ac};font-weight:800;font-size:11px;">${(d.colDesc || 'DESCRIPTION').toUpperCase()}</th>
+                <th style="padding:8px 6px;text-align:center;border:1px solid ${ac};font-weight:800;font-size:11px;">${(d.colQty || 'QTÉ').toUpperCase()}</th>
+                <th style="padding:8px 8px;text-align:right;border:1px solid ${ac};font-weight:800;font-size:11px;">${(d.colPrice || 'PRIX UNIT.').toUpperCase()}</th>
+                <th style="padding:8px 6px;text-align:center;border:1px solid ${ac};font-weight:800;font-size:11px;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                <th style="padding:8px 8px;text-align:right;border:1px solid ${ac};font-weight:800;font-size:11px;">${(d.colTotal || 'MONTANT').toUpperCase()}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#1D222D' : '#F8FAFC', borderCss: `1px solid ${gridBdr}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '8px 6px' })}</tbody>
+          </table>
+
+          <!-- Totals Box flush below table -->
+          <div style="display:flex;justify-content:flex-end;margin-bottom:16px;">
+            ${this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '278px', rowBg: isDarkBg ? '#1E222B' : '#F8FAFC', totalBg: ac, totalTxt: this.isHexDark(ac) ? sec : '#0F172A' })}
+          </div>
+
+          <!-- Terms & Payment Left + Stamp/Signature Right -->
+          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:end;">
+            <div style="font-size:12px;line-height:1.5;color:${mutedCol};">
+              ${block.payHtml ? `<div style="margin-bottom:8px;">${block.payHtml}</div>` : ''}
+              ${block.showSoloTerms ? `<div style="margin-bottom:6px;"><strong style="color:${sec};display:block;text-transform:uppercase;">${block.termsLabel}</strong>${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div><strong style="color:${sec};display:block;text-transform:uppercase;">${block.notesLabel}</strong>${d.notes}</div>` : ''}
+              ${legalHtml ? `<div style="margin-top:6px;font-size:11px;">${legalHtml}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:flex-end;align-items:center;gap:14px;">
+              <div style="text-align:center;">
+                <div style="width:125px;height:1px;background:${gridBdr};margin-top:26px;margin-bottom:4px;"></div>
+                <div style="font-size:11px;font-weight:700;color:${headCol};">Signature autorisée</div>
+              </div>
+              <div style="width:62px;height:62px;border:1.5px dashed ${sec};border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;font-weight:700;color:${sec};padding:4px;line-height:1.2;">Cachet<br>${bizName.slice(0, 12)}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark Navy Gold Footer Band -->
+        <div style="background:${ac};color:${acTxt};border-top:2.5px solid ${sec};padding:11px 36px;text-align:center;">
+          ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-style:italic;font-size:13.5px;font-weight:700;color:${sec};margin-bottom:5px;">${d.thankYouText}</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;opacity:0.92;flex-wrap:wrap;gap:8px;">
+            <span>${(d.biz && d.biz.address) || bizName}</span>
+            <span>${(d.biz && d.biz.email) || ''}</span>
+            <span>${bizPhone || bizName}</span>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 11. MIDNIGHT PRISM (Faceted Navy Banner + Yellow Gold Accents)
+  renderPrism: function (d) {
+    const ac = d.primaryColor || '#0B1340';
+    const sec = d.secondaryColor || '#EAB308';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 52, 'square', this.isHexDark(ac)) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, sec, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div>
+          <!-- Top Prism Angled Banner -->
+          <div style="position:relative;background:${ac};color:${acTxt};padding:26px 40px 36px 40px;clip-path:polygon(0 0,100% 0,100% 82%,0 100%);overflow:hidden;">
+            <svg viewBox="0 0 800 140" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+              <polygon points="240,0 410,0 350,85" fill="rgba(255,255,255,0.08)"/>
+              <polygon points="410,0 560,0 480,105" fill="rgba(0,0,0,0.14)"/>
+              <polygon points="560,0 680,0 600,90" fill="rgba(255,255,255,0.06)"/>
+              <polygon points="365,78 405,65 390,108" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+              <polygon points="620,25 630,31 620,37" fill="#FFFFFF" opacity="0.8"/>
+            </svg>
+            <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:16px;">
+              <div style="display:flex;align-items:center;gap:12px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+                ${logo}
+                <div>
+                  <div style="font-size:17px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">${bizName}</div>
+                  ${d.biz && d.biz.legal ? `<div style="font-size:10.5px;opacity:0.75;">${d.biz.legal}</div>` : ''}
+                </div>
+              </div>
+              <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+                <div style="font-size:32px;font-weight:900;letter-spacing:0.03em;line-height:1;">${docLbl}</div>
+                <div style="font-size:13px;font-weight:700;color:${sec};margin-top:4px;">#${d.docNum}</div>
+                ${this.docStatusBadge(d)}
+              </div>
+            </div>
+          </div>
+
+          <div style="padding:14px 40px;">
+            <!-- Client & Date -->
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px;">
+              <div>
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:${sec};text-transform:uppercase;margin-bottom:5px;">FACTURÉ À :</div>
+                <div style="font-size:14.5px;font-weight:800;color:${headCol};">${(d.client && d.client.name) || 'Client'}</div>
+                <div style="font-size:12.5px;color:${mutedCol};line-height:1.5;">
+                  ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                  ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                  ${[cPhone, d.client && d.client.email].filter(Boolean).join(' · ')}
+                </div>
+                ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:${headCol};"><span style="color:${sec};">Objet :</span> ${d.subject.trim()}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:${sec};text-transform:uppercase;margin-bottom:4px;">DATE D'ÉMISSION :</div>
+                <div style="font-size:13px;font-weight:600;color:${headCol};">${issueDateStr}</div>
+                ${dueDateStr ? `<div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:${sec};text-transform:uppercase;margin:8px 0 3px;">ÉCHÉANCE :</div>
+                  <div style="font-size:12.5px;color:${textCol};">${dueDateStr}</div>` : ''}
+              </div>
+            </div>
+
+            <!-- Table -->
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:18px;">
+              ${this.tableColgroup()}
+              <thead>
+                <tr style="background:${ac};color:${sec};">
+                  <th style="padding:10px 12px;text-align:left;font-weight:800;font-size:11.5px;letter-spacing:0.04em;">${(d.colDesc || 'DESCRIPTION').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:center;font-weight:800;font-size:11.5px;">${(d.colQty || 'QTÉ').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:800;font-size:11.5px;">${(d.colPrice || 'PRIX').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:center;font-weight:800;font-size:11.5px;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 12px;text-align:right;font-weight:800;font-size:11.5px;">${(d.colTotal || 'TOTAL').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#1E222B' : '#F3F4F6', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E5E7EB'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+
+            <!-- Payment/Terms Left + Totals Right -->
+            <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:start;">
+              <div style="font-size:12px;line-height:1.5;color:${mutedCol};">
+                ${block.payHtml ? `<div style="margin-bottom:10px;">${block.payHtml}</div>` : ''}
+                ${block.showSoloTerms ? `<div style="margin-bottom:8px;"><strong style="color:${sec};display:block;font-size:11.5px;letter-spacing:0.05em;">${block.termsLabel.toUpperCase()}</strong>${d.terms}</div>` : ''}
+                ${block.hasNotes ? `<div><strong style="color:${sec};display:block;font-size:11.5px;letter-spacing:0.05em;">${block.notesLabel.toUpperCase()}</strong>${d.notes}</div>` : ''}
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;">
+                ${this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#222631' : '#F3F4F6', rowLabelColor: sec, totalBg: ac, totalTxt: sec })}
+                ${(d.showThankYou !== false && d.thankYouText) ? `<div style="margin-top:10px;font-size:12px;font-weight:700;color:${headCol};">${d.thankYouText}</div>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Prism Angled Footer -->
+        <div style="position:relative;background:${ac};color:${acTxt};padding:26px 40px 18px 40px;clip-path:polygon(0 0,100% 22%,100% 100%,0 100%);overflow:hidden;">
+          <svg viewBox="0 0 800 90" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+            <polygon points="480,90 540,18 610,90" fill="rgba(255,255,255,0.1)"/>
+            <polygon points="560,90 670,10 790,90" fill="rgba(255,255,255,0.06)"/>
+            <polygon points="440,68 475,20 505,58" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
+          </svg>
+          <div style="position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;font-size:11.5px;">
+            <div style="display:flex;flex-direction:column;gap:3px;">
+              ${bizPhone ? `<div>Tél. : ${bizPhone}</div>` : ''}
+              ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+              ${d.biz && d.biz.email ? `<div>${d.biz.email}</div>` : ''}
+            </div>
+            ${legalHtml ? `<div style="text-align:right;font-size:11px;opacity:0.85;">${legalHtml}</div>` : ''}
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 12. TEAL HORIZON (Minimalist Teal & Pastel Totals Stack)
+  renderHorizon: function (d) {
+    const ac = d.primaryColor || '#0B4F78';
+    const sec = d.secondaryColor || '#22A6B3';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 56, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, ac, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:34px 42px;color:${textCol};position:relative;">
+        <div>
+          <!-- Header -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:26px;">
+            <div style="display:flex;align-items:center;gap:12px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+              ${logo}
+              <div>
+                <div style="font-size:17px;font-weight:800;color:${headCol};">${bizName}</div>
+                ${d.biz && d.biz.legal ? `<div style="font-size:11px;color:${mutedCol};">${d.biz.legal}</div>` : ''}
+              </div>
+            </div>
+            <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+              <div style="font-size:36px;font-weight:900;color:${ac};letter-spacing:0.02em;line-height:1;">${docLbl}</div>
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <!-- Client Left + Date/Num Right -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:24px;">
+            <div>
+              <div style="font-size:13px;color:${mutedCol};margin-bottom:4px;">Facturé à :</div>
+              <div style="font-size:19px;font-weight:800;color:${headCol};margin-bottom:4px;">${(d.client && d.client.name) || 'Client'}</div>
+              <div style="font-size:12.5px;color:${mutedCol};line-height:1.55;">
+                ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                ${cPhone ? `<div>${cPhone}</div>` : ''}
+                ${d.client && d.client.email ? `<div>${d.client.email}</div>` : ''}
+                ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+              </div>
+            </div>
+            <div style="text-align:right;font-size:13px;color:${textCol};line-height:1.6;">
+              <div><span style="color:${mutedCol};font-weight:600;">Date :</span> <strong>${issueDateStr}</strong></div>
+              <div><span style="color:${mutedCol};font-weight:600;">N° :</span> <strong>${d.docNum}</strong></div>
+              ${dueDateStr ? `<div><span style="color:${mutedCol};font-weight:600;">Échéance :</span> ${dueDateStr}</div>` : ''}
+              ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-top:6px;font-weight:700;color:${ac};">${d.subject.trim()}</div>` : ''}
+            </div>
+          </div>
+
+          <!-- Teal Header Table with Clean Horizontal Rules -->
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px;margin-bottom:22px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:11px 14px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:11px 10px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="padding:11px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="padding:11px 8px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:11px 14px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '11px 12px' })}</tbody>
+          </table>
+
+          <!-- Payment Left + Pastel Teal Stacked Totals Right -->
+          <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start;">
+            <div style="font-size:12.5px;line-height:1.55;color:${mutedCol};">
+              ${block.payHtml ? `<div style="margin-bottom:10px;">${block.payHtml}</div>` : ''}
+              ${block.showSoloTerms ? `<div style="margin-bottom:8px;"><strong style="color:${headCol};">${block.termsLabel} :</strong> ${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div><strong style="color:${headCol};">${block.notesLabel} :</strong> ${d.notes}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              ${this.renderTotalsCustom(d, { variant: 'mintStack', ac, sec, isDark: isDarkBg, width: '265px' })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Thank-You + Contact Footer Left / Signature Right -->
+        <div style="margin-top:24px;">
+          ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:15px;font-weight:800;color:${ac};margin-bottom:20px;">${d.thankYouText}</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;">
+            <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+              <div style="font-size:13px;font-weight:800;color:${headCol};margin-bottom:3px;">Nous contacter</div>
+              <div>${[bizPhone, d.biz && d.biz.address, d.biz && d.biz.email].filter(Boolean).join('<br>')}</div>
+              ${legalHtml ? `<div style="margin-top:4px;font-size:11px;">${legalHtml}</div>` : ''}
+            </div>
+            <div style="text-align:center;">
+              <div style="width:170px;height:1px;background:${isDarkBg ? '#475569' : '#94A3B8'};margin-bottom:6px;"></div>
+              <div style="font-size:13.5px;font-weight:800;color:${headCol};">${(d.biz && (d.biz.owner || d.biz.name)) || ''}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 13. VIOLET STUDIO (Modern Agency + 3-Col Structured Footer)
+  renderViolet: function (d) {
+    const ac = d.primaryColor || '#5B4FA3';
+    const sec = d.secondaryColor || '#8B5CF6';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 52, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, ac, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:34px 40px 28px 40px;color:${textCol};position:relative;">
+        <div>
+          <!-- Agency Header -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px;">
+            <div style="${pos === 'center' ? 'margin:0 auto;text-align:center;' : pos === 'right' ? 'order:2;text-align:right;' : ''}">
+              ${logo ? `<div style="margin-bottom:6px;">${logo}</div>` : ''}
+              <div style="font-size:21px;font-weight:900;color:${headCol};line-height:1.1;">${bizName}<span style="color:${ac};">.</span></div>
+              ${d.biz && d.biz.legal ? `<div style="font-size:11px;color:${mutedCol};margin-top:3px;">${d.biz.legal}</div>` : ''}
+            </div>
+            <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+              <div style="font-size:27px;font-weight:900;color:${ac};letter-spacing:0.04em;line-height:1;">${docLbl}</div>
+              <div style="font-size:12.5px;font-weight:700;color:${headCol};margin-top:5px;">${issueDateStr} · N° ${d.docNum}</div>
+              ${dueDateStr ? `<div style="font-size:11.5px;color:${mutedCol};margin-top:2px;">Échéance : ${dueDateStr}</div>` : ''}
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <!-- Office Address Left + Client Right -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:20px;font-size:12.5px;line-height:1.55;">
+            <div>
+              <div style="font-weight:800;color:${headCol};margin-bottom:3px;">Adresse entreprise</div>
+              <div style="color:${mutedCol};">
+                ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+                ${bizPhone ? `<div>${bizPhone}</div>` : ''}
+                ${d.biz && d.biz.email ? `<div>${d.biz.email}</div>` : ''}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800;color:${headCol};margin-bottom:3px;">À : ${(d.client && d.client.name) || 'Client'}</div>
+              <div style="color:${mutedCol};">
+                ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                ${[cPhone, d.client && d.client.email].filter(Boolean).join(' · ')}
+              </div>
+            </div>
+          </div>
+
+          ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-bottom:12px;font-size:12.5px;font-weight:700;color:${ac};">Objet : ${d.subject.trim()}</div>` : ''}
+
+          <!-- Table -->
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:18px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:10px 14px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 10px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="padding:10px 12px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unitaire'}</th>
+                <th style="padding:10px 8px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 14px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${ac}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '11px 12px' })}</tbody>
+          </table>
+
+          <!-- Notes Left + Purple Total Badge Right -->
+          <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:center;">
+            <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+              ${block.hasNotes ? `<strong style="color:${headCol};display:block;margin-bottom:4px;">${block.notesLabel} :</strong><div>${d.notes}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              ${this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Thank-You + 3-Col Structured Footer -->
+        <div style="margin-top:20px;">
+          ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:13.5px;font-weight:800;color:${ac};margin-bottom:14px;">${d.thankYouText}</div>` : ''}
+          <div style="border-top:1.5px solid ${ac};padding-top:12px;display:grid;grid-template-columns:1fr 1.2fr 1.1fr;gap:16px;font-size:11.5px;color:${mutedCol};line-height:1.5;">
+            <div>
+              <div style="font-weight:800;color:${ac};margin-bottom:4px;">Contact</div>
+              ${d.biz && d.biz.email ? `<div>Email : ${d.biz.email}</div>` : ''}
+              ${bizPhone ? `<div>Tél. : ${bizPhone}</div>` : ''}
+            </div>
+            <div>
+              ${block.payHtml || `<div style="font-weight:800;color:${ac};margin-bottom:4px;">Entreprise</div><div>${bizName}</div>`}
+            </div>
+            <div>
+              <div style="font-weight:800;color:${ac};margin-bottom:4px;">Conditions &amp; Mentions</div>
+              ${d.terms ? `<div>${d.terms}</div>` : ''}
+              ${legalHtml}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 14. COBALT PILL (Rounded Pill Table & Soft Off-White)
+  renderCobalt: function (d) {
+    const ac = d.primaryColor || '#36499B';
+    const sec = d.secondaryColor || '#4F67D8';
+    const bg = d.bgColor || '#F6F7FB';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#1E293B';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pillBg = isDarkBg ? '#222631' : '#EAECEF';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 46, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d);
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, ac, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:34px 40px 28px 40px;color:${textCol};position:relative;">
+        <div>
+          <!-- Friendly Display Title + 4-Point Sparkle -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:14px;border-bottom:1px solid ${ac};margin-bottom:16px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              ${logo}
+              <div style="font-size:38px;font-weight:900;color:${ac};letter-spacing:-0.02em;line-height:1;">${docLbl}</div>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="${ac}" style="flex-shrink:0;"><path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z"/></svg>
+            </div>
+            <div style="text-align:right;font-size:12.5px;line-height:1.5;color:${headCol};">
+              <div><strong>N° :</strong> ${d.docNum}</div>
+              <div><strong>Date :</strong> ${issueDateStr}</div>
+              ${dueDateStr ? `<div><strong>Échéance :</strong> ${dueDateStr}</div>` : ''}
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <!-- 3-Column Strip -->
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;font-size:12.5px;margin-bottom:18px;line-height:1.5;">
+            <div>
+              <div style="font-style:italic;font-weight:800;color:${headCol};margin-bottom:2px;">Facturé à</div>
+              <div style="font-weight:700;color:${headCol};">${(d.client && d.client.name) || 'Client'}</div>
+              ${d.client && d.client.company ? `<div style="color:${mutedCol};">${d.client.company}</div>` : ''}
+            </div>
+            <div style="color:${mutedCol};">
+              ${cPhone ? `<div>${cPhone}</div>` : ''}
+              ${d.client && d.client.email ? `<div>${d.client.email}</div>` : ''}
+              ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="color:${ac};font-weight:700;">${d.subject.trim()}</div>` : ''}
+            </div>
+            <div style="text-align:right;color:${mutedCol};">
+              <div style="font-weight:700;color:${headCol};">${bizName}</div>
+              ${d.client && d.client.address ? `<div>${d.client.address}</div>` : (d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : '')}
+            </div>
+          </div>
+
+          <!-- Rounded Pill Table -->
+          <table style="width:100%;border-collapse:separate;border-spacing:0 6px;table-layout:fixed;font-size:13px;margin-bottom:10px;">
+            <colgroup><col style="width:40px;"><col style="width:auto;"><col style="width:66px;"><col style="width:108px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr>
+                <th style="background:${ac};color:${acTxt};padding:10px 8px;text-align:center;font-weight:700;border-radius:999px 0 0 999px;">N°</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 12px;text-align:right;font-weight:700;border-radius:0 999px 999px 0;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, pill: true, isDark: isDarkBg, rowEvenBg: pillBg, rowOddBg: pillBg, borderCss: 'none', textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '9px 8px' })}</tbody>
+          </table>
+
+          <!-- Right Pill Totals -->
+          <div style="display:flex;justify-content:flex-end;margin-bottom:18px;">
+            ${this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '320px' })}
+          </div>
+        </div>
+
+        <!-- Decorative Dots + 2-Col Footer -->
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div style="display:flex;gap:8px;"><span style="width:10px;height:10px;border-radius:50%;background:${ac};display:inline-block;"></span><span style="width:10px;height:10px;border-radius:50%;background:${sec};display:inline-block;"></span></div>
+            ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:12.5px;font-weight:700;color:${ac};">${d.thankYouText}</div>` : ''}
+            <div style="display:flex;gap:8px;"><span style="width:10px;height:10px;border-radius:50%;background:${sec};display:inline-block;"></span><span style="width:10px;height:10px;border-radius:50%;background:${ac};display:inline-block;"></span></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;font-size:12px;color:${mutedCol};line-height:1.55;margin-bottom:14px;">
+            <div>
+              ${block.showSoloTerms ? `<div style="font-style:italic;font-weight:800;color:${headCol};font-size:13px;margin-bottom:4px;">${block.termsLabel}</div><div>${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div style="font-style:italic;font-weight:800;color:${headCol};font-size:13px;margin:${block.showSoloTerms ? '8px' : '0'} 0 4px;">${block.notesLabel}</div><div>${d.notes}</div>` : ''}
+            </div>
+            <div>${block.payHtml}</div>
+          </div>
+
+          <div style="border-top:1px solid ${ac};padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:${mutedCol};flex-wrap:wrap;gap:8px;">
+            <span>${[bizName, d.biz && d.biz.address].filter(Boolean).join(' · ')}</span>
+            <span>${[d.biz && d.biz.email, bizPhone].filter(Boolean).join(' · ')}</span>
+          </div>
+          ${legalHtml ? `<div style="margin-top:4px;font-size:11px;color:${mutedCol};text-align:center;">${legalHtml}</div>` : ''}
+        </div>
+      </div>`;
+  },
+
+  // 15. BOTANICAL SAGE (Editorial Forest Green on Warm Ivory)
+  renderSage: function (d) {
+    const ac = d.primaryColor || '#255442';
+    const sec = d.secondaryColor || '#6B8F7B';
+    const bg = d.bgColor || '#F7F6F2';
+    const isDarkBg = this.isHexDark(bg);
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pos = (d.biz && d.biz.logoPosition) || 'right';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 48, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, ac, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:38px 42px 32px 42px;color:${textCol};position:relative;">
+        <div>
+          <!-- Top Title & Logo -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px;">
+            <div>
+              <div style="font-size:32px;font-weight:900;color:${ac};letter-spacing:0.04em;line-height:1;">${docLbl}</div>
+              ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-top:6px;font-size:12.5px;font-weight:700;color:${headCol};">${d.subject.trim()}</div>` : ''}
+              ${this.docStatusBadge(d)}
+            </div>
+            ${logo ? `<div style="${pos === 'center' ? 'margin:0 auto;' : ''}">${logo}</div>` : ''}
+          </div>
+
+          <!-- 4-Column Top Strip -->
+          <div style="display:grid;grid-template-columns:1fr 1.1fr 1.1fr 1fr;gap:14px;margin-bottom:22px;font-size:12px;">
+            <div>
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:${mutedCol};text-transform:uppercase;margin-bottom:3px;">N° DOCUMENT</div>
+              <div style="font-weight:800;color:${headCol};">${d.docNum}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:${mutedCol};text-transform:uppercase;margin-bottom:3px;">DATE</div>
+              <div style="font-weight:800;color:${headCol};">${issueDateStr.toUpperCase()}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:${mutedCol};text-transform:uppercase;margin-bottom:3px;">${dueDateStr ? 'ÉCHÉANCE' : 'STATUT'}</div>
+              <div style="font-weight:800;color:${headCol};">${dueDateStr ? dueDateStr.toUpperCase() : d.statusLabel.toUpperCase()}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:${mutedCol};text-transform:uppercase;margin-bottom:3px;">MONTANT DÛ</div>
+              <div style="font-weight:900;color:${ac};font-size:13.5px;">${this.fmt(d.grandTotal, d.currency)}</div>
+            </div>
+          </div>
+
+          <!-- 2-Column Billing -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:24px;font-size:12.5px;line-height:1.55;">
+            <div>
+              <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:${headCol};margin-bottom:5px;text-transform:uppercase;">FACTURÉ À :</div>
+              <div style="font-weight:800;color:${headCol};margin-bottom:2px;">${(d.client && d.client.name) || 'Client'}</div>
+              <div style="color:${mutedCol};">
+                ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                ${[cPhone, d.client && d.client.email].filter(Boolean).join('<br>')}
+              </div>
+            </div>
+            <div>
+              <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;color:${headCol};margin-bottom:5px;text-transform:uppercase;">DE LA PART DE :</div>
+              <div style="font-weight:800;color:${headCol};margin-bottom:2px;">${bizName}</div>
+              <div style="color:${mutedCol};">
+                ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+                ${[bizPhone, d.biz && d.biz.email].filter(Boolean).join('<br>')}
+                ${d.biz && d.biz.legal ? `<div style="margin-top:2px;">${d.biz.legal}</div>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <!-- Editorial Double-Bordered Hairline Table -->
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:18px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="border-top:2px solid ${ac};border-bottom:2px solid ${ac};color:${headCol};">
+                <th style="padding:10px 4px;text-align:left;font-weight:700;">${d.colDesc || 'Articles'}</th>
+                <th style="padding:10px 4px;text-align:center;font-weight:700;">${d.colQty || 'Quantité'}</th>
+                <th style="padding:10px 4px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="padding:10px 4px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 4px;text-align:right;font-weight:700;">${d.colTotal || 'Montant total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#D1D5DB'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '10px 4px' })}</tbody>
+          </table>
+
+          <!-- Payment/Notes Left + Double-Rule Totals Right -->
+          <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start;border-top:1.5px solid ${ac};padding-top:14px;">
+            <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+              ${block.payHtml ? `<div style="margin-bottom:8px;">${block.payHtml}</div>` : ''}
+              ${block.showSoloTerms ? `<div style="margin-bottom:6px;"><strong style="color:${headCol};">${block.termsLabel} :</strong> ${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div><strong style="color:${headCol};">${block.notesLabel} :</strong> ${d.notes}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              ${this.renderTotalsCustom(d, { variant: 'doubleRule', doubleRule: true, ac, sec, isDark: isDarkBg, width: '255px', totalColor: headCol })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom THANK YOU + Legal -->
+        <div style="margin-top:24px;">
+          ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:20px;font-weight:900;color:${ac};letter-spacing:0.03em;margin-bottom:6px;">${d.thankYouText.toUpperCase()}</div>` : ''}
+          ${legalHtml ? `<div style="font-size:11.5px;color:${mutedCol};line-height:1.5;">${legalHtml}</div>` : ''}
+        </div>
+      </div>`;
+  },
+
+  // 16. MINT CURVE (Emerald Pill + Geometric Rounded Arches)
+  renderMint: function (d) {
+    const ac = d.primaryColor || '#4CB963';
+    const sec = d.secondaryColor || '#16A34A';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 48, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, headCol, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div style="padding:32px 40px 14px 40px;">
+          <!-- Header -->
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:10px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+              ${logo}
+              <div>
+                <div style="font-size:15px;font-weight:800;color:${headCol};">${bizName}</div>
+                ${d.biz && d.biz.legal ? `<div style="font-size:10.5px;color:${mutedCol};">${d.biz.legal}</div>` : ''}
+              </div>
+            </div>
+            <div style="text-align:${pos === 'right' ? 'left' : 'right'};">
+              <div style="font-size:34px;font-weight:900;color:${ac};letter-spacing:0.03em;line-height:1;">${docLbl}</div>
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <!-- Progress Pill Bar + Doc Meta -->
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;">
+            <div style="height:10px;flex:1;background:${ac};border-radius:999px;"></div>
+            <div style="font-size:12px;color:${headCol};white-space:nowrap;">
+              <strong>N° :</strong> ${d.docNum} &nbsp;&nbsp; <strong>Date :</strong> ${issueDateStr}
+              ${dueDateStr ? ` &nbsp;&nbsp; <strong>Éch. :</strong> ${dueDateStr}` : ''}
+            </div>
+          </div>
+
+          <!-- Client + Decorative Vertical Pill Bars -->
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;">
+            <div>
+              <div style="font-size:12px;color:${mutedCol};margin-bottom:3px;">Facturé à :</div>
+              <div style="font-size:15.5px;font-weight:800;color:${headCol};margin-bottom:2px;">${(d.client && d.client.name) || 'Client'}</div>
+              <div style="font-size:12px;color:${mutedCol};line-height:1.5;">
+                ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                ${[cPhone, d.client && d.client.email].filter(Boolean).join(' · ')}
+              </div>
+              ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="margin-top:6px;font-size:12px;font-weight:700;color:${ac};">Objet : ${d.subject.trim()}</div>` : ''}
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-end;opacity:0.45;" aria-hidden="true">
+              <span style="width:7px;height:28px;border-radius:999px;background:#94A3B8;display:inline-block;"></span>
+              <span style="width:7px;height:28px;border-radius:999px;background:#94A3B8;display:inline-block;"></span>
+              <span style="width:7px;height:28px;border-radius:999px;background:#94A3B8;display:inline-block;"></span>
+              <span style="width:7px;height:28px;border-radius:999px;background:#94A3B8;display:inline-block;"></span>
+              <span style="width:7px;height:28px;border-radius:999px;background:#94A3B8;display:inline-block;"></span>
+            </div>
+          </div>
+
+          <!-- Rounded Pill Emerald Header Table -->
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin-bottom:18px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr>
+                <th style="background:${ac};color:${acTxt};padding:10px 14px;text-align:left;font-weight:700;border-radius:999px 0 0 999px;">${d.colDesc || 'Description'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 8px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 8px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 14px;text-align:right;font-weight:700;border-radius:0 999px 999px 0;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '10px 10px' })}</tbody>
+          </table>
+
+          <div style="border-top:1px solid ${isDarkBg ? '#334155' : '#CBD5E1'};padding-top:16px;display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:start;">
+            <div style="font-size:12px;color:${mutedCol};line-height:1.5;">
+              ${block.payHtml ? `<div style="margin-bottom:8px;">${block.payHtml}</div>` : ''}
+              ${block.showSoloTerms ? `<div style="margin-bottom:6px;"><strong style="color:${headCol};display:block;">${block.termsLabel}</strong>${d.terms}</div>` : ''}
+              ${block.hasNotes ? `<div><strong style="color:${headCol};display:block;">${block.notesLabel}</strong>${d.notes}</div>` : ''}
+            </div>
+            <div style="display:flex;justify-content:flex-end;">
+              ${this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '250px', lineColor: isDarkBg ? '#475569' : '#94A3B8', totalColor: headCol })}
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Signature + Arches & Mint Accent Tab -->
+        <div style="position:relative;padding:12px 40px 24px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;">
+          <div style="display:flex;align-items:center;gap:18px;">
+            <div style="width:28px;height:42px;background:${ac};border-radius:0 16px 16px 0;"></div>
+            <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+              <div>${[d.biz && d.biz.address, bizPhone, d.biz && d.biz.email].filter(Boolean).join('<br>')}</div>
+              ${legalHtml ? `<div style="font-size:11px;margin-top:3px;">${legalHtml}</div>` : ''}
+            </div>
+          </div>
+          <svg width="130" height="58" viewBox="0 0 130 58" fill="none" style="flex-shrink:0;margin-bottom:-24px;" aria-hidden="true">
+            <path d="M22 58 V28 A20 20 0 0 1 62 28 V58" stroke="${ac}" stroke-width="1.6"/>
+            <path d="M74 58 V38 A14 14 0 0 1 102 38 V58" stroke="${ac}" stroke-width="1.6"/>
+          </svg>
+          <div style="text-align:right;">
+            ${(d.showThankYou !== false && d.thankYouText) ? `<div style="font-size:11.5px;font-weight:700;color:${ac};margin-bottom:6px;">${d.thankYouText}</div>` : ''}
+            <div style="font-size:13.5px;font-weight:800;color:${headCol};">${(d.biz && (d.biz.owner || d.biz.name)) || ''}</div>
+            <div style="font-size:11px;color:${mutedCol};">${(d.biz && d.biz.legal) ? d.biz.legal : 'Direction'}</div>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 17. AMBER PIXEL (Split Terracotta Red & Amber Gold Architectural)
+  renderAmber: function (d) {
+    const ac = d.primaryColor || '#B91C1C';
+    const sec = d.secondaryColor || '#F59E0B';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const gridBdr = isDarkBg ? '#334155' : '#CBD5E1';
+    const pos = (d.biz && d.biz.logoPosition) || 'left';
+    const logo = d.showLogo !== false ? this.logoHtml(d.biz, 46, 'square', isDarkBg) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || 'Mon Entreprise';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+    const issueDateStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueDateStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+    const block = this.renderTermsNotesBlock(d, ac, textCol, isDarkBg);
+    const legalHtml = this.formatLegalLine(d);
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const cPhone = d.client && d.client.phone ? (this.formatPhoneNumber(d.client.phone) || d.client.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <!-- Top Edge Split Bar & Pixel Cluster -->
+          <div style="display:flex;justify-content:flex-end;">
+            <div style="width:54%;height:20px;background:${sec};margin-right:34px;"></div>
+          </div>
+
+          <div style="padding:10px 38px 16px 38px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;">
+              <div style="display:flex;align-items:center;gap:12px;${pos === 'center' ? 'margin:0 auto;' : pos === 'right' ? 'order:2;' : ''}">
+                ${logo}
+                <div>
+                  <div style="font-size:18px;font-weight:900;color:${sec};line-height:1.1;">${bizName}</div>
+                  ${d.biz && d.biz.legal ? `<div style="font-size:10.5px;color:${mutedCol};margin-top:2px;">${d.biz.legal}</div>` : ''}
+                </div>
+              </div>
+              <svg width="78" height="44" viewBox="0 0 78 44" style="flex-shrink:0;" aria-hidden="true">
+                <rect x="46" y="4" width="28" height="28" fill="${ac}"/>
+                <rect x="14" y="14" width="18" height="18" fill="${sec}"/>
+                <rect x="2" y="24" width="9" height="9" fill="${sec}"/>
+                <rect x="34" y="34" width="6" height="6" fill="${sec}"/>
+              </svg>
+            </div>
+
+            <!-- Client Left + Invoice Underlined Red Right -->
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px;">
+              <div>
+                <div style="font-size:12px;color:${mutedCol};margin-bottom:3px;">Facturé à :</div>
+                <div style="font-size:16.5px;font-weight:800;color:${headCol};margin-bottom:3px;">${(d.client && d.client.name) || 'Client'}</div>
+                <div style="font-size:12px;color:${mutedCol};line-height:1.5;">
+                  ${d.client && d.client.company ? `<div>${d.client.company}</div>` : ''}
+                  ${cPhone ? `<div><strong style="color:${sec};">Tél. :</strong> ${cPhone}</div>` : ''}
+                  ${d.client && d.client.email ? `<div><strong style="color:${sec};">Email :</strong> ${d.client.email}</div>` : ''}
+                  ${d.client && d.client.address ? `<div>${d.client.address}</div>` : ''}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:28px;font-weight:900;color:${sec};letter-spacing:0.03em;line-height:1;">${docLbl}</div>
+                <div style="width:42px;height:4px;background:${ac};margin:5px 0 8px auto;"></div>
+                <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+                  <div>N° : <strong style="color:${headCol};">${d.docNum}</strong></div>
+                  <div>Date : <strong style="color:${headCol};">${issueDateStr}</strong></div>
+                  ${dueDateStr ? `<div>Échéance : ${dueDateStr}</div>` : ''}
+                  ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="color:${ac};font-weight:700;">${d.subject.trim()}</div>` : ''}
+                </div>
+                ${this.docStatusBadge(d)}
+              </div>
+            </div>
+
+            <!-- Split-Color Header Grid Table -->
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;margin-bottom:18px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr>
+                  <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${gridBdr}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '9px 6px' })}</tbody>
+            </table>
+
+            <!-- Payment/Terms Left + Split Bar Total Right -->
+            <div style="display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:start;">
+              <div style="font-size:12px;color:${mutedCol};line-height:1.55;">
+                ${block.payHtml ? `<div style="margin-bottom:10px;">${block.payHtml}</div>` : ''}
+                ${block.showSoloTerms ? `<div style="margin-bottom:8px;"><strong style="color:${sec};display:block;">${block.termsLabel}</strong>${d.terms}</div>` : ''}
+                ${block.hasNotes ? `<div><strong style="color:${sec};display:block;">${block.notesLabel}</strong>${d.notes}</div>` : ''}
+              </div>
+              <div style="display:flex;justify-content:flex-end;">
+                ${this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '278px' })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Contact Badges + Split Color Edge Bar -->
+        <div>
+          <div style="padding:10px 38px 14px 38px;">
+            ${(d.showThankYou !== false && d.thankYouText) ? `<div style="text-align:center;font-size:12px;font-weight:700;color:${ac};margin-bottom:8px;">${d.thankYouText}</div>` : ''}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:11.5px;color:${mutedCol};flex-wrap:wrap;">
+              <div style="width:28px;height:3px;background:${ac};"></div>
+              ${d.biz && d.biz.email ? `<div style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:18px;border-radius:50%;background:${ac};color:${acTxt};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;">@</span><span>${d.biz.email}</span></div>` : ''}
+              ${d.biz && d.biz.address ? `<div style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:18px;border-radius:50%;background:${sec};color:${secTxt};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;">A</span><span>${d.biz.address}</span></div>` : ''}
+              ${bizPhone ? `<div style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:18px;border-radius:50%;background:${ac};color:${acTxt};display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;">T</span><span>${bizPhone}</span></div>` : ''}
+              <div style="width:28px;height:3px;background:${ac};"></div>
+            </div>
+            ${legalHtml ? `<div style="margin-top:6px;text-align:center;font-size:11px;color:${mutedCol};">${legalHtml}</div>` : ''}
+          </div>
+          <div style="display:grid;grid-template-columns:4fr 5fr 1fr;height:20px;">
+            <div style="background:${ac};"></div>
+            <div style="background:${sec};"></div>
+            <div style="background:${ac};"></div>
+          </div>
+        </div>
+      </div>`;
+  },
+
   // ── Main render dispatcher ────────────────────────────────────────────
   render: function (templateId, data) {
     const rawData = data || this.collectData();
@@ -1544,6 +3155,16 @@ window.KivoTemplates = {
       case 'clean':       html = this.renderClean(d); break;
       case 'editorial':   html = this.renderEditorial(d); break;
       case 'premium':     html = this.renderPremium(d); break;
+      case 'strategy':    html = this.renderStrategy(d); break;
+      case 'ribbon':      html = this.renderRibbon(d); break;
+      case 'ledger':      html = this.renderLedger(d); break;
+      case 'prism':       html = this.renderPrism(d); break;
+      case 'horizon':     html = this.renderHorizon(d); break;
+      case 'violet':      html = this.renderViolet(d); break;
+      case 'cobalt':      html = this.renderCobalt(d); break;
+      case 'sage':        html = this.renderSage(d); break;
+      case 'mint':        html = this.renderMint(d); break;
+      case 'amber':       html = this.renderAmber(d); break;
       default:            html = this.renderMinimalist(d); break;
     }
 
