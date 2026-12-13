@@ -4841,7 +4841,7 @@ window.KivoApp = {
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
     const validTemplates = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn))
       ? window.KivoTemplates.builtIn.map(t => t.id)
-      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber', 'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc'];
+      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber', 'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc', 'skysplit', 'indigoedge', 'studiosplit', 'amberdots', 'flamecorner', 'cobaltbanner', 'execnotch', 'monoslate', 'crimsoncard', 'greenwave'];
     const templateVal = validTemplates.includes(rawTemplateVal) ? rawTemplateVal : 'minimalist';
     setVal('builder-visual-template', templateVal);
     const docTplPal = this.getTemplatePalette(templateVal);
@@ -6390,8 +6390,8 @@ window.KivoApp = {
               PRO
             </div>
           ` : ''}
-          <div class="kivo-template-card-preview" style="height: 140px; padding: 0.75rem 1rem 0 1rem; ${isLocked ? 'opacity:0.65; filter:grayscale(30%);' : ''}">
-            ${window.KivoTemplates.miniPreview(t.id, this.state.business?.primaryColor)}
+          <div class="kivo-template-card-preview" style="height: 255px; padding: 0.85rem 0.75rem 0 0.75rem; ${isLocked ? 'opacity:0.65; filter:grayscale(30%);' : ''}">
+            ${window.KivoTemplates.miniPreview(t.id)}
           </div>
           <div class="kivo-template-card-body" style="padding: 1rem;">
             <h3 class="kivo-template-card-title" style="font-size:0.9rem; margin-bottom:0.25rem;">${t.name}</h3>
@@ -6410,8 +6410,8 @@ window.KivoApp = {
       } else {
         cGallery.innerHTML = customs.map((t, idx) => `
           <div class="kivo-template-card" style="cursor:pointer; position:relative;" onclick="KivoApp.startTemplateDocument('${docType}', '${t.id}', true)">
-            <div class="kivo-template-card-preview" style="height: 140px; padding: 0.75rem 1rem 0 1rem;">
-              ${window.KivoTemplates.miniPreview(t.baseTemplateId || t.id, t.primaryColor)}
+            <div class="kivo-template-card-preview" style="height: 255px; padding: 0.85rem 0.75rem 0 0.75rem;">
+              ${window.KivoTemplates.miniPreview(t.baseTemplateId || t.id, t.primaryColor, t.secondaryColor, t.bgColor)}
             </div>
             <div class="kivo-template-card-body" style="padding: 1rem;">
               <h3 class="kivo-template-card-title" style="font-size:0.9rem; margin-bottom:0.25rem;">${t.name}</h3>
@@ -8189,8 +8189,12 @@ window.KivoApp = {
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 PRO
               </div>` : ''}
-            <div class="kivo-template-card-preview" style="${isLocked ? 'opacity:0.65;filter:grayscale(30%);' : ''}">
+            <div class="kivo-template-card-preview" style="${isLocked ? 'opacity:0.72;filter:grayscale(25%);' : ''}" onclick="KivoApp.openTemplateFullPreview('${tmpl.id}')" title="Cliquer pour agrandir la facture complète">
               ${KivoTemplates.miniPreview(tmpl.id)}
+              <span class="kivo-template-preview-badge">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                Voir l'exemple complet
+              </span>
             </div>
             <div class="kivo-template-card-body">
               <h3 class="kivo-template-card-title">${tmpl.name}</h3>
@@ -8283,7 +8287,17 @@ window.KivoApp = {
       noirslant:    { primary: '#33373B', secondary: '#64748B', bg: '#FFFFFF' },
       azurearrow:   { primary: '#1E73FF', secondary: '#475569', bg: '#FFFFFF' },
       tealcurve:    { primary: '#009E93', secondary: '#171C21', bg: '#FFFFFF' },
-      cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' }
+      cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' },
+      skysplit:     { primary: '#0284C7', secondary: '#B8DCF2', bg: '#FFFFFF' },
+      indigoedge:   { primary: '#24288E', secondary: '#374151', bg: '#FFFFFF' },
+      studiosplit:  { primary: '#F59E0B', secondary: '#E5E7EB', bg: '#FFFFFF' },
+      amberdots:    { primary: '#F59E0B', secondary: '#1F2937', bg: '#FFFFFF' },
+      flamecorner:  { primary: '#EA580C', secondary: '#1E293B', bg: '#FFFFFF' },
+      cobaltbanner: { primary: '#0284C7', secondary: '#3F3F46', bg: '#F1F5F9' },
+      execnotch:    { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
+      monoslate:    { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
+      crimsoncard:  { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
+      greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' }
     };
     return map[templateId] || map.minimalist;
   },
@@ -8361,6 +8375,39 @@ window.KivoApp = {
     this.updateTemplateEditorMiniPreview();
   },
 
+  openTemplateFullPreview: function (templateId) {
+    if (!window.KivoTemplates) return;
+    const modal = document.getElementById('modal-template-full-preview');
+    const titleEl = document.getElementById('template-full-preview-title');
+    const descEl = document.getElementById('template-full-preview-desc');
+    const bodyEl = document.getElementById('template-full-preview-body');
+    const useBtn = document.getElementById('template-full-preview-use-btn');
+    if (!modal || !bodyEl) return;
+
+    const tmplObj = KivoTemplates.builtIn.find(t => t.id === templateId);
+    const isLocked = !this.canUse('template', templateId);
+    if (titleEl) titleEl.textContent = tmplObj ? `Modèle : ${tmplObj.name}` : 'Aperçu du modèle';
+    if (descEl) descEl.textContent = tmplObj ? `${tmplObj.desc} — Exemple complet KIVO MATIQUE` : 'Exemple complet KIVO MATIQUE';
+
+    const sample = KivoTemplates.getPreviewSample(templateId);
+    const fullHtml = KivoTemplates.render(templateId, sample);
+    bodyEl.innerHTML = `<div style="width:794px;min-height:1123px;background:${sample.bgColor || '#fff'};box-shadow:0 20px 50px rgba(0,0,0,0.22);border-radius:4px;overflow:hidden;flex-shrink:0;">${fullHtml}</div>`;
+
+    if (useBtn) {
+      useBtn.textContent = isLocked ? 'Passer à Pro pour utiliser' : 'Utiliser ce modèle';
+      useBtn.onclick = () => {
+        this.closeModal('modal-template-full-preview');
+        if (isLocked) {
+          this.promptProTemplate(tmplObj ? tmplObj.name : templateId);
+        } else {
+          this.useTemplate(templateId);
+        }
+      };
+    }
+
+    this.openModal('modal-template-full-preview');
+  },
+
   updateTemplateEditorMiniPreview: function () {
     const previewContainer = document.getElementById('template-editor-mini-preview');
     if (!previewContainer) return;
@@ -8370,7 +8417,7 @@ window.KivoApp = {
     const bg = document.getElementById('template-editor-bg')?.value || '#FFFFFF';
 
     if (window.KivoTemplates && typeof window.KivoTemplates.miniPreview === 'function') {
-      previewContainer.innerHTML = `<div style="background:${bg}; width:100%; height:100%; display:flex; align-items:center; justify-content:center;">${window.KivoTemplates.miniPreview(baseTmpl, primary)}</div>`;
+      previewContainer.innerHTML = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;">${window.KivoTemplates.miniPreview(baseTmpl, primary, secondary, bg)}</div>`;
     } else {
       previewContainer.innerHTML = `<div style="background:${bg}; width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:${primary}; font-weight:700;">${baseTmpl.toUpperCase()}</div>`;
     }

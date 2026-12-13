@@ -34,7 +34,17 @@ window.KivoTemplates = {
     { id: 'noirslant',    name: 'Noir Slant',      desc: 'Bandeau incliné anthracite et panneau paiement biseauté.' },
     { id: 'azurearrow',   name: 'Azure Chevron',   desc: 'Bandeaux fléchés bleu cobalt et totaux en chevron.' },
     { id: 'tealcurve',    name: 'Teal Wave',       desc: 'Double vague courbée bleu sarcelle et anthracite.' },
-    { id: 'cobaltarc',    name: 'Cobalt Frame',    desc: 'Titre vertical azur, barres marine et formes arrondies.' }
+    { id: 'cobaltarc',    name: 'Cobalt Frame',    desc: 'Titre vertical azur, barres marine et formes arrondies.' },
+    { id: 'skysplit',     name: 'Split Sky',       desc: 'Moitié supérieure épurée et bloc inférieur bleu ciel.' },
+    { id: 'indigoedge',   name: 'Indigo Edge',     desc: 'Angles arrondis bleu roi et en-tête biseauté.' },
+    { id: 'studiosplit',  name: 'Studio Split',    desc: 'Colonne verticale grisée et barre orange ambre.' },
+    { id: 'amberdots',    name: 'Amber Dots',      desc: 'Design aéré ponctué de cercles géométriques ambre.' },
+    { id: 'flamecorner',  name: 'Flame Corner',    desc: 'Terre cuite dynamique avec bloc contact incliné.' },
+    { id: 'cobaltbanner', name: 'Cobalt Banner',   desc: 'Bandeau total bleu cobalt et pied légal anthracite.' },
+    { id: 'execnotch',    name: 'Executive Notch', desc: 'En-tête bleu nuit découpé et tableau bleu royal.' },
+    { id: 'monoslate',    name: 'Mono Slate',      desc: 'Badge logo vertical ardoise et lignes gris sobre.' },
+    { id: 'crimsoncard',  name: 'Crimson Card',    desc: 'Carte verticale rouge pour logo/client et total bicolore.' },
+    { id: 'greenwave',    name: 'Green Wave',      desc: 'Vagues courbées vert émeraude et tableau quadrillé.' }
   ],
 
   defaultPalettes: {
@@ -64,7 +74,17 @@ window.KivoTemplates = {
     noirslant:    { primary: '#33373B', secondary: '#64748B', bg: '#FFFFFF' },
     azurearrow:   { primary: '#1E73FF', secondary: '#475569', bg: '#FFFFFF' },
     tealcurve:    { primary: '#009E93', secondary: '#171C21', bg: '#FFFFFF' },
-    cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' }
+    cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' },
+    skysplit:     { primary: '#0284C7', secondary: '#B8DCF2', bg: '#FFFFFF' },
+    indigoedge:   { primary: '#24288E', secondary: '#374151', bg: '#FFFFFF' },
+    studiosplit:  { primary: '#F59E0B', secondary: '#E5E7EB', bg: '#FFFFFF' },
+    amberdots:    { primary: '#F59E0B', secondary: '#1F2937', bg: '#FFFFFF' },
+    flamecorner:  { primary: '#EA580C', secondary: '#1E293B', bg: '#FFFFFF' },
+    cobaltbanner: { primary: '#0284C7', secondary: '#3F3F46', bg: '#F1F5F9' },
+    execnotch:    { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
+    monoslate:    { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
+    crimsoncard:  { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
+    greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' }
   },
 
   isFullHtml: function () {
@@ -1575,505 +1595,100 @@ window.KivoTemplates = {
     `;
   },
 
-  // ── Gallery Mini-Previews (Miniatures avec "KIVO" et contenu complet) ──
-  miniPreview: function (id) {
-    const wrap = (inner, bg) =>
-      `<div class="tmpl-mini-wrap" style="background:${bg || '#fff'};width:155px;height:195px;position:relative;display:flex;flex-direction:column;box-shadow:0 12px 26px -4px rgba(0,0,0,0.22);overflow:hidden;box-sizing:border-box;">
-        ${inner}
-      </div>`;
+  // ── Logo SVG officiel KIVO & Exemple complet A4 pour aperçus modèles ──
+  getKivoBrandLogoDataUri: function (accentHex) {
+    const c1 = accentHex || '#4F46E5';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><defs><linearGradient id="kg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="#7C3AED"/></linearGradient></defs><rect width="96" height="96" rx="22" fill="url(#kg)"/><path d="M28 24V72M28 48L58 24M42 40L64 72" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  },
 
-    const templates = {
-      minimalist: () => wrap(`
-        <div style="padding:9px;background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;border-bottom:1px solid #E2E8F0;padding-bottom:5px;">
-            <div>
-              <div style="font-size:7px;font-weight:900;color:#0F172A;letter-spacing:0.5px;">KIVO MATIQUE</div>
-              <div style="font-size:5px;color:#94A3B8;">Dakar, Sénégal</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-family:serif;font-size:11px;font-weight:900;color:#0F172A;line-height:1;">KIVO</div>
-              <div style="font-size:5px;color:#64748B;margin-top:1px;">K-2026-0001</div>
-            </div>
-          </div>
-          <div style="margin-bottom:5px;font-size:5.5px;color:#475569;line-height:1.3;">
-            <span style="font-weight:700;color:#0F172A;">Client :</span> Studio Pulse (A. Diop)<br>
-            <span style="font-size:5px;color:#94A3B8;">Émission : 22/06/2026</span>
-          </div>
-          <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:2px;overflow:hidden;margin-bottom:4px;">
-            <div style="display:flex;background:#F1F5F9;padding:2px 3px;font-size:5px;font-weight:700;color:#334155;">
-              <div style="flex:2;">Prestation</div><div style="width:14px;text-align:center;">Qté</div><div style="width:14px;text-align:center;">TVA</div><div style="width:26px;text-align:right;">Total</div>
-            </div>
-            <div style="padding:2px 3px;font-size:4.8px;color:#475569;border-bottom:1px solid #F1F5F9;display:flex;">
-              <div style="flex:2;">Dev Web UI</div><div style="width:14px;text-align:center;">1</div><div style="width:14px;text-align:center;">18%</div><div style="width:26px;text-align:right;">250k</div>
-            </div>
-            <div style="padding:2px 3px;font-size:4.8px;color:#475569;display:flex;">
-              <div style="flex:2;">Cloud SaaS</div><div style="width:14px;text-align:center;">1</div><div style="width:14px;text-align:center;">18%</div><div style="width:26px;text-align:right;">80k</div>
-            </div>
-          </div>
-          <div style="margin-top:auto;border-top:1px solid #E2E8F0;padding-top:3px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:5px;color:#10B981;font-weight:800;">TOTAL TTC</span>
-            <div style="text-align:right;font-size:6.5px;font-weight:900;color:#0F172A;">389 400 FCFA</div>
-          </div>
-        </div>`, '#fff'),
-
-      corporate: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#1E3A5F;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">
-            <div style="color:#fff;font-size:7px;font-weight:800;">KIVO MATIQUE</div>
-            <div style="color:#fff;font-size:10px;font-weight:900;">KIVO</div>
-          </div>
-          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="background:#EFF6FF;border-radius:2px;padding:3px;margin-bottom:4px;font-size:5px;color:#1E3A5F;">
-              <strong>Client :</strong> Studio Pulse SARL
-            </div>
-            <div style="border:1px solid #DBEAFE;border-radius:2px;overflow:hidden;margin-bottom:4px;">
-              <div style="display:flex;background:#1E3A5F;color:#fff;padding:2px 3px;font-size:4.8px;font-weight:700;">
-                <div style="flex:2;">Article</div><div style="width:14px;text-align:center;">Qté</div><div style="width:14px;text-align:center;">TVA</div><div style="width:26px;text-align:right;">Total</div>
-              </div>
-              <div style="padding:2px 3px;font-size:4.8px;color:#334155;border-bottom:1px solid #EFF6FF;display:flex;">
-                <div style="flex:2;">Prestation UI</div><div style="width:14px;text-align:center;">1</div><div style="width:14px;text-align:center;">18%</div><div style="width:26px;text-align:right;">250k</div>
-              </div>
-            </div>
-            <div style="margin-top:auto;background:#1E3A5F;color:#fff;padding:3px 6px;border-radius:2px;display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:4.8px;opacity:0.8;">Total TTC</span>
-              <span style="font-size:6.5px;font-weight:900;">389 400 FCFA</span>
-            </div>
-          </div>
-        </div>`, '#fff'),
-
-      elegant: () => wrap(`
-        <div style="background:#FFFDF7;height:100%;display:flex;flex-direction:column;border:2px solid #E8D5A0;box-sizing:border-box;padding:7px;font-family:Georgia,serif;">
-          <div style="text-align:center;border-bottom:1px solid #C9A84C;padding-bottom:4px;margin-bottom:5px;">
-            <div style="font-size:11px;color:#C9A84C;font-weight:700;font-style:italic;">KIVO</div>
-            <div style="font-size:4.8px;color:#A68B3A;">Édition Haute Facturation · K-2026-0001</div>
-          </div>
-          <div style="font-size:5px;color:#6B5C2A;margin-bottom:4px;">
-            <strong>Destinataire :</strong> Studio Pulse SARL
-          </div>
-          <div style="border:1px solid #E8D5A0;border-radius:2px;overflow:hidden;margin-bottom:4px;">
-            <div style="display:flex;background:#FDF9EF;color:#C9A84C;padding:2px 3px;font-size:4.8px;font-weight:700;">
-              <div style="flex:2;">Prestation</div><div style="width:14px;text-align:center;">Qté</div><div style="width:14px;text-align:center;">TVA</div><div style="width:26px;text-align:right;">Total</div>
-            </div>
-            <div style="padding:2px 3px;font-size:4.8px;color:#4A3B22;display:flex;">
-              <div style="flex:2;">Création Visuelle</div><div style="width:14px;text-align:center;">1</div><div style="width:14px;text-align:center;">18%</div><div style="width:26px;text-align:right;">250k</div>
-            </div>
-          </div>
-          <div style="margin-top:auto;border-top:1px solid #C9A84C;padding-top:3px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:5px;color:#A68B3A;font-style:italic;">Total TTC</span>
-            <div style="font-size:6.5px;font-weight:900;color:#C9A84C;">389 400 FCFA</div>
-          </div>
-        </div>`, '#FFFDF7'),
-
-      modern: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:7px;">
-          <div style="height:3px;background:linear-gradient(90deg,#7C3AED,#EC4899);border-radius:2px;margin-bottom:4px;"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <span style="font-size:7px;font-weight:900;color:#7C3AED;">KIVO</span>
-            <span style="font-size:5px;color:#7C3AED;font-weight:700;background:#F5F3FF;padding:1px 4px;border-radius:6px;">PAYÉE</span>
-          </div>
-          <div style="background:#F5F3FF;border-radius:2px;padding:3px;margin-bottom:4px;font-size:5px;color:#4338CA;">
-            <strong>Client :</strong> Studio Pulse SARL
-          </div>
-          <div style="margin-top:auto;background:linear-gradient(135deg,#7C3AED,#8B5CF6);color:#fff;padding:3px 6px;border-radius:3px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:4.8px;opacity:0.9;">Total TTC</span>
-            <span style="font-size:6.5px;font-weight:900;">389 400 FCFA</span>
-          </div>
-        </div>`, '#fff'),
-
-      clean: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;border-top:3px solid #0E7490;box-sizing:border-box;padding:7px;font-family:Inter,sans-serif;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <span style="font-size:8px;font-weight:900;color:#0E7490;">KIVO</span>
-            <span style="font-size:5px;color:#64748B;">K-2026-0001</span>
-          </div>
-          <div style="border-left:2px solid #0E7490;padding-left:4px;margin-bottom:5px;font-size:5px;color:#334155;">
-            <strong>Client :</strong> Studio Pulse SARL
-          </div>
-          <div style="margin-top:auto;background:#0E7490;color:#fff;padding:3px 6px;border-radius:2px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:4.8px;">Total TTC</span>
-            <span style="font-size:6.5px;font-weight:900;">389 400 FCFA</span>
-          </div>
-        </div>`, '#fff'),
-
-      editorial: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#111;padding:5px 7px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="color:#fff;font-size:7px;font-weight:900;">KIVO</span>
-            <span style="color:#EF4444;font-size:7px;font-weight:900;">FACTURE</span>
-          </div>
-          <div style="padding:6px;flex:1;display:flex;flex-direction:column;">
-            <div style="font-size:5px;color:#111;margin-bottom:4px;border-bottom:1px solid #111;padding-bottom:2px;">
-              <strong>CLIENT :</strong> Studio Pulse SARL
-            </div>
-            <div style="margin-top:auto;border:1.5px solid #111;padding:2px 5px;display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:4.8px;font-weight:800;color:#111;">TOTAL TTC</span>
-              <span style="font-size:6.5px;font-weight:900;color:#EF4444;">389 400 FCFA</span>
-            </div>
-          </div>
-        </div>`, '#fff'),
-
-      premium: () => wrap(`
-        <div style="background:#181A20;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;color:#F1F5F9;padding:6px 8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
-            <span style="font-size:7px;font-weight:900;color:#F8FAFC;">KIVO</span>
-            <span style="font-size:4.8px;color:#D49B7A;">K-2026-0001</span>
-          </div>
-          <div style="height:4px;background:linear-gradient(90deg,#D49B7A,#F5D0B5,#B87352);border-radius:1px;margin-bottom:4px;"></div>
-          <div style="background:#222631;border:1px solid #2D323F;border-radius:2px;padding:2px 4px;margin-bottom:4px;font-size:5px;color:#F5D0B5;">
-            <strong>Client :</strong> Studio Pulse SARL
-          </div>
-          <div style="margin-top:auto;background:#222631;border:1px solid #D49B7A;color:#fff;padding:2px 5px;border-radius:2px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:4.8px;color:#94A3B8;">Total TTC</span>
-            <span style="font-size:6.5px;font-weight:900;color:#F5D0B5;">389 400 FCFA</span>
-          </div>
-        </div>`, '#181A20'),
-
-      strategy: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#2D3134;color:#fff;padding:7px 8px;">
-            <div style="display:flex;justify-content:space-between;font-size:5px;opacity:0.85;margin-bottom:3px;">
-              <span>KIVO MATIQUE</span><span>FACTURE</span>
-            </div>
-            <div style="font-size:8px;font-weight:900;line-height:1.1;">STRATÉGIE DIGITALE</div>
-          </div>
-          <div style="padding:6px 8px;flex:1;display:flex;gap:5px;">
-            <div style="width:42px;font-size:4.5px;color:#475569;">
-              <strong style="color:#0F172A;">CLIENT</strong><br>Studio Pulse<br><br><strong style="color:#0F172A;">DATE</strong><br>22/06/2026
-            </div>
-            <div style="flex:1;background:#F1F5F9;padding:3px;display:flex;flex-direction:column;">
-              <div style="display:flex;font-size:4.5px;font-weight:800;border-bottom:1px solid #CBD5E1;padding-bottom:2px;margin-bottom:2px;">
-                <span style="flex:1;">Description</span><span>Total</span>
-              </div>
-              <div style="font-size:4.3px;color:#475569;display:flex;justify-content:space-between;"><span>UI Design</span><span>250k</span></div>
-              <div style="margin-top:auto;background:#E2E8F0;padding:2px 3px;display:flex;justify-content:space-between;font-size:5px;font-weight:900;">
-                <span>TOTAL</span><span>389 400</span>
-              </div>
-            </div>
-          </div>
-        </div>`, '#fff'),
-
-      ribbon: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="height:4px;background:#E11D48;"></div>
-          <div style="height:2.5px;background:#0F2942;margin-bottom:5px;"></div>
-          <div style="padding:0 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <span style="font-size:6.5px;font-weight:900;color:#0F2942;">KIVO</span>
-              <span style="font-size:8px;font-weight:900;color:#E11D48;">FACTURE</span>
-            </div>
-            <div style="background:#E11D48;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="background:#FFF1F2;font-size:4.5px;padding:2px 4px;display:flex;justify-content:space-between;color:#1E293B;">
-              <span>01 Design UI</span><span>250 000</span>
-            </div>
-            <div style="margin-top:auto;margin-left:auto;background:#E11D48;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;margin-bottom:5px;">389 400 FCFA</div>
-          </div>
-          <div style="height:2.5px;background:#E11D48;"></div>
-          <div style="height:5px;background:#0F2942;"></div>
-        </div>`, '#fff'),
-
-      ledger: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="padding:6px 8px 4px;display:flex;justify-content:space-between;font-size:6px;font-weight:900;color:#0F2942;">
-            <span>KIVO</span><span style="font-size:4.5px;color:#64748B;">N° 001</span>
-          </div>
-          <div style="text-align:center;font-size:6.5px;font-weight:900;color:#0F2942;border-top:1px solid #B4882E;border-bottom:1px solid #B4882E;padding:2px 0;margin:0 8px 5px;">FACTURE</div>
-          <div style="padding:0 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="background:#0F2942;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="border:1px solid #CBD5E1;font-size:4.3px;padding:3px 4px;display:flex;justify-content:space-between;"><span>1 Service Web</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-bottom:4px;background:#0F2942;color:#F5D06B;padding:2px 5px;display:flex;justify-content:space-between;font-size:5px;font-weight:800;">
-              <span>TOTAL</span><span>389 400</span>
-            </div>
-          </div>
-          <div style="background:#0F2942;color:#F5D06B;font-size:4.5px;text-align:center;padding:3px;">Merci pour votre confiance</div>
-        </div>`, '#fff'),
-
-      prism: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#0B1340;color:#fff;padding:8px 8px 10px;clip-path:polygon(0 0,100% 0,100% 82%,0 100%);display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:6px;font-weight:800;">KIVO</span>
-            <span style="font-size:8px;font-weight:900;">FACTURE</span>
-          </div>
-          <div style="padding:5px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="font-size:4.8px;font-weight:800;color:#EAB308;margin-bottom:3px;">FACTURÉ À : Studio Pulse</div>
-            <div style="background:#0B1340;color:#EAB308;font-size:4.5px;font-weight:800;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>DESCRIPTION</span><span>TOTAL</span>
-            </div>
-            <div style="margin-top:auto;margin-left:auto;background:#0B1340;color:#EAB308;padding:2px 6px;font-size:5px;font-weight:900;">389 400 FCFA</div>
-          </div>
-          <div style="background:#0B1340;height:14px;clip-path:polygon(0 0,100% 28%,100% 100%,0 100%);"></div>
-        </div>`, '#fff'),
-
-      horizon: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <span style="font-size:6.5px;font-weight:900;color:#0B4F78;">KIVO</span>
-            <span style="font-size:8.5px;font-weight:900;color:#0B4F78;">FACTURE</span>
-          </div>
-          <div style="font-size:4.8px;color:#334155;margin-bottom:5px;"><strong>Client :</strong> Studio Pulse</div>
-          <div style="background:#0B4F78;color:#fff;font-size:4.5px;font-weight:700;padding:2.5px 4px;display:flex;justify-content:space-between;">
-            <span>Description</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #CBD5E1;font-size:4.5px;padding:2.5px 4px;display:flex;justify-content:space-between;">
-            <span>UI Design</span><span>250k</span>
-          </div>
-          <div style="margin-top:auto;margin-left:auto;width:72px;background:#E0F2F5;padding:3px 5px;display:flex;justify-content:space-between;font-size:5px;font-weight:800;color:#0F172A;">
-            <span>Total</span><span>389 400</span>
-          </div>
-        </div>`, '#fff'),
-
-      violet: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px;">
-            <span style="font-size:6.5px;font-weight:900;color:#1E293B;">KIVO<br><span style="color:#5B4FA3;">Matique.</span></span>
-            <span style="font-size:7.5px;font-weight:900;color:#5B4FA3;">FACTURE</span>
-          </div>
-          <div style="background:#5B4FA3;color:#fff;font-size:4.5px;font-weight:700;padding:2.5px 4px;display:flex;justify-content:space-between;">
-            <span>Description</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #5B4FA3;font-size:4.5px;padding:3px 4px;display:flex;justify-content:space-between;">
-            <span>Studio UI</span><span>250k</span>
-          </div>
-          <div style="margin-top:auto;margin-left:auto;background:#5B4FA3;color:#fff;padding:3px 6px;font-size:5px;font-weight:800;">TOTAL : 389 400</div>
-        </div>`, '#fff'),
-
-      cobalt: () => wrap(`
-        <div style="background:#F6F7FB;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #36499B;padding-bottom:4px;margin-bottom:5px;">
-            <span style="font-size:10px;font-weight:900;color:#36499B;">Facture</span>
-            <span style="font-size:4.5px;color:#475569;">N° 001</span>
-          </div>
-          <div style="background:#36499B;color:#fff;border-radius:999px;font-size:4.5px;font-weight:700;padding:2.5px 6px;display:flex;justify-content:space-between;margin-bottom:3px;">
-            <span>No · Description</span><span>Total</span>
-          </div>
-          <div style="background:#EAECEF;border-radius:999px;font-size:4.3px;padding:2px 6px;display:flex;justify-content:space-between;margin-bottom:3px;">
-            <span>01 Design</span><span>250k</span>
-          </div>
-          <div style="margin-top:auto;margin-left:auto;background:#36499B;color:#fff;border-radius:999px;padding:2.5px 8px;font-size:5px;font-weight:800;">
-            Total : 389 400
-          </div>
-        </div>`, '#F6F7FB'),
-
-      sage: () => wrap(`
-        <div style="background:#F7F6F2;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
-          <div style="font-size:8.5px;font-weight:900;color:#255442;margin-bottom:4px;">FACTURE</div>
-          <div style="font-size:4.5px;color:#475569;margin-bottom:5px;"><strong>CLIENT :</strong> Studio Pulse</div>
-          <div style="border-top:1px solid #255442;border-bottom:1px solid #255442;padding:2px 0;font-size:4.5px;font-weight:700;color:#255442;display:flex;justify-content:space-between;">
-            <span>Articles</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #D1D5DB;padding:2.5px 0;font-size:4.3px;display:flex;justify-content:space-between;">
-            <span>Prestation</span><span>250k</span>
-          </div>
-          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #255442;padding-top:3px;">
-            <span style="font-size:5.5px;font-weight:900;color:#255442;">MERCI !</span>
-            <span style="font-size:5.5px;font-weight:800;color:#0F172A;">389 400</span>
-          </div>
-        </div>`, '#F7F6F2'),
-
-      mint: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
-            <span style="font-size:6px;font-weight:800;color:#4CB963;">KIVO</span>
-            <span style="font-size:8px;font-weight:900;color:#4CB963;">FACTURE</span>
-          </div>
-          <div style="height:4px;width:65%;background:#4CB963;border-radius:999px;margin-bottom:5px;"></div>
-          <div style="background:#4CB963;color:#fff;border-radius:999px;font-size:4.5px;font-weight:700;padding:2.5px 6px;display:flex;justify-content:space-between;margin-bottom:4px;">
-            <span>Description</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;">
-            <span>Dev App</span><span>250k</span>
-          </div>
-          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center;">
-            <div style="width:14px;height:14px;background:#4CB963;border-radius:0 6px 6px 0;"></div>
-            <span style="font-size:5.5px;font-weight:900;color:#0F172A;">389 400 FCFA</span>
-          </div>
-        </div>`, '#fff'),
-
-      amber: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="height:6px;background:linear-gradient(90deg,transparent 40%,#F59E0B 40%);"></div>
-          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <span style="font-size:6px;font-weight:800;color:#B91C1C;">KIVO</span>
-              <span style="font-size:7.5px;font-weight:900;color:#F59E0B;border-bottom:2px solid #B91C1C;">FACTURE</span>
-            </div>
-            <div style="display:flex;font-size:4.5px;font-weight:700;color:#fff;">
-              <div style="flex:1.4;background:#B91C1C;padding:2px 4px;">Description</div>
-              <div style="flex:1;background:#F59E0B;padding:2px 4px;text-align:right;">Total</div>
-            </div>
-            <div style="border:1px solid #E2E8F0;font-size:4.3px;padding:2.5px 4px;display:flex;justify-content:space-between;">
-              <span>Service</span><span>250k</span>
-            </div>
-            <div style="margin-top:auto;margin-left:auto;display:flex;font-size:5px;font-weight:800;color:#fff;">
-              <span style="background:#F59E0B;padding:2px 5px;">Total</span>
-              <span style="background:#B91C1C;padding:2px 6px;">389 400</span>
-            </div>
-          </div>
-          <div style="height:5px;background:linear-gradient(90deg,#B91C1C 45%,#F59E0B 45%,#F59E0B 92%,#B91C1C 92%);"></div>
-        </div>`, '#fff'),
-
-      terracotta: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="height:8px;background:#B43B0B;clip-path:polygon(0 0,100% 0,100% 100%,86% 45%,0 45%);"></div>
-          <div style="padding:5px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <span style="font-size:6px;font-weight:900;color:#1E293B;">KIVO</span>
-              <span style="font-size:8px;font-weight:900;color:#B43B0B;">FACTURE</span>
-            </div>
-            <div style="background:#B43B0B;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="background:#FDF4F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>Service</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-left:auto;background:#B43B0B;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;">389 400</div>
-          </div>
-          <div style="height:8px;background:#B43B0B;clip-path:polygon(0 0,15% 55%,100% 55%,100% 100%,0 100%);"></div>
-        </div>`, '#fff'),
-
-      olive: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="display:flex;height:28px;">
-            <div style="flex:1;background:#715C3A;color:#fff;padding:6px;font-size:8px;font-weight:900;">FACTURE</div>
-            <div style="flex:1;background:#E2E2E0;padding:6px;text-align:right;font-size:6px;font-weight:800;color:#1E293B;">KIVO</div>
-          </div>
-          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="background:#715C3A;color:#fff;font-size:4.5px;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>Article</span><span>Total</span>
-            </div>
-            <div style="background:#EAEAE8;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>Prestation</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-left:auto;background:#715C3A;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;">Total : 389 400</div>
-          </div>
-        </div>`, '#fff'),
-
-      ocean: () => wrap(`
-        <div style="background:#EAEEF2;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:7px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <span style="font-size:8.5px;font-family:Georgia,serif;color:#1E293B;">FACTURE</span>
-            <span style="font-size:6px;font-weight:800;color:#06B6D4;">KIVO</span>
-          </div>
-          <div style="background:linear-gradient(90deg,#3B4CCA,#06B6D4);color:#fff;border-radius:2px;font-size:4.5px;padding:2.5px 5px;display:flex;justify-content:space-between;margin-bottom:4px;">
-            <span>Description</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #CBD5E1;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>Site Web</span><span>250k</span></div>
-          <div style="margin-top:auto;margin-left:auto;background:#06B6D4;color:#fff;padding:2.5px 6px;font-size:5px;font-weight:800;">389 400 FCFA</div>
-        </div>`, '#EAEEF2'),
-
-      amberline: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;padding:7px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #CBD5E1;padding-bottom:4px;margin-bottom:5px;">
-            <span style="font-size:6px;font-weight:900;color:#E08E26;">KIVO</span>
-            <span style="font-size:7.5px;font-weight:900;color:#E08E26;">FACTURE</span>
-          </div>
-          <div style="background:#E08E26;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-            <span>Description</span><span>Total</span>
-          </div>
-          <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2.5px 4px;display:flex;justify-content:space-between;"><span>Design</span><span>250k</span></div>
-          <div style="margin-top:auto;margin-left:auto;background:#E08E26;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;">389 400 FCFA</div>
-        </div>`, '#fff'),
-
-      emeraldframe: () => wrap(`
-        <div style="background:#52585E;height:100%;padding:5px;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#fff;flex:1;padding:6px;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-              <span style="font-size:6px;font-weight:800;color:#0F172A;">KIVO</span>
-              <span style="font-size:7.5px;font-weight:900;color:#2EB872;">FACTURE</span>
-            </div>
-            <div style="background:#2EB872;color:#fff;font-size:4.5px;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>01 UI</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-left:auto;background:#2EB872;color:#fff;padding:2px 5px;font-size:5px;font-weight:800;">389 400</div>
-          </div>
-        </div>`, '#52585E'),
-
-      skyblue: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;position:relative;">
-          <div style="padding:7px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <span style="font-size:6px;font-weight:800;color:#2B72C9;">KIVO</span>
-              <span style="font-size:8px;font-weight:900;color:#0F172A;">FACTURE</span>
-            </div>
-            <div style="background:#2B72C9;color:#fff;font-size:4.5px;padding:2.5px 4px;display:flex;justify-content:space-between;">
-              <span>Description</span><span>Total</span>
-            </div>
-            <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>Logo</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-left:auto;background:#2B72C9;color:#fff;padding:3px 6px;font-size:5px;font-weight:800;">Total : 389 400</div>
-          </div>
-          <div style="height:12px;background:#2B72C9;border-radius:18px 0 0 0;width:55%;margin-left:auto;"></div>
-        </div>`, '#fff'),
-
-      noirslant: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="display:flex;justify-content:flex-end;">
-            <div style="background:#33373B;color:#fff;font-size:7.5px;font-weight:900;padding:4px 12px;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);">FACTURE</div>
-          </div>
-          <div style="padding:5px 7px;flex:1;display:flex;flex-direction:column;">
-            <div style="background:#33373B;color:#fff;font-size:4.5px;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>1 Service</span><span>250k</span></div>
-            <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;">
-              <div style="width:52px;height:28px;background:#33373B;clip-path:polygon(0 0,100% 0,72% 100%,0 100%);"></div>
-              <span style="font-size:5.5px;font-weight:900;color:#0F172A;">389 400</span>
-            </div>
-          </div>
-        </div>`, '#fff'),
-
-      azurearrow: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="background:#ECEEF1;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:6px;font-weight:800;color:#1E293B;">KIVO</span>
-            <span style="font-size:8px;font-weight:900;color:#0F172A;">FACTURE</span>
-          </div>
-          <div style="height:6px;width:55%;background:#1E73FF;clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);margin-bottom:5px;"></div>
-          <div style="padding:0 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;font-size:4.5px;font-weight:700;">
-              <div style="flex:1.4;background:#1E73FF;color:#fff;padding:2px 4px;">Description</div>
-              <div style="flex:1;background:#CBD5E1;color:#0F172A;padding:2px 4px;text-align:right;">Total</div>
-            </div>
-            <div style="margin-top:auto;margin-left:auto;background:#1E73FF;color:#fff;padding:2px 7px;font-size:5px;font-weight:800;clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);margin-bottom:5px;">389 400</div>
-          </div>
-          <div style="height:6px;width:55%;background:#1E73FF;clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);"></div>
-        </div>`, '#fff'),
-
-      tealcurve: () => wrap(`
-        <div style="background:#fff;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="height:24px;background:linear-gradient(135deg,#009E93 45%,#171C21 45%);padding:5px 8px;display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:6px;font-weight:800;color:#fff;">KIVO</span>
-            <span style="font-size:7.5px;font-weight:900;color:#009E93;">FACTURE</span>
-          </div>
-          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="background:#CBD5E1;color:#0F172A;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>N° Description</span><span>Total</span>
-            </div>
-            <div style="border-bottom:1px solid #E2E8F0;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>1 Audit</span><span>250k</span></div>
-            <div style="margin-top:auto;text-align:right;font-size:5.5px;font-weight:900;color:#0F172A;">Total : 389 400</div>
-          </div>
-          <div style="height:14px;background:#009E93;border-radius:0 16px 0 0;width:65%;"></div>
-        </div>`, '#fff'),
-
-      cobaltarc: () => wrap(`
-        <div style="background:#F8FAFC;height:100%;display:flex;flex-direction:column;box-sizing:border-box;font-family:Inter,sans-serif;">
-          <div style="height:5px;background:#0D2C54;"></div>
-          <div style="padding:6px 8px;flex:1;display:flex;flex-direction:column;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-              <span style="font-size:7px;font-weight:900;color:#1C7EC8;">FACTURE</span>
-              <span style="font-size:5.5px;font-weight:800;color:#0D2C54;">KIVO</span>
-            </div>
-            <div style="background:#1C7EC8;color:#fff;font-size:4.5px;font-weight:700;padding:2px 4px;display:flex;justify-content:space-between;">
-              <span>Description</span><span>Total</span>
-            </div>
-            <div style="border-bottom:1px solid #CBD5E1;font-size:4.3px;padding:2px 4px;display:flex;justify-content:space-between;"><span>Service</span><span>250k</span></div>
-            <div style="margin-top:auto;margin-left:auto;background:#1C7EC8;color:#fff;padding:2px 6px;font-size:5px;font-weight:800;">389 400 FCFA</div>
-          </div>
-          <div style="height:5px;background:#0D2C54;"></div>
-        </div>`, '#F8FAFC'),
+  getPreviewSample: function (templateId, customPrimary, customSecondary, customBg) {
+    const pal = (this.defaultPalettes && this.defaultPalettes[templateId]) || { primary: '#0F172A', secondary: '#475569', bg: '#FFFFFF' };
+    const pCol = customPrimary || pal.primary;
+    const sCol = customSecondary || pal.secondary;
+    const bCol = customBg || pal.bg;
+    return {
+      docType: 'invoice',
+      docTitleText: 'FACTURE',
+      docNum: 'FAC-2026-0042',
+      issueDate: '2026-06-15',
+      dueDate: '2026-07-15',
+      status: 'paid',
+      subject: 'Transformation Digitale & Déploiement SaaS',
+      showSubject: true,
+      showLogo: true,
+      biz: {
+        name: 'KIVO MATIQUE',
+        owner: 'KIVO Studio',
+        address: '14 Av. de l\'Indépendance, Brazzaville',
+        phone: '+242 06 840 12 34',
+        email: 'contact@kivomatique.com',
+        legal: 'SARL · Capital 5 000 000 FCFA',
+        rccm: 'CG-BZV-2026-B-0142',
+        niu: 'NIU-M202600194',
+        logoUrl: this.getKivoBrandLogoDataUri(pCol),
+        logoSize: 60,
+        logoPosition: 'left'
+      },
+      client: {
+        name: 'Studio Horizon SARL',
+        company: 'Groupe Horizon Afrique',
+        address: '42 Avenue Foch, Pointe-Noire',
+        phone: '+242 05 712 88 90',
+        email: 'comptabilite@studiohorizon.cg',
+        taxId: 'NIU-C4021889'
+      },
+      colDesc: 'Description',
+      colQty: 'Qté',
+      colPrice: 'Prix Unit.',
+      colTax: 'TVA',
+      colTotal: 'Total HT',
+      lblSubtotal: 'Sous-total HT',
+      lblTax: 'TVA (18%)',
+      lblTotal: 'Total TTC',
+      items: [
+        { name: 'Design d\'interface & Maquette UI/UX\nPrototype interactif web & mobile', quantity: 1, price: 150000, taxRate: 18, totalHT: 150000 },
+        { name: 'Développement Application Web SaaS\nPortail client & facturation automatisée', quantity: 2, price: 120000, taxRate: 18, totalHT: 240000 },
+        { name: 'Intégration Mobile Money & Carte\nWave, MTN MoMo, Visa / Mastercard', quantity: 1, price: 85000, taxRate: 18, totalHT: 85000 },
+        { name: 'Maintenance & Hébergement Cloud Annuel', quantity: 1, price: 45000, taxRate: 18, totalHT: 45000 }
+      ],
+      subtotal: 520000,
+      discount: 20000,
+      taxAmount: 90000,
+      grandTotal: 590000,
+      showVat: true,
+      showDiscount: true,
+      showDeposit: false,
+      currency: 'FCFA',
+      terms: 'Paiement net sous 30 jours à compter de la réception.',
+      notes: 'Livraison, recette technique et support inclus.',
+      showNotes: true,
+      thankYouText: 'Merci pour votre confiance !',
+      showThankYou: true,
+      legalNotices: 'KIVO MATIQUE · Business, simplified.',
+      showLegalNotices: true,
+      showPaymentMethods: true,
+      selectedPaymentMethods: ['bank', 'momo'],
+      paymentConfig: {
+        bank: { bankName: 'EcoBank Congo', accountHolder: 'KIVO MATIQUE SARL', iban: 'CG01 0040 1234 5678 9012 34' },
+        momo: { accounts: [{ operator: 'MTN MoMo', holder: 'KIVO MATIQUE', phone: '+242 06 840 12 34' }] }
+      },
+      primaryColor: pCol,
+      secondaryColor: sCol,
+      bgColor: bCol,
+      lang: 'fr'
     };
+  },
 
-    const fn = templates[id] || templates['minimalist'];
-    return fn();
+  // ── Gallery Mini-Previews (Vrai aperçu A4 KIVO MATIQUE plein & fidèle) ──
+  miniPreview: function (id, customPrimary, customSecondary, customBg) {
+    const sample = this.getPreviewSample(id, customPrimary, customSecondary, customBg);
+    const fullHtml = this.render(id, sample);
+    return `<div class="tmpl-mini-wrap" style="background:${sample.bgColor || '#fff'};width:206px;height:262px;position:relative;overflow:hidden;box-shadow:0 12px 26px -4px rgba(0,0,0,0.22);box-sizing:border-box;">
+      <div style="width:794px;height:1123px;min-height:1123px;transform:scale(0.2594);transform-origin:top left;pointer-events:none;overflow:hidden;">
+        ${fullHtml}
+      </div>
+    </div>`;
   },
 
   // ══════════════════════════════════════════════════════════════
@@ -3322,6 +2937,490 @@ window.KivoTemplates = {
       </div>`;
   },
 
+  // 28. SPLIT SKY (Moitié supérieure blanche + moitié inférieure bleu ciel)
+  renderSkysplit: function (d) {
+    const ac = d.primaryColor || '#0284C7';
+    const sec = d.secondaryColor || '#B8DCF2';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const botBg = isDarkBg ? '#1D2939' : sec;
+    const botTxt = this.isHexDark(botBg) ? '#F1F5F9' : '#0F172A';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:32px 40px 20px 40px;">
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="border-bottom:2px solid ${headCol};color:${headCol};">
+                <th style="padding:9px 8px;text-align:left;font-weight:800;font-size:11.5px;">${d.colDesc || 'Description'}</th>
+                <th style="padding:9px 8px;text-align:center;font-weight:800;font-size:11.5px;">${d.colQty || 'Qté'}</th>
+                <th style="padding:9px 8px;text-align:right;font-weight:800;font-size:11.5px;">${d.colPrice || 'Prix Unit.'}</th>
+                <th style="padding:9px 8px;text-align:center;font-weight:800;font-size:11.5px;">${d.colTax || 'TVA'}</th>
+                <th style="padding:9px 8px;text-align:right;font-weight:800;font-size:11.5px;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '10px 8px' })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;background:${botBg};color:${botTxt};padding:24px 40px 26px 40px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid ${this.hexToRgba(ac, 0.35)};padding-bottom:14px;margin-bottom:14px;">
+            <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:${ac};">${d.lblTotal || 'Total TTC'}</div>
+            <div style="font-size:26px;font-weight:900;color:${ac};">${this.fmt(d.grandTotal, d.currency)}</div>
+          </div>
+          ${this.renderAnchoredFooter(d, {
+            ac, sec, isDark: this.isHexDark(botBg), headCol: botTxt, mutedCol: this.isHexDark(botBg) ? '#CBD5E1' : '#334155', textCol: botTxt,
+            boxBg: this.isHexDark(botBg) ? '#15202E' : 'rgba(255,255,255,0.65)', borderCol: this.hexToRgba(ac, 0.25),
+            totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: this.isHexDark(botBg), width: '260px', lineColor: ac })
+          })}
+        </div>
+      </div>`;
+  },
+
+  // 29. INDIGO EDGE (Angles arrondis bleu roi & barre contrastée)
+  renderIndigoedge: function (d) {
+    const ac = d.primaryColor || '#24288E';
+    const sec = d.secondaryColor || '#374151';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div>
+          <div style="position:relative;padding:30px 40px 14px 40px;">
+            <div style="position:absolute;top:0;right:0;width:110px;height:66px;background:${ac};border-radius:0 0 0 38px;"></div>
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '28px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr>
+                  <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;position:relative;padding:0 40px 28px 40px;">
+          <div style="position:relative;z-index:2;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="position:absolute;bottom:0;left:0;width:190px;height:44px;background:${ac};border-radius:0 28px 0 0;opacity:0.92;z-index:1;"></div>
+        </div>
+      </div>`;
+  },
+
+  // 30. STUDIO SPLIT (Colonne grisée droite & barre ambre)
+  renderStudiosplit: function (d) {
+    const ac = d.primaryColor || '#F59E0B';
+    const sec = d.secondaryColor || '#E5E7EB';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const splitCol = isDarkBg ? '#222631' : sec;
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:linear-gradient(90deg,${bg} 0%,${bg} 56%,${splitCol} 56%,${splitCol} 100%);font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:34px 40px 28px 40px;color:${textCol};position:relative;">
+        <div>
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr>
+                <th style="background:${isDarkBg ? '#2D323F' : '#E2E8F0'};color:${headCol};padding:10px 6px;text-align:center;font-weight:800;">N°</th>
+                <th style="background:${isDarkBg ? '#2D323F' : '#E2E8F0'};color:${headCol};padding:10px 10px;text-align:left;font-weight:800;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:800;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 8px;text-align:right;font-weight:800;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:800;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:right;font-weight:800;">${(d.colTotal || 'Total').toUpperCase()}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: 'transparent', rowOddBg: 'transparent', borderCss: `1px solid ${isDarkBg ? '#334155' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        ${this.renderAnchoredFooter(d, {
+          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: 'transparent', totalBg: ac, totalTxt: acTxt })
+        })}
+      </div>`;
+  },
+
+  // 31. AMBER DOTS (Cercles géométriques ambre)
+  renderAmberdots: function (d) {
+    const ac = d.primaryColor || '#F59E0B';
+    const sec = d.secondaryColor || '#1F2937';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : sec;
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div style="position:relative;padding:36px 40px 14px 40px;">
+          <div style="position:absolute;top:-22px;left:-22px;width:90px;height:90px;border-radius:50%;background:${ac};opacity:0.9;"></div>
+          <div style="position:relative;z-index:1;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '34px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="border-bottom:2px solid ${ac};color:${headCol};">
+                  <th style="padding:10px 6px;text-align:center;font-weight:800;">N°</th>
+                  <th style="padding:10px 8px;text-align:left;font-weight:800;">${d.colDesc || 'Description'}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:800;">${d.colQty || 'Qté'}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:800;">${d.colPrice || 'Prix'}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:800;">${d.colTax || 'TVA'}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:800;">${d.colTotal || 'Total'}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#F1F5F9'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;position:relative;padding:0 40px 28px 40px;">
+          <div style="position:relative;z-index:2;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '255px', lineColor: ac, totalColor: headCol })
+            })}
+          </div>
+          <div style="position:absolute;bottom:-35px;right:-24px;width:130px;height:130px;border-radius:50%;background:${ac};opacity:0.9;z-index:1;"></div>
+        </div>
+      </div>`;
+  },
+
+  // 32. FLAME CORNER (Terre cuite dynamique avec bloc inférieur biseauté)
+  renderFlamecorner: function (d) {
+    const ac = d.primaryColor || '#EA580C';
+    const sec = d.secondaryColor || '#1E293B';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : sec;
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const rowTint = isDarkBg ? '#261D19' : '#F8FAFC';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:32px 40px 14px 40px;">
+          <div style="border-bottom:2px solid ${ac};margin-bottom:18px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          </div>
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: rowTint, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 40px 18px 40px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="height:26px;background:${ac};clip-path:polygon(0 0,34% 0,42% 100%,0 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 33. COBALT BANNER (Bandeau plein total bleu cobalt + pied anthracite)
+  renderCobaltbanner: function (d) {
+    const ac = d.primaryColor || '#0284C7';
+    const sec = d.secondaryColor || '#3F3F46';
+    const bg = d.bgColor || '#F1F5F9';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:28px 38px 14px 38px;">
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, docLbl: '', titleFontSize: '18px' })}
+
+          <div style="background:${ac};color:${acTxt};padding:12px 18px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <div style="font-size:24px;font-weight:900;letter-spacing:0.04em;">${this.docTitleLabel(d).toUpperCase()}</div>
+            <div style="text-align:right;font-size:19px;font-weight:900;">${this.fmt(d.grandTotal, d.currency)}</div>
+          </div>
+
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: isDarkBg ? '#1D222D' : '#E2E8F0', rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 38px 14px 38px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="background:${sec};color:${secTxt};height:16px;"></div>
+        </div>
+      </div>`;
+  },
+
+  // 34. EXECUTIVE NOTCH (En-tête bleu nuit découpé + bleu royal)
+  renderExecnotch: function (d) {
+    const ac = d.primaryColor || '#0284C7';
+    const sec = d.secondaryColor || '#0B1E33';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secDark = this.isHexDark(sec);
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : sec;
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="background:${sec};color:${secTxt};padding:24px 38px 26px 38px;clip-path:polygon(0 0,100% 0,100% 100%,52% 100%,44% 76%,0 76%);">
+            ${this.renderCornerHeader(d, { ac, titleColor: secTxt, docTitleColor: secTxt, mutedColor: secDark ? 'rgba(255,255,255,0.8)' : '#475569', darkLogo: secDark, titleFontSize: '28px' })}
+          </div>
+
+          <div style="padding:8px 38px 14px 38px;">
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 38px 14px 38px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="height:24px;background:${sec};clip-path:polygon(45% 0,100% 0,100% 100%,0 100%,0 66%,38% 66%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 35. MONO SLATE (Minimaliste gris ardoise + ruban bas plein)
+  renderMonoslate: function (d) {
+    const ac = d.primaryColor || '#4B4E53';
+    const sec = d.secondaryColor || '#9CA3AF';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const oddBg = isDarkBg ? '#1E222B' : '#EAECEF';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:0 40px 14px 40px;">
+          <div style="border-top:10px solid ${ac};padding-top:22px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          </div>
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">#</th>
+                <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: oddBg, borderCss: 'none', textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 40px 16px 40px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="height:22px;background:${ac};"></div>
+        </div>
+      </div>`;
+  },
+
+  // 36. CRIMSON CARD (Carte verticale rouge haut-gauche + bicolore rouge/jaune)
+  renderCrimsoncard: function (d) {
+    const ac = d.primaryColor || '#C81E2B';
+    const sec = d.secondaryColor || '#FACC15';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:0 38px 14px 38px;">
+          <div style="border-top:8px solid ${ac};padding-top:20px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          </div>
+          ${this.renderClientClean(d, headCol, mutedCol, ac, isDarkBg ? '#291D20' : this.hexToRgba(ac, 0.06))}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr>
+                <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#222631' : '#F3F4F6', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 38px 14px 38px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '275px' })
+            })}
+          </div>
+          <div style="height:22px;background:${ac};clip-path:polygon(52% 0,100% 0,100% 100%,44% 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 37. GREEN WAVE (Vagues vert émeraude en haut-droite et bas-gauche)
+  renderGreenwave: function (d) {
+    const ac = d.primaryColor || '#22C55E';
+    const sec = d.secondaryColor || '#15803D';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div>
+          <svg viewBox="0 0 800 95" preserveAspectRatio="none" style="position:absolute;top:0;right:0;width:58%;height:88px;pointer-events:none;">
+            <path d="M120,0 L800,0 L800,66 C560,92 340,62 120,0 Z" fill="${ac}" opacity="0.88"/>
+            <path d="M240,0 L800,0 L800,48 C610,72 420,44 240,0 Z" fill="${sec}" opacity="0.65"/>
+          </svg>
+          <div style="padding:28px 40px 14px 40px;position:relative;z-index:1;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '28px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#CBD5E1'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;position:relative;">
+          <div style="padding:0 40px 44px 40px;position:relative;z-index:2;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <svg viewBox="0 0 800 66" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:62%;height:58px;pointer-events:none;z-index:1;">
+            <path d="M0,14 C180,-8 360,24 560,66 L0,66 Z" fill="${ac}" opacity="0.88"/>
+            <path d="M0,32 C150,12 310,36 470,66 L0,66 Z" fill="${sec}" opacity="0.65"/>
+          </svg>
+        </div>
+      </div>`;
+  },
+
   // ── Main render dispatcher ────────────────────────────────────────────
   render: function (templateId, data) {
     const rawData = data || this.collectData();
@@ -3357,6 +3456,16 @@ window.KivoTemplates = {
       case 'azurearrow':   html = this.renderAzurearrow(d); break;
       case 'tealcurve':    html = this.renderTealcurve(d); break;
       case 'cobaltarc':    html = this.renderCobaltarc(d); break;
+      case 'skysplit':     html = this.renderSkysplit(d); break;
+      case 'indigoedge':   html = this.renderIndigoedge(d); break;
+      case 'studiosplit':  html = this.renderStudiosplit(d); break;
+      case 'amberdots':    html = this.renderAmberdots(d); break;
+      case 'flamecorner':  html = this.renderFlamecorner(d); break;
+      case 'cobaltbanner': html = this.renderCobaltbanner(d); break;
+      case 'execnotch':    html = this.renderExecnotch(d); break;
+      case 'monoslate':    html = this.renderMonoslate(d); break;
+      case 'crimsoncard':  html = this.renderCrimsoncard(d); break;
+      case 'greenwave':    html = this.renderGreenwave(d); break;
       default:             html = this.renderMinimalist(d); break;
     }
 
