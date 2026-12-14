@@ -303,7 +303,7 @@
   async function loadInviteInfo() {
     if (!inviteToken) return false;
     try {
-      var infoUrl = '/api/team/invite-info?token=' + encodeURIComponent(inviteToken);
+      var infoUrl = '/api/team/accept?__op=info&token=' + encodeURIComponent(inviteToken);
       if (inviteEmail) infoUrl += '&email=' + encodeURIComponent(inviteEmail);
       var res = await fetch(infoUrl);
       var data = await res.json().catch(function() { return {}; });

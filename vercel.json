@@ -28,6 +28,12 @@
       ]
     }
   ],
+  "rewrites": [
+    {
+      "source": "/api/team/invite-info",
+      "destination": "/api/team/accept?__op=info"
+    }
+  ],
   "crons": [
     {
       "path": "/api/cron/check-subscriptions",
