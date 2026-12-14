@@ -366,57 +366,147 @@ window.KivoApp = {
 
   openSupportPage: function (topic) {
     this.navigate('support');
-    setTimeout(() => {
-      const sel = document.getElementById('support-topic-select');
-      if (sel && topic) {
-        const match = Array.from(sel.options).find(o => o.value.toLowerCase().includes(String(topic).toLowerCase()) || o.textContent.toLowerCase().includes(String(topic).toLowerCase()));
-        if (match) {
-          sel.value = match.value;
-        }
-      }
-      const msgEl = document.getElementById('support-message-input');
-      if (msgEl && topic && topic.toLowerCase().includes('enterprise') && !msgEl.value.trim()) {
-        msgEl.value = 'Bonjour, je souhaite obtenir des informations sur l\'offre Enterprise sur mesure KIVO MATIQUE.';
-      }
-    }, 60);
+    this.loadSupportTickets();
+    if (topic) {
+      setTimeout(() => this.openSupportTicketModal(topic), 80);
+    }
   },
 
   selectSupportTopic: function (topicText) {
-    const sel = document.getElementById('support-topic-select');
-    if (sel && topicText) {
-      const match = Array.from(sel.options).find(o => o.value.toLowerCase().includes(String(topicText).toLowerCase()) || o.textContent.toLowerCase().includes(String(topicText).toLowerCase()));
-      if (match) sel.value = match.value;
-    }
-    const msgEl = document.getElementById('support-message-input');
-    if (msgEl) {
-      msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      msgEl.focus();
-    }
+    this.openSupportTicketModal(topicText);
   },
 
   submitSupportRedirect: function () {
-    const sel = document.getElementById('support-topic-select');
-    const msgEl = document.getElementById('support-message-input');
-    const subject = (sel && sel.value) ? sel.value : 'Support KIVO MATIQUE';
-    const message = (msgEl && msgEl.value) ? msgEl.value.trim() : '';
-    this.contactSupportEmail(subject, message);
+    this.submitSupportTicket();
   },
 
   contactSupportEmail: function (subject, extraBody) {
-    const biz   = (this.state && this.state.business) || {};
-    const owner = biz.owner || biz.name || '';
-    const email = (window.KivoAuth && window.KivoAuth.user ? window.KivoAuth.user.email : '') || biz.email || '';
-    const subj  = encodeURIComponent(subject || 'Support KIVO MATIQUE');
-    const lines = [
-      'Bonjour l\'équipe KIVO MATIQUE,',
-      extraBody || '',
-      owner ? `Nom / Entreprise : ${owner}` : '',
-      email ? `Compte : ${email}` : ''
-    ].filter(Boolean).join('\n');
-    const recipient = this._getSupportAddress();
-    const url = `mailto:${recipient}?subject=${subj}&body=${encodeURIComponent(lines)}`;
-    window.location.href = url;
-    this.showToast('Redirection vers votre messagerie pour contacter le support KIVO...', 'info', 5000);
+    this.openSupportTicketModal();
+    const msgEl = document.getElementById('support-message-input');
+    if (msgEl && extraBody) msgEl.value = extraBody;
+  },
+
+  /**
+   * Ouvre la modale « Nouveau ticket » en présélectionnant un sujet.
+   */
+  openSupportTicketModal: function (topic) {
+    const sel = document.getElementById('support-topic-select');
+    const msgEl = document.getElementById('support-message-input');
+    const errEl = document.getElementById('support-ticket-error');
+    if (msgEl) msgEl.value = '';
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (sel && topic) {
+      const match = Array.from(sel.options).find(o =>
+        o.value.toLowerCase().includes(String(topic).toLowerCase()) ||
+        o.textContent.toLowerCase().includes(String(topic).toLowerCase())
+      );
+      if (match) sel.value = match.value;
+    }
+    this.openModal('modal-support-ticket');
+    setTimeout(() => { if (msgEl) msgEl.focus(); }, 150);
+  },
+
+  /**
+   * Envoie un ticket au support : trace en base + e-mail à l'équipe.
+   */
+  submitSupportTicket: async function () {
+    const sel = document.getElementById('support-topic-select');
+    const msgEl = document.getElementById('support-message-input');
+    const errEl = document.getElementById('support-ticket-error');
+    const btn = document.getElementById('btn-support-submit');
+    const subject = (sel && sel.value ? sel.value : '').trim();
+    const message = (msgEl && msgEl.value ? msgEl.value : '').trim();
+    const showError = (text) => {
+      if (!errEl) return;
+      errEl.textContent = text;
+      errEl.style.display = 'block';
+    };
+
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    if (!subject) return showError('Choisissez un sujet.');
+    if (message.length < 5) return showError('Décrivez votre demande (5 caractères minimum).');
+
+    const label = btn ? btn.textContent : 'Créer le ticket';
+    if (btn) { btn.disabled = true; btn.textContent = 'Envoi en cours...'; }
+
+    try {
+      const token = await this._getAuthAccessToken();
+      if (!token) { this.handleSessionExpired(); return; }
+      const res = await fetch('/api/support/ticket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ subject, message, page: this.activeView || 'support' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Envoi impossible. Réessayez.');
+      if (msgEl) msgEl.value = '';
+      this.closeModal('modal-support-ticket', true);
+      this.showToast(data.message || `Ticket ${data.ref} reçu.`, 'success', 6000);
+      this.loadSupportTickets();
+    } catch (e) {
+      showError((e && e.message) || 'Envoi impossible. Vérifiez votre connexion.');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = label || 'Créer le ticket'; }
+    }
+  },
+
+  /**
+   * Charge les tickets du client et les affiche sur la page Support.
+   */
+  loadSupportTickets: async function (manual) {
+    const listEl = document.getElementById('support-ticket-list');
+    if (!listEl || !window.KivoAuth || !window.KivoAuth.user) return;
+    try {
+      const token = await this._getAuthAccessToken();
+      if (!token) return;
+      const res = await fetch('/api/support/ticket', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json().catch(() => ({}));
+      this.renderSupportTickets(Array.isArray(data.tickets) ? data.tickets : []);
+      if (manual) this.showToast('Demandes actualisées.', 'info', 2500);
+    } catch (_) {
+      // Silencieux : la page reste utilisable même si le chargement échoue.
+    }
+  },
+
+  renderSupportTickets: function (tickets) {
+    const listEl = document.getElementById('support-ticket-list');
+    const emptyEl = document.getElementById('support-ticket-empty');
+    if (!listEl) return;
+    if (!tickets || tickets.length === 0) {
+      listEl.innerHTML = '';
+      if (emptyEl) emptyEl.style.display = 'block';
+      return;
+    }
+    if (emptyEl) emptyEl.style.display = 'none';
+    const esc = (v) => this.escapeHtml(String(v == null ? '' : v));
+    listEl.innerHTML = tickets.map(t => {
+      let dateLabel = '';
+      if (t.createdAt) {
+        try {
+          dateLabel = new Date(t.createdAt).toLocaleString('fr-FR', {
+            day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+          });
+        } catch (_) {}
+      }
+      const meta = [t.ref ? '<strong>' + esc(t.ref) + '</strong>' : '', esc(dateLabel)].filter(Boolean).join(' · ');
+      const excerpt = t.message
+        ? `<div style="margin-top:0.55rem;font-size:0.82rem;color:var(--text-secondary);line-height:1.5;white-space:pre-wrap;max-height:4.5em;overflow:hidden;">${esc(t.message)}</div>`
+        : '';
+      return `
+        <div style="border:1px solid var(--border-color);border-radius:12px;padding:0.9rem 1rem;background:var(--bg-card);">
+          <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
+            <div style="min-width:0;">
+              <div style="font-size:0.9rem;font-weight:700;color:var(--text-primary);">${esc(t.subject || 'Demande')}</div>
+              <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:3px;">${meta}</div>
+            </div>
+            <span style="font-size:0.72rem;font-weight:700;color:#047857;background:#ECFDF5;border:1px solid #A7F3D0;padding:3px 9px;border-radius:999px;white-space:nowrap;">Reçu</span>
+          </div>
+          ${excerpt}
+        </div>`;
+    }).join('');
   },
 
   copySupportEmail: function () {
@@ -1810,7 +1900,7 @@ window.KivoApp = {
     }
 
     const publicViews = ['landing', 'auth', 'public-doc', 'pricing'];
-    const appViews = ['dashboard', 'documents', 'document-builder', 'clients', 'services', 'products-services', 'catalog', 'reminders', 'analytics', 'settings', 'ai', 'team', 'integrations', 'subscription-return'];
+    const appViews = ['dashboard', 'documents', 'document-builder', 'clients', 'services', 'products-services', 'catalog', 'reminders', 'analytics', 'settings', 'ai', 'team', 'integrations', 'subscription-return', 'support'];
     const validViews = [...publicViews, ...appViews, 'onboarding'];
 
     if (!validViews.includes(viewName)) {
@@ -1908,6 +1998,10 @@ window.KivoApp = {
     const targetSection = document.getElementById(targetSectionId);
     if (targetSection) {
       targetSection.style.display = 'block';
+    }
+
+    if (viewName === 'support') {
+      this.loadSupportTickets();
     }
 
     // Handle view-auth tab selection based on hash query param
