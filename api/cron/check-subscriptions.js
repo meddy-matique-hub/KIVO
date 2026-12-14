@@ -32,8 +32,11 @@ module.exports = async function handler(req, res) {
   try {
     // 1. Récupérer tous les business_settings (le plan peut être stocké
     //    « Pro »/« Business » ou en minuscules selon l'historique).
+    //    select=* : toutes les colonnes ne sont pas présentes sur toutes les
+    //    bases (ex. subscription_tier) et une colonne absente faisait échouer
+    //    toute la requête (400) -> 0 compte traité.
     const resSettings = await supabaseFetch(
-      `/business_settings?select=id,user_id,email,owner,company_name,current_plan,subscription_tier,plan_period_end,plan_expires_at,subscription_status`
+      `/business_settings?select=*`
     );
 
     const allAccounts = (resSettings.status === 200 && Array.isArray(resSettings.data)) ? resSettings.data : [];
@@ -125,19 +128,36 @@ module.exports = async function handler(req, res) {
 
       // Cas 2 : Période de grâce terminée -> Expiré -> Rétrogradation en 'gratuit'
       if (evaluation.isExpired) {
-        await supabaseFetch(`/business_settings?id=eq.${acc.id}`, {
-          method: 'PATCH',
-          body: {
+        // Toutes les bases n'ont pas les mêmes colonnes : on retente avec un
+        // jeu de plus en plus minimal pour que la rétrogradation soit écrite
+        // même si subscription_status ou extra_seats manque.
+        const downgradePayloads = [
+          {
             current_plan: 'gratuit',
-            subscription_tier: 'gratuit',
             subscription_status: 'expired',
             // Les sièges supplémentaires sont liés au forfait Business :
             // ils expirent avec lui (ils seront refacturés à la réactivation).
             extra_seats: 0,
             updated_at: now.toISOString()
+          },
+          { current_plan: 'gratuit', extra_seats: 0, updated_at: now.toISOString() },
+          { current_plan: 'gratuit', subscription_status: 'expired', updated_at: now.toISOString() },
+          { current_plan: 'gratuit' }
+        ];
+
+        let downgraded = false;
+        for (const payload of downgradePayloads) {
+          const patchRes = await supabaseFetch(`/business_settings?id=eq.${acc.id}`, {
+            method: 'PATCH',
+            body: payload
+          });
+          if (patchRes.status >= 200 && patchRes.status < 300) {
+            downgraded = true;
+            break;
           }
-        });
-        updatedCount++;
+          console.warn('[Cron] Rétrogradation refusée, essai minimal:', patchRes.status);
+        }
+        if (downgraded) updatedCount++;
 
         // Si l'ancien plan était Business et qu'il y a des membres d'équipe :
         // SUSPENDRE les membres (sans les supprimer)
