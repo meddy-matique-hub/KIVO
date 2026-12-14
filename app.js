@@ -360,7 +360,47 @@ window.KivoApp = {
     this.openModal('modal-upgrade-prompt');
   },
 
-  SUPPORT_EMAIL: 'kivomatique@gmail.com',
+  _getSupportAddress: function () {
+    return ['kivo', 'matique', '@', 'gmail.', 'com'].join('');
+  },
+
+  openSupportPage: function (topic) {
+    this.navigate('support');
+    setTimeout(() => {
+      const sel = document.getElementById('support-topic-select');
+      if (sel && topic) {
+        const match = Array.from(sel.options).find(o => o.value.toLowerCase().includes(String(topic).toLowerCase()) || o.textContent.toLowerCase().includes(String(topic).toLowerCase()));
+        if (match) {
+          sel.value = match.value;
+        }
+      }
+      const msgEl = document.getElementById('support-message-input');
+      if (msgEl && topic && topic.toLowerCase().includes('enterprise') && !msgEl.value.trim()) {
+        msgEl.value = 'Bonjour, je souhaite obtenir des informations sur l\'offre Enterprise sur mesure KIVO MATIQUE.';
+      }
+    }, 60);
+  },
+
+  selectSupportTopic: function (topicText) {
+    const sel = document.getElementById('support-topic-select');
+    if (sel && topicText) {
+      const match = Array.from(sel.options).find(o => o.value.toLowerCase().includes(String(topicText).toLowerCase()) || o.textContent.toLowerCase().includes(String(topicText).toLowerCase()));
+      if (match) sel.value = match.value;
+    }
+    const msgEl = document.getElementById('support-message-input');
+    if (msgEl) {
+      msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      msgEl.focus();
+    }
+  },
+
+  submitSupportRedirect: function () {
+    const sel = document.getElementById('support-topic-select');
+    const msgEl = document.getElementById('support-message-input');
+    const subject = (sel && sel.value) ? sel.value : 'Support KIVO MATIQUE';
+    const message = (msgEl && msgEl.value) ? msgEl.value.trim() : '';
+    this.contactSupportEmail(subject, message);
+  },
 
   contactSupportEmail: function (subject, extraBody) {
     const biz   = (this.state && this.state.business) || {};
@@ -373,39 +413,24 @@ window.KivoApp = {
       owner ? `Nom / Entreprise : ${owner}` : '',
       email ? `Compte : ${email}` : ''
     ].filter(Boolean).join('\n');
-    const url = `mailto:${this.SUPPORT_EMAIL}?subject=${subj}&body=${encodeURIComponent(lines)}`;
+    const recipient = this._getSupportAddress();
+    const url = `mailto:${recipient}?subject=${subj}&body=${encodeURIComponent(lines)}`;
     window.location.href = url;
-    this.showToast(`Support disponible par email : ${this.SUPPORT_EMAIL}`, 'info', 6000);
+    this.showToast('Redirection vers votre messagerie pour contacter le support KIVO...', 'info', 5000);
   },
 
   copySupportEmail: function () {
-    const email = this.SUPPORT_EMAIL;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(email).then(() => {
-        this.showToast(`Email support copié : ${email}`, 'success');
-      }).catch(() => {
-        this.showToast(`Email support : ${email}`, 'info');
-      });
-    } else {
-      this.showToast(`Email support : ${email}`, 'info');
-    }
+    this.openSupportPage();
   },
 
-  /** Support siège supplémentaire : contact email officiel (WhatsApp Pro bientôt disponible) */
+  /** Support siège supplémentaire : ouvre la page Support puis redirige vers le mail */
   requestAdditionalSeatWhatsApp: function () {
-    const extra = Math.max(0, parseInt((this.state && this.state.business && this.state.business.extraSeats) || 0, 10) || 0);
-    this.contactSupportEmail(
-      'KIVO MATIQUE — Siège supplémentaire Business',
-      `Je souhaite ajouter un siège supplémentaire (+1 500 FCFA/mois)${extra > 0 ? ` — sièges supplémentaires actuels : ${extra}` : ''}.`
-    );
+    this.openSupportPage('Siège supplémentaire Business');
   },
 
-  /** Support abonnement : redirection email officiel (WhatsApp Pro bientôt disponible) */
+  /** Support abonnement : ouvre la page Support puis redirige vers le mail */
   contactSupportWhatsApp: function () {
-    this.contactSupportEmail(
-      'KIVO MATIQUE — Aide abonnement / paiement',
-      'J\'ai besoin d\'assistance concernant mon abonnement ou paiement en ligne.'
-    );
+    this.openSupportPage('Abonnement, code promo ou paiement SasPay');
   },
 
   /** Affiche un message dans la modale d'ajout de siège (toujours visible) + toast. */
@@ -1426,7 +1451,13 @@ window.KivoApp = {
         showThankYou: storedMeta.showThankYou,
         thankYouText: storedMeta.thankYouText,
         showLegalNotices: storedMeta.showLegalNotices,
-        legalNoticesText: storedMeta.legalNoticesText
+        legalNoticesText: storedMeta.legalNoticesText,
+        createdByName: storedMeta.createdByName || '',
+        createdByEmail: storedMeta.createdByEmail || '',
+        createdByUserId: storedMeta.createdByUserId || '',
+        createdByRole: storedMeta.createdByRole || '',
+        updatedByName: storedMeta.updatedByName || '',
+        updatedByEmail: storedMeta.updatedByEmail || ''
       } : {};
 
       return Object.assign({
@@ -1509,6 +1540,9 @@ window.KivoApp = {
     }
 
     this.saveState();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
     if (this.activeView && this.activeView !== 'landing' && this.activeView !== 'auth') {
       this.renderCurrentView();
     }
@@ -1585,6 +1619,9 @@ window.KivoApp = {
     this.state = demo;
     this.saveState();
     this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
     this.showToast(this._t('toast_demo_activated'), "success");
     this.navigate('dashboard');
   },
@@ -3057,6 +3094,9 @@ window.KivoApp = {
       }
     }
     this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
 
     switch (this.activeView) {
       case 'landing':
@@ -3137,6 +3177,28 @@ window.KivoApp = {
       default:
         break;
     }
+  },
+
+  /**
+   * Retourne l'identité enregistrée (nom, email, userId, rôle) de l'utilisateur
+   * actuellement connecté qui crée ou modifie un document.
+   */
+  getCurrentActorInfo: function () {
+    const authUser = window.KivoAuth && window.KivoAuth.user;
+    const authMeta = (authUser && authUser.user_metadata) || {};
+    const biz = (this.state && this.state.business) || {};
+    const email = (this._workspace && this._workspace.email) || (authUser && authUser.email) || biz.email || '';
+    const isMember = this.isTeamMember();
+    const role = isMember ? ((this._workspace && this._workspace.memberRole) || 'membre') : 'owner';
+    const name = isMember
+      ? ((this._workspace && this._workspace.memberName) || authMeta.full_name || authMeta.name || (email ? email.split('@')[0] : 'Collaborateur'))
+      : ((this._workspace && this._workspace.ownerName) || biz.owner || authMeta.full_name || authMeta.name || (email ? email.split('@')[0] : 'Propriétaire'));
+    return {
+      userId: (authUser && authUser.id) || '',
+      name: String(name || '').trim(),
+      email: String(email || '').trim().toLowerCase(),
+      role
+    };
   },
 
   /**
@@ -3224,6 +3286,9 @@ window.KivoApp = {
     this.state.business.logoUrl = '';
     this.saveState();
     this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
     this.updateLiveInvoicePreview();
     if (window.KivoDb && this.supabaseConnected) {
       this.saveSettings();
@@ -3704,10 +3769,18 @@ window.KivoApp = {
           }
 
           const clientDisplayName = doc.clientName || 'Client';
+          const emitterName = doc.createdByName || '';
+          const emitterEmail = doc.createdByEmail || '';
+          const emitterLabel = emitterName && emitterEmail
+            ? `${escapeHtml(emitterName)} (${escapeHtml(emitterEmail)})`
+            : escapeHtml(emitterName || emitterEmail || '');
           return `
             <tr onclick="KivoApp.viewPublicDoc('${doc.id}')" style="cursor: pointer;" title="${_t('btn_edit')} ${doc.number}">
               <td><strong style="color: var(--primary); font-weight: 600;">${doc.number}</strong></td>
-              <td title="${clientDisplayName}" style="max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${clientDisplayName}</td>
+              <td title="${escapeHtml(clientDisplayName)}" style="max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                <div>${escapeHtml(clientDisplayName)}</div>
+                ${emitterLabel ? `<div style="font-size: 0.72rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis;">Émis par : ${emitterLabel}</div>` : ''}
+              </td>
               <td style="color: var(--text-secondary);">${docDate}</td>
               <td><strong>${formatCurrency(doc.total || 0)}</strong></td>
               <td style="text-align: right;"><span class="kivo-dash-badge ${badgeClass}">${badgeText}</span></td>
@@ -4047,6 +4120,16 @@ window.KivoApp = {
     const safeClientName = (typeof escapeHtml === 'function') ? escapeHtml(rawClientName) : rawClientName;
     const safeClientType = doc.clientType ? ((typeof escapeHtml === 'function') ? escapeHtml(doc.clientType) : doc.clientType) : '';
 
+    const rawEmitterName = doc.createdByName || '';
+    const rawEmitterEmail = doc.createdByEmail || '';
+    const safeEmitterName = (typeof escapeHtml === 'function') ? escapeHtml(rawEmitterName) : rawEmitterName;
+    const safeEmitterEmail = (typeof escapeHtml === 'function') ? escapeHtml(rawEmitterEmail) : rawEmitterEmail;
+    const emitterTitle = [rawEmitterName, rawEmitterEmail].filter(Boolean).join(' — ');
+    const safeEmitterTitle = (typeof escapeHtml === 'function') ? escapeHtml(emitterTitle) : emitterTitle;
+    const emitterCellHtml = (safeEmitterName || safeEmitterEmail)
+      ? `<div style="font-weight: 600; font-size: 0.82rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterEmail}</div>` : ''}`
+      : `<span style="font-size: 0.78rem; color: var(--text-muted);">—</span>`;
+
     const isRecentlyUpdated = this._recentlyUpdatedDocId && (this._recentlyUpdatedDocId === doc.id);
     const recentClass = isRecentlyUpdated ? ' doc-row-just-updated' : '';
 
@@ -4059,7 +4142,9 @@ window.KivoApp = {
         <td class="col-doc-client" title="${safeClientName}">
           <div class="client-name-cell" title="${safeClientName}">${safeClientName}</div>
           ${safeClientType ? `<span style="font-size: 0.72rem; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeClientName}">${safeClientType}</span>` : ''}
+          ${(safeEmitterName || safeEmitterEmail) ? `<span class="mobile-only-emitter" style="display: none; font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeEmitterTitle}">Émis par : ${safeEmitterName || safeEmitterEmail}${safeEmitterEmail && safeEmitterName ? ` (${safeEmitterEmail})` : ''}</span>` : ''}
         </td>
+        <td class="col-doc-emitter" title="${safeEmitterTitle}">${emitterCellHtml}</td>
         <td class="col-doc-type">${typeBadgeHtml}</td>
         <td class="col-doc-issue-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.issueDate || '-'}</td>
         <td class="col-doc-due-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.dueDate || '-'}</td>
@@ -4236,7 +4321,9 @@ window.KivoApp = {
       docs = docs.filter(d => 
         d && (
           (d.number || '').toLowerCase().includes(q) ||
-          (d.clientName || '').toLowerCase().includes(q)
+          (d.clientName || '').toLowerCase().includes(q) ||
+          (d.createdByName || '').toLowerCase().includes(q) ||
+          (d.createdByEmail || '').toLowerCase().includes(q)
         )
       );
     }
@@ -4288,7 +4375,7 @@ window.KivoApp = {
     if (safeQuery) {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#F8FAFC; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center; color:#64748B;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -4311,7 +4398,7 @@ window.KivoApp = {
     if (filter === 'quote') {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#EFF6FF; border:1px solid #BFDBFE; display:flex; align-items:center; justify-content:center; color:#2563EB;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
@@ -4334,7 +4421,7 @@ window.KivoApp = {
     if (filter === 'invoice') {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#ECFDF5; border:1px solid #A7F3D0; display:flex; align-items:center; justify-content:center; color:#059669;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
@@ -4357,7 +4444,7 @@ window.KivoApp = {
     if (filter === 'overdue') {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#ECFDF5; border:1px solid #A7F3D0; display:flex; align-items:center; justify-content:center; color:#059669;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
@@ -4379,7 +4466,7 @@ window.KivoApp = {
     if (filter === 'paid') {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#F8FAFC; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center; color:#64748B;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
@@ -4401,7 +4488,7 @@ window.KivoApp = {
     if (filter === 'draft') {
       return `
         <tr>
-          <td colspan="8" class="doc-empty-state-cell">
+          <td colspan="9" class="doc-empty-state-cell">
             <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
               <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#F8FAFC; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center; color:#64748B;">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -4423,7 +4510,7 @@ window.KivoApp = {
     // 7. Défaut (Tous - Aucun document dans l'app)
     return `
       <tr>
-        <td colspan="8" class="doc-empty-state-cell">
+        <td colspan="9" class="doc-empty-state-cell">
           <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.75rem;">
             <div class="empty-icon-wrap" style="width:56px; height:56px; border-radius:16px; background:#F8FAFC; border:1px solid #E2E8F0; display:flex; align-items:center; justify-content:center; color:#64748B;">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -4896,6 +4983,15 @@ window.KivoApp = {
     }
 
     // Colors & Template
+    const tSelectEl = document.getElementById('builder-visual-template');
+    if (tSelectEl && window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn) && tSelectEl.options.length < window.KivoTemplates.builtIn.length) {
+      const selfRef = this;
+      tSelectEl.innerHTML = window.KivoTemplates.builtIn.map(function (t) {
+        const locked = !selfRef.canUse('template', t.id);
+        const reqBadge = selfRef.getTemplateTierRequired(t.id) === 'business' ? 'BUSINESS' : 'PRO';
+        return `<option value="${t.id}">${t.name}${locked ? ` (${reqBadge})` : ''}</option>`;
+      }).join('');
+    }
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
     const validTemplates = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn))
       ? window.KivoTemplates.builtIn.map(t => t.id)
@@ -6133,6 +6229,7 @@ window.KivoApp = {
       visualTemplate: getVal('builder-visual-template') || 'minimalist',
       primaryColor: (document.getElementById('builder-color-primary') || {}).value || (this.state.business && this.state.business.primaryColor) || '#4F46E5',
       secondaryColor: (document.getElementById('builder-color-secondary') || {}).value || (this.state.business && this.state.business.secondaryColor) || '#64748B',
+      bgColor: (document.getElementById('builder-color-bg') || {}).value || (this.state.business && this.state.business.docBgColor) || '#FFFFFF',
       logoUrl: _draftLogoUrl,
       clientId: clientId,
       clientName: clientObj.name,
@@ -6168,15 +6265,17 @@ window.KivoApp = {
     }
 
     // 2. Sauvegarde Supabase en arrière-plan (RÈGLE B2 : UNIQUEMENT SI UN NOM DE CLIENT EST RENSEIGNÉ)
-    // L'autosave ne doit PAS créer de document avant un nom de client (sinon ouvrir l'éditeur consommerait le quota).
+    // Ne jamais écraser en arrière-plan un document déjà finalisé (sent/paid/overdue) et toujours inclure templateId + couleurs + métadonnées.
+    const isFinalizedExisting = !!(existingDoc && existingDoc.status && !['draft', 'brouillon'].includes(String(existingDoc.status).toLowerCase().trim()));
     const hasValidClientName = !!(draftData.clientName && draftData.clientName.trim() !== '' && draftData.clientName !== 'Client sans nom');
-    if (window.KivoDb && this.supabaseConnected && window.KivoAuth?.user && hasValidClientName) {
+    if (!isFinalizedExisting && !this._builderLocked && window.KivoDb && this.supabaseConnected && window.KivoAuth?.user && hasValidClientName) {
       try {
         if (!this._cloudDraftId) {
           this._cloudDraftId = (docId && !docId.startsWith('draft_')) ? docId : this.generateUUID();
         }
         const cloudDocId = this._cloudDraftId;
         draftData.cloudId = cloudDocId;
+        const actor = this.getCurrentActorInfo();
         const cloudPayload = {
           id: cloudDocId,
           number: draftData.number,
@@ -6187,16 +6286,46 @@ window.KivoApp = {
           client_name: draftData.clientName,
           client_email: draftData.clientEmail,
           client_phone: draftData.clientPhone,
+          clientAddress: draftData.clientAddress,
           issueDate: draftData.issueDate,
           dueDate: draftData.dueDate,
           items: draftData.items,
+          templateId: draftData.visualTemplate,
+          visualTemplate: draftData.visualTemplate,
+          primaryColor: draftData.primaryColor,
+          secondaryColor: draftData.secondaryColor,
+          bgColor: draftData.bgColor,
+          logoUrl: draftData.logoUrl,
+          docTitleText: getVal('builder-doc-title-text') || '',
+          subject: getVal('builder-doc-subject') || '',
+          showSubject: document.getElementById('builder-toggle-subject') ? document.getElementById('builder-toggle-subject').checked : true,
+          showLogo: document.getElementById('builder-toggle-logo') ? document.getElementById('builder-toggle-logo').checked : true,
+          issuerName: getVal('builder-biz-name') || '',
+          issuerAddress: getVal('builder-biz-address') || '',
+          issuerPhone: getVal('builder-biz-phone') || '',
+          issuerEmail: getVal('builder-biz-email') || '',
+          issuerLegal: getVal('builder-biz-legal') || '',
+          paymentDetails: draftData.paymentDetails,
+          selectedPaymentMethods: draftData.selectedPaymentMethods,
+          paymentConfig: draftData.paymentConfig,
+          thankYouText: draftData.thankYouText,
+          legalNoticesText: draftData.legalNoticesText,
+          showNotes: draftData.toggleNotes,
+          showThankYou: draftData.toggleThankyou,
+          showLegalNotices: draftData.toggleLegal,
           subtotal: draftData.subtotal,
           taxRate: 0,
           taxAmount: draftData.tax,
           total: draftData.total,
           amountPaid: resolvedAmountPaid,
           notes: draftData.notes,
-          conditions: draftData.terms
+          conditions: draftData.terms,
+          createdByName: (existingDoc && existingDoc.createdByName) || actor.name,
+          createdByEmail: (existingDoc && existingDoc.createdByEmail) || actor.email,
+          createdByUserId: (existingDoc && existingDoc.createdByUserId) || actor.userId,
+          createdByRole: (existingDoc && existingDoc.createdByRole) || actor.role,
+          updatedByName: actor.name,
+          updatedByEmail: actor.email
         };
         window.KivoDb.saveDocument(cloudPayload).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
       } catch (e) {
@@ -6781,6 +6910,11 @@ window.KivoApp = {
       return;
     }
     this._savingDoc = true;
+    this._isDraftFinalizing = true;
+    if (this._draftTimer) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = null;
+    }
     // Auto-release lock after 3 seconds in all cases
     setTimeout(() => { this._savingDoc = false; }, 3000);
 
@@ -6791,6 +6925,7 @@ window.KivoApp = {
     // Calendaire, fuseau Africa/Brazzaville. Comptabilisé dès l'enregistrement avec un nom de client.
     if (!existingDocId && !this.canUse('create_doc')) {
       this._savingDoc = false;
+      this._isDraftFinalizing = false;
       this.showUpgradePrompt('create_doc');
       return;
     }
@@ -6936,12 +7071,14 @@ window.KivoApp = {
         }
         this.showToast('Veuillez sélectionner ou renseigner un client destinataire.', 'error');
         this._savingDoc = false;
+        this._isDraftFinalizing = false;
         return;
       }
 
       if (items.length === 0) {
         this.showToast('Veuillez ajouter au moins une prestation ou un produit.', 'error');
         this._savingDoc = false;
+        this._isDraftFinalizing = false;
         return;
       }
 
@@ -6953,6 +7090,7 @@ window.KivoApp = {
         }
         this.showToast("La date d'émission est requise.", 'error');
         this._savingDoc = false;
+        this._isDraftFinalizing = false;
         return;
       }
     }
@@ -7044,7 +7182,13 @@ window.KivoApp = {
         ? ((this.state.documents || []).find(d => d.id === existingDocId)?.publicToken || (crypto.randomUUID().replace(/-/g, '')))
         : (crypto.randomUUID().replace(/-/g, '')),
       viewsCount: 1,
-      lastViewedAt: new Date().toLocaleString('fr-FR')
+      lastViewedAt: new Date().toLocaleString('fr-FR'),
+      createdByName: (existingDoc && existingDoc.createdByName) || this.getCurrentActorInfo().name,
+      createdByEmail: (existingDoc && existingDoc.createdByEmail) || this.getCurrentActorInfo().email,
+      createdByUserId: (existingDoc && existingDoc.createdByUserId) || this.getCurrentActorInfo().userId,
+      createdByRole: (existingDoc && existingDoc.createdByRole) || this.getCurrentActorInfo().role,
+      updatedByName: this.getCurrentActorInfo().name,
+      updatedByEmail: this.getCurrentActorInfo().email
     };
 
     // Ensure unique number for new document if colliding with an existing document
@@ -7358,8 +7502,9 @@ window.KivoApp = {
           return;
         }
 
-        // Parse items — stored as {lines:[], issueDate, dueDate, currency} wrapper
+        // Parse items — stored as {lines:[], issueDate, dueDate, currency, ...} wrapper
         let pubItems = cloudDoc.items || [];
+        let pubMeta = {};
         let pubIssueDate = cloudDoc.date_issued || cloudDoc.issue_date || '';
         let pubDueDate = cloudDoc.date_due || cloudDoc.due_date || '';
         let pubCurrency = cloudDoc.currency || 'FCFA';
@@ -7367,6 +7512,7 @@ window.KivoApp = {
           try {
             const w = JSON.parse(pubItems);
             if (w && !Array.isArray(w) && Array.isArray(w.lines)) {
+              pubMeta = w;
               pubItems = w.lines;
               pubIssueDate = w.issueDate || pubIssueDate;
               pubDueDate = w.dueDate || pubDueDate;
@@ -7378,6 +7524,7 @@ window.KivoApp = {
             }
           } catch (_) { pubItems = []; }
         } else if (pubItems && !Array.isArray(pubItems) && Array.isArray(pubItems.lines)) {
+          pubMeta = pubItems;
           pubIssueDate = pubItems.issueDate || pubIssueDate;
           pubDueDate = pubItems.dueDate || pubDueDate;
           pubCurrency = pubItems.currency || pubCurrency;
@@ -7401,7 +7548,8 @@ window.KivoApp = {
           rawTot = Math.max(0, calcSub - rawDisc + rawTax);
         }
 
-        doc = {
+        const resolvedPubTpl = (pubMeta.templateId && pubMeta.templateId !== 'classic') ? pubMeta.templateId : 'minimalist';
+        doc = Object.assign({}, pubMeta, {
           id: cloudDoc.id,
           number: cloudDoc.number,
           type: cloudDoc.type,
@@ -7424,8 +7572,10 @@ window.KivoApp = {
           amountPaid: parseFloat(cloudDoc.amount_paid) || 0,
           notes: cloudDoc.notes || '',
           terms: cloudDoc.conditions || '',
-          viewsCount: cloudDoc.views_count || 0
-        };
+          viewsCount: cloudDoc.views_count || 0,
+          templateId: resolvedPubTpl,
+          visualTemplate: resolvedPubTpl
+        });
 
         if (cloudDoc.user_id) {
           const { data: cloudBiz, error: bizErr } = await KivoDb.supabase
@@ -7492,6 +7642,31 @@ window.KivoApp = {
     const marketingCta = document.getElementById('pub-kivo-marketing-cta');
     if (marketingCta) {
       marketingCta.style.display = isAuth ? 'none' : 'block';
+    }
+
+    // Bandeau interne d'identification de l'émetteur (jamais affiché aux clients anonymes ni imprimé dans le PDF)
+    const emitterBanner = document.getElementById('pub-emitter-banner');
+    if (emitterBanner) {
+      const emName = doc.createdByName || '';
+      const emEmail = doc.createdByEmail || '';
+      if (isAuth && (emName || emEmail)) {
+        const emRoleRaw = String(doc.createdByRole || '').toLowerCase();
+        const emRoleLabel = emRoleRaw === 'owner'
+          ? 'Propriétaire'
+          : (emRoleRaw === 'directeur' ? 'Directeur' : (emRoleRaw ? 'Collaborateur' : ''));
+        emitterBanner.innerHTML = `
+          <div style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
+            <strong style="color:var(--text-primary,#0F172A);">Émis par :</strong>
+            <span style="font-weight:700;color:#4F46E5;">${escapeHtml(emName || emEmail)}</span>
+            ${emEmail && emName ? `<span style="color:var(--text-muted,#64748B);">(${escapeHtml(emEmail)})</span>` : ''}
+            ${emRoleLabel ? `<span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF2FF;color:#4338CA;">${escapeHtml(emRoleLabel)}</span>` : ''}
+          </div>
+        `;
+        emitterBanner.style.display = 'flex';
+      } else {
+        emitterBanner.style.display = 'none';
+        emitterBanner.innerHTML = '';
+      }
     }
 
     // ── Simple flèche "←" claire et grande positionnée à gauche du logo KIVO → liste des documents
@@ -12925,6 +13100,9 @@ window.KivoApp = {
       this.state.isOnboarded = true;
       this.saveState();
       this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
 
       const authUser = window.KivoAuth?.user;
       if (authUser?.id) {
@@ -13921,6 +14099,9 @@ window.KivoApp = {
     this.saveState();
     this.updatePlanUsageBadge();
     this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
 
     // Actualiser le snapshot initial pour refléter l'état sauvegardé (désactiver les boutons)
     this._snapshotSettingsState();
@@ -14020,6 +14201,9 @@ window.KivoApp = {
 
       // Update sidebar branding
       this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
 
       // Sync to Supabase if connected
       if (window.KivoDb && this.supabaseConnected) {
@@ -14872,8 +15056,8 @@ window.KivoApp = {
       container.style.setProperty('--doc-text-on-bg', bgLum > 0.5 ? '#1E293B' : '#F1F5F9');
     });
 
-    // Save to global state so it's persisted on saveSettings
-    if (this.state.business) {
+    // Ne pas écraser le modèle par défaut du profil lors de la simple prévisualisation d'une facture existante
+    if (this.state.business && this.activeView !== 'public-doc' && !(document.getElementById('builder-doc-id')?.value)) {
       this.state.business.visualTemplate = template;
       this.state.business.primaryColor = primary;
       this.state.business.secondaryColor = secondary;
@@ -15952,7 +16136,7 @@ window.KivoApp = {
   hasPermission: function (key) {
     if (!this.isTeamMember()) return true;
     const k = String(key || '').trim().toLowerCase();
-    if (k === 'dashboard') return true;
+    if (k === 'dashboard' || k === 'support') return true;
     if (['settings', 'team', 'pricing', 'integrations', 'subscription-return', 'reminders', 'billing', 'owner', 'company_settings'].includes(k)) {
       return false;
     }
@@ -16017,6 +16201,12 @@ window.KivoApp = {
         view: 'analytics',
         label: 'Statistiques',
         icon: '<line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />'
+      },
+      {
+        show: true,
+        view: 'support',
+        label: 'Support & Aide',
+        icon: '<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" />'
       }
     ];
 
@@ -16051,6 +16241,7 @@ window.KivoApp = {
       // 2) Suppression physique des vues et modales d'administration du DOM
       [
         'view-settings', 'view-team', 'view-pricing', 'view-integrations',
+        'kivo-sub-expiry-banner',
         'modal-invite-member', 'modal-member-permissions', 'modal-add-seat',
         'modal-upgrade-prompt', 'modal-subscription-checkout'
       ].forEach(id => {
@@ -16133,6 +16324,9 @@ window.KivoApp = {
 
     this.renderWorkspaceSwitcher();
     this.updateUserBrandingUI();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') {
+      this.updateSubscriptionExpiryBanner();
+    }
     if (member) this.updatePlanUsageBadge();
   },
 
@@ -16345,7 +16539,11 @@ window.KivoApp = {
     const currentTier = (biz.subscriptionTier || 'Gratuit').toLowerCase().trim();
 
     if (targetPlan === 'gratuit' || targetPlan === 'free') {
-      this.showToast('Le forfait Gratuit est appliqué automatiquement à l\'expiration de votre période en cours.', 'info');
+      if (currentTier === 'pro' || currentTier === 'business') {
+        this.downgradeToFreePlan();
+      } else {
+        this.showToast('Vous utilisez déjà le forfait Gratuit.', 'info');
+      }
       return false;
     }
 
@@ -16412,6 +16610,10 @@ window.KivoApp = {
         'info'
       );
 
+      const activePromo = (this._pendingPromoCode && (!this._pendingPromoCode.planId || this._pendingPromoCode.planId === targetPlan))
+        ? this._pendingPromoCode.code
+        : undefined;
+
       const res = await fetch('/api/payments/create', {
         method: 'POST',
         headers: {
@@ -16422,6 +16624,7 @@ window.KivoApp = {
           planId: targetPlan,
           cycle,
           forceNew: true,
+          promoCode: activePromo,
           workspace: (this._workspace && this._workspace.workspace) || 'personal'
         }),
         signal: controller.signal
@@ -16442,6 +16645,7 @@ window.KivoApp = {
 
       console.log('[SasPay] Session de paiement créée :', data.checkoutUrl);
       // Le paiement démarre : on n'a plus besoin du forfait choisi avant connexion.
+      this._pendingPromoCode = null;
       try {
         localStorage.removeItem('kivo_pending_plan');
         localStorage.removeItem('kivo_pending_cycle');
@@ -16902,13 +17106,249 @@ window.KivoApp = {
   },
 
   /**
-   * Enterprise / custom support via email officiel (WhatsApp Pro bientôt disponible)
+   * Affiche l'alerte J-3 / période de grâce avant le retour au forfait Gratuit
+   * avec le choix : payer / renouveler ou repasser à Gratuit sans perte de données.
+   */
+  updateSubscriptionExpiryBanner: function () {
+    const banner = document.getElementById('kivo-sub-expiry-banner');
+    if (!banner) return;
+
+    const hiddenViews = ['landing', 'auth', 'onboarding', 'public-doc', 'subscription-return'];
+    const isAuth = !!(window.KivoAuth && window.KivoAuth.user);
+    if (!isAuth || this.isTeamMember() || hiddenViews.includes(this.activeView)) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const plan = this.getPlan();
+    if (!plan || plan.isGratuit || !plan.periodEnd) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const endMs = new Date(plan.periodEnd).getTime();
+    if (isNaN(endMs)) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const daysUntilEnd = Math.ceil((endMs - Date.now()) / (24 * 60 * 60 * 1000));
+    const inPreExpiry = daysUntilEnd >= 0 && daysUntilEnd <= 3;
+    const inGrace = !!(plan.isPastDue || plan.isInGracePeriod);
+
+    if (!inPreExpiry && !inGrace) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const planName = (plan.planDef && plan.planDef.name) ? plan.planDef.name : (plan.isBusiness ? 'Business' : 'Pro');
+    const titleEl = document.getElementById('kivo-sub-expiry-title');
+    const descEl = document.getElementById('kivo-sub-expiry-desc');
+    const renewBtn = document.getElementById('kivo-sub-expiry-renew-btn');
+
+    if (inGrace) {
+      const gDays = Math.max(1, plan.graceDaysLeft || 3);
+      if (titleEl) {
+        titleEl.textContent = `Derniers jours (${gDays} jour${gDays > 1 ? 's' : ''} restant${gDays > 1 ? 's' : ''}) avant le passage au forfait Gratuit`;
+      }
+      if (descEl) {
+        descEl.textContent = `Votre forfait ${planName} est en période de grâce. Payez maintenant pour le prolonger ou repassez au forfait Gratuit sans perdre aucune donnée (factures, devis, clients conservés).`;
+      }
+    } else {
+      const dLeft = Math.max(0, daysUntilEnd);
+      const dayText = dLeft === 0
+        ? "aujourd'hui"
+        : `dans ${dLeft} jour${dLeft > 1 ? 's' : ''}`;
+      if (titleEl) {
+        titleEl.textContent = `Votre forfait ${planName} arrive à échéance ${dayText}`;
+      }
+      if (descEl) {
+        descEl.textContent = `Avant le retour automatique au forfait Gratuit, choisissez de renouveler par paiement ou de repasser à Gratuit sans perdre aucune donnée (factures, devis, clients conservés).`;
+      }
+    }
+
+    if (renewBtn) {
+      renewBtn.textContent = `Payer / Renouveler (${planName})`;
+    }
+    banner.style.display = 'flex';
+  },
+
+  renewCurrentPlan: function () {
+    const plan = this.getPlan();
+    const tier = (plan && plan.isBusiness) ? 'Business' : 'Pro';
+    return this.switchSubscriptionTier(tier);
+  },
+
+  downgradeToFreePlan: function () {
+    if (this.isTeamMember()) {
+      this.showToast('Seul le propriétaire de l\'entreprise peut modifier l\'abonnement.', 'info');
+      return;
+    }
+    this.confirmAction(
+      'Repasser au forfait Gratuit ?',
+      'Votre compte repassera sur le forfait Gratuit sans perdre aucune donnée : toutes vos factures, devis, clients et paramètres restent 100 % conservés.',
+      async () => {
+        try {
+          const token = await this._getAuthAccessToken();
+          if (!token) {
+            this.showToast('Veuillez vous reconnecter pour modifier votre forfait.', 'warning');
+            return;
+          }
+          const res = await fetch('/api/subscription', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              action: 'downgrade_to_free',
+              workspace: (this._workspace && this._workspace.workspace) || 'personal'
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            this.handleSessionExpired();
+            return;
+          }
+          if (!res.ok || !data.success) {
+            this.showToast(data.error || 'Impossible de repasser au forfait Gratuit.', 'error');
+            return;
+          }
+
+          if (!this.state.business) this.state.business = {};
+          this.state.business.subscriptionTier = 'Gratuit';
+          this.state.business.subscription_tier = 'gratuit';
+          this.state.business.current_plan = 'gratuit';
+          this.state.business.subscription_status = 'active';
+          this.state.business.plan_expires_at = null;
+          this.state.business.plan_period_end = null;
+          this.state.business.extraSeats = 0;
+          this.state.business.cancelAtPeriodEnd = false;
+          this.saveState();
+
+          if (typeof this.syncFromSupabase === 'function') {
+            await this.syncFromSupabase().catch(() => {});
+          }
+          this.updatePlanUsageBadge();
+          this.updateSubscriptionExpiryBanner();
+          if (typeof this.renderProfilePlanSection === 'function') this.renderProfilePlanSection();
+          if (typeof this._updatePricingActionButtons === 'function') this._updatePricingActionButtons();
+          if (typeof this.renderTemplateGallery === 'function') this.renderTemplateGallery();
+
+          this.showToast(data.message || 'Vous êtes passé au forfait Gratuit sans perdre aucune donnée.', 'success', 6000);
+        } catch (_) {
+          this.showToast('Impossible de joindre le serveur. Réessayez.', 'error');
+        }
+      },
+      'Repasser à Gratuit'
+    );
+  },
+
+  applyPromoCode: async function (inputId, feedbackId) {
+    if (this.isTeamMember()) {
+      this.showToast('Seul le propriétaire de l\'entreprise peut appliquer un code promo.', 'info');
+      return;
+    }
+    const input = document.getElementById(inputId || 'pricing-promo-input');
+    const feedback = document.getElementById(feedbackId || 'pricing-promo-feedback');
+    const rawCode = input ? String(input.value || '').trim().toUpperCase() : '';
+
+    const showFeedback = (msg, isError) => {
+      if (feedback) {
+        feedback.style.display = 'block';
+        feedback.style.color = isError ? '#DC2626' : '#059669';
+        feedback.style.fontWeight = '600';
+        feedback.textContent = msg;
+      }
+      this.showToast(msg, isError ? 'error' : 'success', 6000);
+    };
+
+    if (!rawCode) {
+      showFeedback('Veuillez saisir un code promo.', true);
+      return;
+    }
+
+    const token = await this._getAuthAccessToken();
+    if (!token) {
+      showFeedback('Veuillez vous connecter pour utiliser un code promo.', true);
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/subscription', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          action: 'redeem_promo',
+          code: rawCode,
+          cycle: this._currentPricingCycle || 'monthly',
+          workspace: (this._workspace && this._workspace.workspace) || 'personal'
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        this.handleSessionExpired();
+        return;
+      }
+      if (!res.ok || !data.success) {
+        showFeedback(data.error || 'Code promo invalide.', true);
+        return;
+      }
+
+      if (data.activated) {
+        this._pendingPromoCode = null;
+        if (!this.state.business) this.state.business = {};
+        const dbPlan = data.planId === 'business' ? 'Business' : 'Pro';
+        this.state.business.subscriptionTier = dbPlan;
+        this.state.business.subscription_tier = dbPlan;
+        this.state.business.current_plan = dbPlan;
+        this.state.business.subscriptionCycle = data.cycle || 'monthly';
+        this.state.business.subscription_status = 'active';
+        this.state.business.plan_expires_at = data.periodEnd || null;
+        this.state.business.plan_period_end = data.periodEnd || null;
+        this.state.business.cancelAtPeriodEnd = false;
+        this.saveState();
+        if (input) input.value = '';
+
+        if (typeof this.syncFromSupabase === 'function') {
+          await this.syncFromSupabase().catch(() => {});
+        }
+        this.updatePlanUsageBadge();
+        this.updateSubscriptionExpiryBanner();
+        if (typeof this.renderProfilePlanSection === 'function') this.renderProfilePlanSection();
+        if (typeof this._updatePricingActionButtons === 'function') this._updatePricingActionButtons();
+        if (typeof this.renderTemplateGallery === 'function') this.renderTemplateGallery();
+
+        showFeedback(data.message || `Forfait ${data.planName} activé avec succès !`, false);
+        return;
+      }
+
+      if (data.requiresPayment) {
+        this._pendingPromoCode = {
+          code: data.code,
+          discountPercent: data.discountPercent,
+          planId: data.planId,
+          cycle: data.cycle
+        };
+        const fmtFinal = Number(data.finalAmount || 0).toLocaleString('fr-FR') + ' FCFA';
+        showFeedback(
+          `Code ${data.code} appliqué (-${data.discountPercent}%) : ${data.planName} passe à ${fmtFinal}. Cliquez sur « Payer avec SasPay » pour finaliser.`,
+          false
+        );
+      }
+    } catch (_) {
+      showFeedback('Impossible de vérifier le code promo pour le moment.', true);
+    }
+  },
+
+  /**
+   * Enterprise / custom support : ouvre la page Support sans afficher d'adresse email
    */
   contactEnterpriseSupport: function () {
-    this.contactSupportEmail(
-      'KIVO MATIQUE — Demande offre Enterprise',
-      'Je suis intéressé(e) par une offre Enterprise sur mesure KIVO MATIQUE.'
-    );
+    this.openSupportPage('Support KIVO MATIQUE — Question générale (Enterprise)');
   },
 
   /**

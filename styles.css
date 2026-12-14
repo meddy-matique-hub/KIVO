@@ -1861,18 +1861,21 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
     min-width: 100% !important;
     table-layout: fixed !important;
   }
-  /* Masquer dates, type et statut séparé sur mobile pour une lecture nette */
-  .doc-master-table thead th:nth-child(3),
+  /* Masquer dates, type, émetteur séparé et statut séparé sur mobile pour une lecture nette */
+  .doc-master-table thead th.col-th-emitter,
+  .doc-master-table tbody td.col-doc-emitter,
+  .doc-master-table thead th.col-th-type,
   .doc-master-table tbody td.col-doc-type,
-  .doc-master-table thead th:nth-child(4),
+  .doc-master-table thead th.col-th-issue-date,
   .doc-master-table tbody td.col-doc-issue-date,
-  .doc-master-table thead th:nth-child(5),
+  .doc-master-table thead th.col-th-due-date,
   .doc-master-table tbody td.col-doc-due-date,
-  .doc-master-table thead th:nth-child(7),
+  .doc-master-table thead th.col-th-status,
   .doc-master-table tbody td.col-doc-status {
     display: none !important;
   }
-  .mobile-only-doc-status {
+  .mobile-only-doc-status,
+  .mobile-only-emitter {
     display: block !important;
   }
   .doc-master-table thead th.col-th-num { width: 32% !important; min-width: 0 !important; }

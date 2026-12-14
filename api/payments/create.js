@@ -5,6 +5,7 @@
 const crypto = require('crypto');
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
 const { getUserSubscription } = require('../_lib/quota');
+const { validatePromoCode } = require('../_lib/promo');
 const { getServerPrice, getSasPayStatus, createCheckoutSession } = require('../_lib/saspay');
 const plansConfig = require('../../js/plans.config');
 
@@ -34,7 +35,7 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const { planId, cycle, forceNew } = req.body || {};
+  const { planId, cycle, forceNew, promoCode } = req.body || {};
   const requestedPlanId = String(planId || '').toLowerCase().trim();
   const isSeatPurchase = requestedPlanId === 'seat';
 
@@ -77,9 +78,31 @@ module.exports = async function handler(req, res) {
     ? Math.max(0, parseInt(subscription.extraSeats || 0, 10) || 0)
     : 0;
 
-  const price = getServerPrice(isSeatPurchase ? 'seat' : requestedPlanId, billingCycle, extraSeatsToBill);
+  let price = getServerPrice(isSeatPurchase ? 'seat' : requestedPlanId, billingCycle, extraSeatsToBill);
   if (!price) {
     return res.status(400).json({ error: 'Forfait ou période invalide.' });
+  }
+
+  let appliedPromo = null;
+  if (!isSeatPurchase && promoCode && String(promoCode).trim()) {
+    const promo = validatePromoCode(promoCode, {
+      userEmail,
+      requestedPlan: price.planId,
+      requestedCycle: price.cycle
+    });
+    if (!promo.valid) {
+      return res.status(400).json({ error: promo.error });
+    }
+    if (promo.isFreeActivation) {
+      return res.status(400).json({ error: 'Ce code promo offre 100 % : appliquez-le directement sans paiement.' });
+    }
+    const discountedNum = Math.max(100, Math.round(price.amountNum * (100 - promo.discountPercent) / 100));
+    price = {
+      ...price,
+      amountNum: discountedNum,
+      amountStr: String(discountedNum)
+    };
+    appliedPromo = promo;
   }
 
   // Lire pays et nom depuis business_settings
@@ -134,7 +157,7 @@ module.exports = async function handler(req, res) {
   // et cycle — sauf si le client demande explicitement une nouvelle tentative
   // (sinon, après une session annulée, on le renvoie indéfiniment vers la même
   // page de paiement morte).
-  if (!forceNew) {
+  if (!forceNew && !appliedPromo) {
     try {
       const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const existingRes = await supabaseFetch(
@@ -188,9 +211,10 @@ module.exports = async function handler(req, res) {
     const seatSuffix = (!isSeatPurchase && price.extraSeats > 0)
       ? ` + ${price.extraSeats} siège${price.extraSeats > 1 ? 's' : ''} supplémentaire${price.extraSeats > 1 ? 's' : ''}`
       : '';
+    const promoSuffix = appliedPromo ? ` [Promo ${appliedPromo.code} -${appliedPromo.discountPercent}%]` : '';
     const description = isSeatPurchase
       ? `KIVO MATIQUE — Siège supplémentaire Business (${cycleLabel})`
-      : `KIVO MATIQUE — Forfait ${price.label} (${cycleLabel})${seatSuffix}`;
+      : `KIVO MATIQUE — Forfait ${price.label} (${cycleLabel})${seatSuffix}${promoSuffix}`;
 
     const session = await createCheckoutSession({
       amount: price.amountStr,

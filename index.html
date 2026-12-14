@@ -306,6 +306,16 @@
             </div>
           </div>
 
+          <!-- Support & Aide -->
+          <a href="#support" class="nav-item" data-view="support" data-tooltip="Support & Aide" title="Support & Aide">
+            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+              <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <span class="nav-label">Support & Aide</span>
+          </a>
+
         </nav>
 
         <!-- Sidebar Footer: User Card + Clean logout -->
@@ -350,6 +360,29 @@
 
       <!-- Main Dynamic Content Container -->
       <main class="main-content" id="main-content">
+
+        <!-- Alerte échéance abonnement (J-3 / période de grâce) -->
+        <div id="kivo-sub-expiry-banner" style="display: none; margin: 0 0 1.25rem; padding: 1rem 1.25rem; border-radius: 14px; background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%); border: 1.5px solid #F59E0B; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.14); align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+          <div style="display: flex; align-items: flex-start; gap: 0.85rem; flex: 1; min-width: 240px;">
+            <div style="width: 36px; height: 36px; border-radius: 10px; background: #F59E0B; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div>
+              <div id="kivo-sub-expiry-title" style="font-size: 0.95rem; font-weight: 800; color: #78350F;">Votre abonnement arrive bientôt à échéance</div>
+              <div id="kivo-sub-expiry-desc" style="font-size: 0.82rem; color: #92400E; margin-top: 2px; line-height: 1.45;">
+                Renouvelez pour conserver vos avantages ou repassez au forfait Gratuit sans perdre aucune donnée (factures, devis, clients conservés).
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="kivo-sub-expiry-renew-btn" onclick="KivoApp.renewCurrentPlan()" style="font-weight: 700; white-space: nowrap;">
+              Payer / Renouveler
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="KivoApp.downgradeToFreePlan()" style="font-weight: 600; white-space: nowrap; background: #FFFFFF; border-color: #D97706; color: #92400E;">
+              Repasser à Gratuit (sans perte)
+            </button>
+          </div>
+        </div>
 
         <!-- ==================== LANDING PAGE VIEW (2026 FINTECH ART DIRECTION) ==================== -->
         <section id="view-landing" class="view-section" style="display: none;">
@@ -2039,13 +2072,11 @@
                 <div>
                   <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary, #0F172A);">Besoin d'aide ? Support KIVO MATIQUE</div>
                   <div style="font-size: 0.82rem; color: var(--text-secondary, #64748B); margin-top: 3px;">
-                    Email : <a href="mailto:kivomatique@gmail.com" style="color: #2563EB; font-weight: 600; text-decoration: none;">kivomatique@gmail.com</a>
-                    &nbsp;·&nbsp; WhatsApp : <span style="background: #FEF3C7; color: #B45309; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;">Bientôt disponible</span>
+                    Guides d'utilisation, questions de facturation ou assistance personnalisée · WhatsApp <span style="background: #FEF3C7; color: #B45309; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;">Bientôt disponible</span>
                   </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="KivoApp.copySupportEmail()" style="font-size: 0.8rem;">Copier l'email</button>
-                  <button type="button" class="btn btn-primary btn-sm" onclick="KivoApp.contactSupportEmail('Support KIVO MATIQUE')" style="font-size: 0.8rem;">Contacter par email</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="KivoApp.openSupportPage()" style="font-size: 0.82rem;">Ouvrir le Support</button>
                 </div>
               </div>
 
@@ -2152,14 +2183,15 @@
             <table class="doc-master-table">
               <thead>
                 <tr>
-                  <th class="col-th-num" style="width: 14%; min-width: 120px;">N° DOCUMENT</th>
-                  <th class="col-th-client" style="width: 22%; min-width: 145px;">CLIENT</th>
-                  <th class="col-th-type" style="width: 8%; min-width: 75px;">TYPE</th>
-                  <th class="col-th-issue-date" style="width: 11%; min-width: 100px;">DATE D'ÉMISSION</th>
-                  <th class="col-th-due-date" style="width: 11%; min-width: 100px;">ÉCHÉANCE</th>
-                  <th class="col-th-total" style="width: 14%; min-width: 115px;">MONTANT TOTAL</th>
-                  <th class="col-th-status" style="width: 13%; min-width: 110px;">STATUT</th>
-                  <th class="col-th-action" style="width: 7%; min-width: 60px; text-align: right;">ACTIONS</th>
+                  <th class="col-th-num" style="width: 12%; min-width: 115px;">N° DOCUMENT</th>
+                  <th class="col-th-client" style="width: 18%; min-width: 135px;">CLIENT</th>
+                  <th class="col-th-emitter" style="width: 16%; min-width: 145px;">ÉMIS PAR</th>
+                  <th class="col-th-type" style="width: 8%; min-width: 70px;">TYPE</th>
+                  <th class="col-th-issue-date" style="width: 10%; min-width: 95px;">DATE D'ÉMISSION</th>
+                  <th class="col-th-due-date" style="width: 10%; min-width: 95px;">ÉCHÉANCE</th>
+                  <th class="col-th-total" style="width: 12%; min-width: 110px;">MONTANT TOTAL</th>
+                  <th class="col-th-status" style="width: 9%; min-width: 100px;">STATUT</th>
+                  <th class="col-th-action" style="width: 5%; min-width: 54px; text-align: right;">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="documents-list-tbody">
@@ -3413,6 +3445,7 @@
 
           <!-- Document content -->
           <div style="max-width: 800px; margin: 1.5rem auto; padding: 0 1rem;">
+            <div id="pub-emitter-banner" style="display: none; margin-bottom: 0.85rem; padding: 0.7rem 1rem; border-radius: 10px; background: var(--bg-card, #FFFFFF); border: 1px solid var(--border-color, #E2E8F0); font-size: 0.82rem; color: var(--text-secondary, #475569); align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;"></div>
             <div class="public-doc-wrapper" id="public-doc-printable-area">
 
               <div class="public-doc-header">
@@ -4359,9 +4392,28 @@
           </div>
           <!-- END PRICING CARDS -->
 
-          <p style="text-align:center;font-size:0.8rem;color:var(--text-secondary,#64748B);margin:-0.35rem 0 1.75rem;">
+          <!-- PROMO CODE BAR (PRICING VIEW) -->
+          <div id="pricing-promo-box" style="max-width: 720px; margin: 0 auto 1.25rem; padding: 1rem 1.25rem; background: var(--bg-card, #FFFFFF); border: 1px solid var(--border-color, #E2E8F0); border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);">
+            <div style="min-width: 190px;">
+              <div style="font-size: 0.88rem; font-weight: 700; color: var(--text-primary, #0F172A);">Vous avez un code promo ?</div>
+              <div style="font-size: 0.76rem; color: var(--text-secondary, #64748B);">Activez un forfait ou appliquez une réduction instantanée.</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex: 1; justify-content: flex-end; min-width: 240px; flex-wrap: wrap;">
+              <input type="text" id="pricing-promo-input" placeholder="Saisir votre code promo"
+                style="flex: 1; min-width: 150px; max-width: 220px; padding: 0.55rem 0.8rem; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; outline: none;"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();KivoApp.applyPromoCode('pricing-promo-input','pricing-promo-feedback');}">
+              <button type="button" class="btn btn-primary btn-sm" id="pricing-promo-apply-btn"
+                onclick="KivoApp.applyPromoCode('pricing-promo-input','pricing-promo-feedback')"
+                style="height: 38px; padding: 0 1rem; font-weight: 700;">
+                Appliquer
+              </button>
+            </div>
+            <div id="pricing-promo-feedback" style="display: none; width: 100%; font-size: 0.8rem; padding-top: 0.25rem;"></div>
+          </div>
+
+          <p style="text-align:center;font-size:0.8rem;color:var(--text-secondary,#64748B);margin:0 0 1.75rem;">
             Un souci avec le paiement en ligne ?
-            <a href="#" onclick="KivoApp.contactSupportWhatsApp(); return false;"
+            <a href="#" onclick="KivoApp.openSupportPage('Aide paiement ou abonnement'); return false;"
               style="color:#4F46E5;font-weight:600;text-decoration:none;">Contacter le support</a>
           </p>
 
@@ -4649,8 +4701,8 @@
 
                   <div style="margin-top: 1rem; padding: 0.85rem; border-radius: 10px; background: var(--bg-subtle, #F8FAFC); border: 1px solid var(--border-color, #E2E8F0); font-size: 0.78rem;">
                     <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">Support KIVO MATIQUE</div>
-                    <a href="mailto:kivomatique@gmail.com" style="color: #2563EB; font-weight: 600; text-decoration: none; word-break: break-all;">kivomatique@gmail.com</a>
-                    <div style="margin-top: 4px; color: var(--text-secondary);">WhatsApp : <strong>Bientôt disponible</strong></div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="KivoApp.openSupportPage()" style="width: 100%; font-size: 0.78rem; margin-top: 4px;">Accéder au support</button>
+                    <div style="margin-top: 6px; color: var(--text-secondary);">WhatsApp : <strong>Bientôt disponible</strong></div>
                   </div>
                 </div>
               </aside>
@@ -5446,6 +5498,25 @@
                       </div>
                     </div>
 
+                    <!-- Code Promo (Paramètres > Forfait) -->
+                    <div style="margin-top: 1.15rem; padding: 1rem 1.15rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                      <div>
+                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary);">Code promo d'activation</div>
+                        <div style="font-size: 0.76rem; color: var(--text-secondary);">Saisissez un code promo valide pour activer ou prolonger un forfait.</div>
+                      </div>
+                      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <input type="text" id="profile-promo-input" placeholder="Code promo"
+                          style="padding: 0.5rem 0.75rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.84rem; font-weight: 600; text-transform: uppercase; min-width: 165px; background: var(--bg-card); color: var(--text-primary);"
+                          onkeydown="if(event.key==='Enter'){event.preventDefault();KivoApp.applyPromoCode('profile-promo-input','profile-promo-feedback');}">
+                        <button type="button" class="btn btn-primary btn-sm"
+                          onclick="KivoApp.applyPromoCode('profile-promo-input','profile-promo-feedback')"
+                          style="height: 36px; padding: 0 0.95rem; font-weight: 700;">
+                          Activer
+                        </button>
+                      </div>
+                      <div id="profile-promo-feedback" style="display: none; width: 100%; font-size: 0.8rem;"></div>
+                    </div>
+
                     <!-- Quotas & Consommation en direct -->
                     <div style="margin-top: 1.25rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
                       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
@@ -5479,19 +5550,18 @@
                 <section class="profile-card" id="card-profile-support" style="display: none; opacity: 0;">
                   <div class="profile-card-header-band">
                     <h3 class="profile-card-title">10. Support &amp; Assistance</h3>
-                    <p class="profile-card-desc">Contactez directement l'équipe KIVO MATIQUE pour toute question technique ou d'abonnement.</p>
+                    <p class="profile-card-desc">Accédez aux guides KIVO MATIQUE ou ouvrez une demande d'assistance avec notre équipe.</p>
                   </div>
                   <div class="profile-card-body">
                     <div style="display: flex; flex-direction: column; gap: 1rem;">
                       <div style="padding: 1.15rem 1.25rem; background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                         <div>
-                          <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Support par Email</div>
-                          <a href="mailto:kivomatique@gmail.com" style="font-size: 1.05rem; font-weight: 800; color: #2563EB; text-decoration: none; display: inline-block; margin-top: 2px;">kivomatique@gmail.com</a>
-                          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Réponse rapide pour l'aide à la facturation, les comptes et les paiements.</div>
+                          <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Centre d'aide &amp; Support</div>
+                          <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">Assistance KIVO MATIQUE</div>
+                          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Consultez nos rubriques d'aide puis contactez directement le support depuis votre messagerie.</div>
                         </div>
                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                          <button type="button" class="btn btn-secondary btn-sm" onclick="KivoApp.copySupportEmail()">Copier l'email</button>
-                          <button type="button" class="btn btn-primary btn-sm" onclick="KivoApp.contactSupportEmail('Support KIVO MATIQUE')">Écrire au support</button>
+                          <button type="button" class="btn btn-primary btn-sm" onclick="KivoApp.openSupportPage()">Ouvrir la page Support</button>
                         </div>
                       </div>
 
@@ -5499,7 +5569,7 @@
                         <div>
                           <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Support WhatsApp officiel</div>
                           <div style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">Ligne WhatsApp Pro en cours de mise en place</div>
-                          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Utilisez l'email officiel ci-dessus en attendant l'activation du numéro WhatsApp dédié.</div>
+                          <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Utilisez la page Support ci-dessus pour joindre l'équipe rapidement.</div>
                         </div>
                         <span style="background: #FEF3C7; color: #B45309; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 9999px;">Bientôt disponible</span>
                       </div>
@@ -5528,6 +5598,84 @@
 
           </div>
 
+        </section>
+
+        <!-- ==================== DEDICATED SUPPORT VIEW ==================== -->
+        <section id="view-support" class="view-section" style="display: none;">
+          <div class="view-header">
+            <div>
+              <h1 class="page-title">Support &amp; Assistance KIVO</h1>
+              <p class="page-subtitle">Trouvez rapidement une réponse ou contactez directement notre équipe sans quitter votre espace.</p>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+            <div class="card" style="padding: 1.25rem; cursor: pointer;" onclick="KivoApp.selectSupportTopic('Factures, devis et modèles PDF')">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #4F46E5; margin-bottom: 0.35rem;">Facturation &amp; Modèles</div>
+              <h3 style="margin: 0 0 0.4rem; font-size: 0.98rem; color: var(--text-primary);">Créer, personnaliser et exporter en PDF</h3>
+              <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Choisissez parmi nos modèles visuels, ajoutez votre logo et vos moyens de paiement, puis enregistrez ou téléchargez en A4.
+              </p>
+            </div>
+            <div class="card" style="padding: 1.25rem; cursor: pointer;" onclick="KivoApp.selectSupportTopic('Abonnement, code promo ou paiement SasPay')">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #059669; margin-bottom: 0.35rem;">Abonnements &amp; Paiements</div>
+              <h3 style="margin: 0 0 0.4rem; font-size: 0.98rem; color: var(--text-primary);">Forfaits Pro, Business &amp; Codes promo</h3>
+              <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Activez votre forfait par Mobile Money / carte via SasPay ou avec un code promo. Vous pouvez repasser au forfait Gratuit à tout moment sans perdre aucune donnée.
+              </p>
+            </div>
+            <div class="card" style="padding: 1.25rem; cursor: pointer;" onclick="KivoApp.selectSupportTopic('Équipe, invitations et permissions')">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #D97706; margin-bottom: 0.35rem;">Équipe &amp; Collaborateurs</div>
+              <h3 style="margin: 0 0 0.4rem; font-size: 0.98rem; color: var(--text-primary);">Invitations &amp; contrôle des accès</h3>
+              <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                En forfait Business (5 sièges inclus), invitez vos collaborateurs et définissez exactement les outils visibles dans leur espace de travail.
+              </p>
+            </div>
+            <div class="card" style="padding: 1.25rem; cursor: pointer;" onclick="KivoApp.selectSupportTopic('Compte, connexion Google ou sécurité')">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: #0284C7; margin-bottom: 0.35rem;">Compte &amp; Sécurité</div>
+              <h3 style="margin: 0 0 0.4rem; font-size: 0.98rem; color: var(--text-primary);">Connexion et sauvegarde cloud</h3>
+              <p style="margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+                Toutes vos factures, devis et fiches clients sont synchronisés sur votre compte sécurisé et restent conservés même en cas de changement de forfait.
+              </p>
+            </div>
+          </div>
+
+          <div class="card" style="padding: 1.5rem; max-width: 760px;">
+            <h2 style="margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 800; color: var(--text-primary);">Contacter le support KIVO MATIQUE</h2>
+            <p style="margin: 0 0 1.15rem; font-size: 0.85rem; color: var(--text-secondary);">
+              Sélectionnez le sujet et décrivez votre demande, puis cliquez sur le bouton ci-dessous pour ouvrir directement votre messagerie.
+            </p>
+
+            <div class="form-group" style="margin-bottom: 0.95rem;">
+              <label for="support-topic-select" style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem; color: var(--text-primary);">Sujet de votre demande</label>
+              <select id="support-topic-select" class="form-select" style="width: 100%; padding: 0.65rem 0.8rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); color: var(--text-primary);">
+                <option value="Support KIVO MATIQUE — Question générale">Question générale</option>
+                <option value="Support KIVO MATIQUE — Abonnement, code promo ou paiement SasPay">Abonnement, code promo ou paiement SasPay</option>
+                <option value="Support KIVO MATIQUE — Factures, devis et modèles PDF">Factures, devis et modèles PDF</option>
+                <option value="Support KIVO MATIQUE — Équipe, invitations et permissions">Équipe, invitations et permissions</option>
+                <option value="Support KIVO MATIQUE — Compte, connexion Google ou sécurité">Compte, connexion Google ou sécurité</option>
+                <option value="Support KIVO MATIQUE — Siège supplémentaire Business">Siège supplémentaire Business</option>
+              </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.15rem;">
+              <label for="support-message-input" style="display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.35rem; color: var(--text-primary);">Votre message</label>
+              <textarea id="support-message-input" rows="4" class="form-textarea"
+                placeholder="Expliquez brièvement ce dont vous avez besoin..."
+                style="width: 100%; padding: 0.7rem 0.85rem; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-card); color: var(--text-primary); resize: vertical;"></textarea>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary" onclick="KivoApp.submitSupportRedirect()" style="padding: 0.7rem 1.35rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                  <polyline points="22,6 12,13 2,6" />
+                </svg>
+                <span>Contacter le support</span>
+              </button>
+              <span style="font-size: 0.78rem; color: var(--text-muted);">WhatsApp Support : <strong style="color: #B45309;">Bientôt disponible</strong></span>
+            </div>
+          </div>
         </section>
 
         <section id="view-team" class="view-section" style="display: none;">
@@ -7063,7 +7211,7 @@
             confirmation du paiement.
           </p>
           <p style="font-size:0.75rem;text-align:center;margin:0.35rem 0 0;">
-            <a href="#" onclick="event.preventDefault();KivoApp.requestAdditionalSeatWhatsApp();"
+            <a href="#" onclick="event.preventDefault();KivoApp.closeModal('modal-add-seat');KivoApp.openSupportPage('Support KIVO MATIQUE — Siège supplémentaire Business');"
               style="color:var(--text-secondary);text-decoration:underline;cursor:pointer;">Un souci avec le paiement
               en ligne ? Contacter le support</a>
           </p>

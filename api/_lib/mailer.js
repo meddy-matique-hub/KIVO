@@ -178,11 +178,13 @@ function buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl, 
 }
 
 /**
- * Envoie l'e-mail d'invitation via le premier fournisseur configuré.
+ * Envoie un e-mail HTML/texte via le premier fournisseur configuré (Resend ou Brevo).
  * Ne lève jamais d'exception : retourne toujours un résultat exploitable.
  */
-async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo, logoUrl, inviteRef }) {
-  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl, inviteRef });
+async function sendTransactionalEmail({ to, subject, html, text, replyTo }) {
+  if (!to || !subject) {
+    return { sent: false, provider: null, reason: 'INVALID_PARAMS' };
+  }
 
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (resendKey) {
@@ -233,7 +235,126 @@ async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, repl
   return { sent: false, provider: null, reason: 'NOT_CONFIGURED' };
 }
 
+/**
+ * Envoie l'e-mail d'invitation via le premier fournisseur configuré.
+ */
+async function sendInvitationEmail({ to, ownerName, companyName, inviteUrl, replyTo, logoUrl, inviteRef }) {
+  const { subject, html, text } = buildInvitationEmail({ to, ownerName, companyName, inviteUrl, logoUrl, inviteRef });
+  return sendTransactionalEmail({ to, subject, html, text, replyTo });
+}
+
+function buildSubscriptionExpiryEmail({ ownerName, companyName, planName, daysLeft, isGracePeriod, periodEndLabel, renewUrl, freeUrl, logoUrl }) {
+  const safePlan = escapeHtml(planName || 'Pro');
+  const safeOwner = escapeHtml(ownerName || companyName || 'Client KIVO');
+  const safeDays = Math.max(0, Number(daysLeft) || 0);
+  const safeEnd = escapeHtml(periodEndLabel || 'très prochainement');
+  const safeRenewUrl = escapeHtml(renewUrl || 'https://kivo-68rg.vercel.app/#pricing');
+  const safeFreeUrl = escapeHtml(freeUrl || 'https://kivo-68rg.vercel.app/#settings/forfait');
+  const safeLogo = logoUrl ? escapeHtml(logoUrl) : '';
+  const BRAND_GRADIENT = 'linear-gradient(135deg,#22D3EE 0%,#6366F1 55%,#A855F7 100%)';
+
+  const dayWord = safeDays > 1 ? 'jours' : 'jour';
+  const subject = isGracePeriod
+    ? `KIVO MATIQUE — ${safeDays} ${dayWord} restant(s) avant le passage au forfait Gratuit`
+    : `KIVO MATIQUE — Votre forfait ${planName || 'Pro'} expire dans ${safeDays} ${dayWord}`;
+
+  const headline = isGracePeriod
+    ? `Dernier délai : ${safeDays} ${dayWord} avant bascule en Gratuit`
+    : `Votre forfait ${safePlan} arrive à échéance (${safeDays} ${dayWord} restant${safeDays > 1 ? 's' : ''})`;
+
+  const detailLine = isGracePeriod
+    ? `Votre période de grâce se termine dans <strong>${safeDays} ${dayWord}</strong>. Sans renouvellement, votre compte repassera automatiquement sur le forfait <strong>Gratuit</strong>.`
+    : `Votre forfait <strong>${safePlan}</strong> arrive à échéance le <strong>${safeEnd}</strong> (dans ${safeDays} ${dayWord}).`;
+
+  const text = [
+    `Bonjour ${ownerName || ''},`,
+    '',
+    isGracePeriod
+      ? `Votre période de grâce pour le forfait ${planName} se termine dans ${safeDays} ${dayWord}. Sans paiement, votre compte repassera automatiquement au forfait Gratuit.`
+      : `Votre forfait ${planName} arrive à échéance le ${periodEndLabel} (dans ${safeDays} ${dayWord}).`,
+    '',
+    'Bonne nouvelle : aucune donnée ne sera perdue (vos factures, devis, clients et paramètres restent 100 % conservés).',
+    '',
+    `1) Renouveler / Payer maintenant : ${renewUrl}`,
+    `2) Repasser au forfait Gratuit dès maintenant : ${freeUrl}`,
+    '',
+    'KIVO MATIQUE — Devis, factures et gestion d\'entreprise'
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F1F5F9;">
+    <tr>
+      <td align="center" style="padding:36px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#FFFFFF;border-radius:20px;overflow:hidden;border:1px solid #E2E8F0;box-shadow:0 12px 34px rgba(15,23,42,0.10);">
+          <tr>
+            <td style="background-color:#0A0A0F;padding:28px 32px 22px;text-align:center;">
+              ${safeLogo
+                ? `<img src="${safeLogo}" alt="KIVO MATIQUE" width="210" style="display:inline-block;width:210px;max-width:100%;height:auto;border:0;">`
+                : `<div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#FFFFFF;">KIVO MATIQUE</div>`}
+              <div style="font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:#F59E0B;margin-top:14px;">Rappel d'échéance d'abonnement</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 32px 22px;">
+              <h1 style="margin:0 0 14px;font-size:22px;line-height:1.3;color:#0F172A;font-weight:800;">${headline}</h1>
+              <p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#475569;">Bonjour <strong style="color:#0F172A;">${safeOwner}</strong>,</p>
+              <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#475569;">${detailLine}</p>
+              <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:12px;padding:14px 16px;margin:0 0 24px;font-size:13.5px;line-height:1.55;color:#065F46;">
+                <strong>Vos données sont en sécurité :</strong> même si vous repassez au forfait Gratuit, toutes vos factures, devis, clients et informations d'entreprise restent 100 % conservés.
+              </div>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 12px;">
+                <tr>
+                  <td align="center" style="border-radius:12px;background:${BRAND_GRADIENT};">
+                    <a href="${safeRenewUrl}" target="_blank" style="display:block;padding:14px 24px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;">Payer / Renouveler mon forfait ${safePlan}</a>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                <tr>
+                  <td align="center" style="border-radius:12px;border:1px solid #CBD5E1;background:#F8FAFC;">
+                    <a href="${safeFreeUrl}" target="_blank" style="display:block;padding:13px 24px;font-size:14px;font-weight:600;color:#334155;text-decoration:none;">Repasser au forfait Gratuit (sans perdre aucune donnée)</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#0A0A0F;padding:22px 32px;text-align:center;">
+              <p style="margin:0 0 6px;font-size:15px;font-weight:800;color:#FFFFFF;">KIVO MATIQUE</p>
+              <p style="margin:0;font-size:12px;color:#8B8B96;">Devis, factures et gestion d'entreprise</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+async function sendSubscriptionExpiryEmail(params) {
+  const { subject, html, text } = buildSubscriptionExpiryEmail(params);
+  return sendTransactionalEmail({
+    to: params.to,
+    subject,
+    html,
+    text
+  });
+}
+
 module.exports = {
+  sendTransactionalEmail,
   sendInvitationEmail,
-  buildInvitationEmail
+  buildInvitationEmail,
+  sendSubscriptionExpiryEmail,
+  buildSubscriptionExpiryEmail
 };

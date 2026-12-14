@@ -7,7 +7,8 @@
  * - Suspension des membres excédentaires en cas de rétrogradation Business -> Gratuit/Pro
  */
 
-const { supabaseFetch } = require('../_lib/supabase');
+const { supabaseFetch, getAuthUserEmail } = require('../_lib/supabase');
+const { sendSubscriptionExpiryEmail } = require('../_lib/mailer');
 const plansConfig = require('../../js/plans.config');
 
 module.exports = async function handler(req, res) {
@@ -25,12 +26,14 @@ module.exports = async function handler(req, res) {
 
   let updatedCount = 0;
   let suspendedMembersCount = 0;
+  let notifiedCount = 0;
+  const appUrl = (process.env.APP_URL || 'https://kivo-68rg.vercel.app').replace(/\/+$/, '');
 
   try {
     // 1. Récupérer tous les business_settings (le plan peut être stocké
     //    « Pro »/« Business » ou en minuscules selon l'historique).
     const resSettings = await supabaseFetch(
-      `/business_settings?select=id,user_id,current_plan,subscription_tier,plan_period_end,plan_expires_at,subscription_status`
+      `/business_settings?select=id,user_id,email,owner,company_name,current_plan,subscription_tier,plan_period_end,plan_expires_at,subscription_status`
     );
 
     const allAccounts = (resSettings.status === 200 && Array.isArray(resSettings.data)) ? resSettings.data : [];
@@ -40,11 +43,73 @@ module.exports = async function handler(req, res) {
 
     for (const acc of accounts) {
       const planId = plansConfig.normalizePlanId(acc.current_plan || acc.subscription_tier);
+      const rawPeriodEnd = acc.plan_expires_at || acc.plan_period_end;
       const evaluation = plansConfig.evaluateSubscriptionStatus({
         plan: planId,
-        period_end: acc.plan_expires_at || acc.plan_period_end,
+        period_end: rawPeriodEnd,
         status: acc.subscription_status
       });
+
+      // Cas 0 : Rappel par e-mail à J-3 avant expiration ou à l'entrée en période de grâce (3 jours avant bascule Gratuit)
+      if (!evaluation.isExpired && rawPeriodEnd) {
+        const endDate = new Date(rawPeriodEnd);
+        if (!isNaN(endDate.getTime())) {
+          const msUntilEnd = endDate.getTime() - now.getTime();
+          const daysUntilEnd = Math.ceil(msUntilEnd / (24 * 60 * 60 * 1000));
+          const inPreExpiryWindow = daysUntilEnd >= 0 && daysUntilEnd <= 3;
+          const inGraceWindow = !!evaluation.isPastDue;
+          const noticePhase = inGraceWindow ? 'grace' : (inPreExpiryWindow ? 'j3' : null);
+
+          if (noticePhase) {
+            const fourDaysAgoIso = new Date(now.getTime() - 4 * 24 * 60 * 60 * 1000).toISOString();
+            let alreadyNotified = false;
+            try {
+              const actRes = await supabaseFetch(
+                `/activities?user_id=eq.${encodeURIComponent(acc.user_id)}&type=eq.subscription_expiry_notice&created_at=gte.${encodeURIComponent(fourDaysAgoIso)}&select=id,details&limit=10`
+              );
+              if (actRes.status === 200 && Array.isArray(actRes.data)) {
+                alreadyNotified = actRes.data.some(row =>
+                  row && row.details && row.details.phase === noticePhase && row.details.periodEnd === rawPeriodEnd
+                );
+              }
+            } catch (_) {}
+
+            if (!alreadyNotified) {
+              const recipientEmail = (await getAuthUserEmail(acc.user_id)) || acc.email || null;
+              if (recipientEmail) {
+                const planDef = plansConfig.getPlan(planId);
+                const endLabel = endDate.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+                const daysLeft = inGraceWindow ? Math.max(1, evaluation.graceDaysLeft || 3) : Math.max(0, daysUntilEnd);
+                const mailRes = await sendSubscriptionExpiryEmail({
+                  to: recipientEmail,
+                  ownerName: acc.owner || '',
+                  companyName: acc.company_name || '',
+                  planName: planDef ? planDef.name : planId,
+                  daysLeft,
+                  isGracePeriod: inGraceWindow,
+                  periodEndLabel: endLabel,
+                  renewUrl: `${appUrl}/#pricing`,
+                  freeUrl: `${appUrl}/#settings/forfait`,
+                  logoUrl: `${appUrl}/logo-kivo-email.png`
+                });
+                if (mailRes && mailRes.sent) {
+                  notifiedCount++;
+                  await supabaseFetch('/activities', {
+                    method: 'POST',
+                    body: {
+                      user_id: acc.user_id,
+                      type: 'subscription_expiry_notice',
+                      icon: 'bell',
+                      title: `Rappel abonnement ${planDef ? planDef.name : planId} (${daysLeft}j)`,
+                      details: { phase: noticePhase, periodEnd: rawPeriodEnd, planId, email: recipientEmail }
+                    }
+                  }).catch(() => {});
+                }
+              }
+            }
+          }
+        }
+      }
 
       // Cas 1 : Dans la période de grâce (statut 'past_due')
       if (evaluation.isPastDue && acc.subscription_status !== 'past_due') {
@@ -101,6 +166,7 @@ module.exports = async function handler(req, res) {
       processed: accounts.length,
       updated: updatedCount,
       suspendedMembers: suspendedMembersCount,
+      notified: notifiedCount,
       timestamp: now.toISOString()
     });
   } catch (err) {

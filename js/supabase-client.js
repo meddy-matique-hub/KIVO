@@ -236,7 +236,10 @@ if (window.KivoDb) {
         secondaryColor: doc.secondaryColor || doc.secondary_color || existingMeta.secondaryColor || null,
         bgColor: doc.bgColor || existingMeta.bgColor || null,
         templateId: (function () {
-          const rawTpl = doc.templateId || doc.visualTemplate || doc.template_id || existingMeta.templateId || 'minimalist';
+          const existingDoc = (window.KivoApp && window.KivoApp.state && Array.isArray(window.KivoApp.state.documents) && doc.id)
+            ? window.KivoApp.state.documents.find(d => d && d.id === doc.id)
+            : null;
+          const rawTpl = doc.templateId || doc.visualTemplate || doc.template_id || existingMeta.templateId || (existingDoc && (existingDoc.templateId || existingDoc.visualTemplate)) || 'minimalist';
           return (!rawTpl || rawTpl === 'classic') ? 'minimalist' : rawTpl;
         })(),
         docTitleText: doc.docTitleText !== undefined ? doc.docTitleText : (existingMeta.docTitleText || ''),
@@ -268,7 +271,13 @@ if (window.KivoDb) {
         showThankYou: doc.showThankYou !== undefined ? !!doc.showThankYou : (existingMeta.showThankYou !== undefined ? !!existingMeta.showThankYou : true),
         thankYouText: doc.thankYouText !== undefined ? doc.thankYouText : (existingMeta.thankYouText || ''),
         showLegalNotices: doc.showLegalNotices !== undefined ? !!doc.showLegalNotices : (existingMeta.showLegalNotices !== undefined ? !!existingMeta.showLegalNotices : true),
-        legalNoticesText: doc.legalNoticesText !== undefined ? doc.legalNoticesText : (existingMeta.legalNoticesText || doc.legalNotices || '')
+        legalNoticesText: doc.legalNoticesText !== undefined ? doc.legalNoticesText : (existingMeta.legalNoticesText || doc.legalNotices || ''),
+        createdByName: doc.createdByName !== undefined ? doc.createdByName : (existingMeta.createdByName || ''),
+        createdByEmail: doc.createdByEmail !== undefined ? doc.createdByEmail : (existingMeta.createdByEmail || ''),
+        createdByUserId: doc.createdByUserId !== undefined ? doc.createdByUserId : (existingMeta.createdByUserId || ''),
+        createdByRole: doc.createdByRole !== undefined ? doc.createdByRole : (existingMeta.createdByRole || ''),
+        updatedByName: doc.updatedByName !== undefined ? doc.updatedByName : (existingMeta.updatedByName || ''),
+        updatedByEmail: doc.updatedByEmail !== undefined ? doc.updatedByEmail : (existingMeta.updatedByEmail || '')
       };
 
       // Strict mapping to valid Supabase columns:

@@ -153,11 +153,47 @@ function getKeyProjectRef(key) {
   }
 }
 
+async function getAuthUserEmail(userId) {
+  if (!userId || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
+  return new Promise((resolve) => {
+    const parsed = url.parse(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(userId)}`);
+    const request = https.request({
+      protocol: parsed.protocol,
+      hostname: parsed.hostname,
+      port: parsed.port,
+      path: parsed.path,
+      method: 'GET',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`
+      }
+    }, (res) => {
+      let raw = '';
+      res.on('data', chunk => raw += chunk);
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try {
+            const parsedUser = JSON.parse(raw);
+            resolve((parsedUser && parsedUser.email) ? String(parsedUser.email).trim() : null);
+          } catch (_) {
+            resolve(null);
+          }
+        } else {
+          resolve(null);
+        }
+      });
+    });
+    request.on('error', () => resolve(null));
+    request.end();
+  });
+}
+
 module.exports = {
   SUPABASE_URL,
   SUPABASE_KEY,
   supabaseFetch,
   authenticateUser,
+  getAuthUserEmail,
   getServiceKeyRole,
   getKeyProjectRef
 };
