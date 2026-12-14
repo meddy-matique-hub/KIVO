@@ -4845,7 +4845,7 @@ window.KivoApp = {
         clientSelect.innerHTML = `<option value="">-- Aucun client (Créez un client) --</option>`;
       } else {
         clientSelect.innerHTML = `<option value="">-- Sélectionner un client --</option>` + clients.map(c =>
-          `<option value="${c.id}">${c.name} (${c.company || c.contactName || 'Particulier'})</option>`
+          `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.company || c.contactName || 'Particulier')})</option>`
         ).join('');
       }
     }
@@ -4974,7 +4974,7 @@ window.KivoApp = {
     const clientSelect = document.getElementById('builder-doc-client-select');
     if (clientSelect) {
       clientSelect.innerHTML = `<option value="">-- Sélectionner un client --</option>` + (this.state.clients || []).map(c => `
-        <option value="${c.id}" ${String(c.id) === String(doc.clientId) ? 'selected' : ''}>${c.name} (${c.company || c.contactName || 'Particulier'})</option>
+        <option value="${escapeHtml(c.id)}" ${String(c.id) === String(doc.clientId) ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.company || c.contactName || 'Particulier')})</option>
       `).join('');
       if (doc.clientId) clientSelect.value = doc.clientId;
     }
@@ -5083,7 +5083,7 @@ window.KivoApp = {
       tSelectEl.innerHTML = window.KivoTemplates.builtIn.map(function (t) {
         const locked = !selfRef.canUse('template', t.id);
         const reqBadge = selfRef.getTemplateTierRequired(t.id) === 'business' ? 'BUSINESS' : 'PRO';
-        return `<option value="${t.id}">${t.name}${locked ? ` (${reqBadge})` : ''}</option>`;
+        return `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}${locked ? ` (${reqBadge})` : ''}</option>`;
       }).join('');
     }
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
@@ -6647,7 +6647,7 @@ window.KivoApp = {
       selectEl.innerHTML = window.KivoTemplates.builtIn.map(function(t) {
         const locked = !self.canUse('template', t.id);
         const reqBadge = self.getTemplateTierRequired(t.id) === 'business' ? 'BUSINESS' : 'PRO';
-        return `<option value="${t.id}">${t.name}${locked ? ` (${reqBadge})` : ''}</option>`;
+        return `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}${locked ? ` (${reqBadge})` : ''}</option>`;
       }).join('');
       // Ne jamais écraser le modèle déjà choisi pour le document en cours.
       // Le verrouillage d'un modèle ne concerne que la création d'un nouveau

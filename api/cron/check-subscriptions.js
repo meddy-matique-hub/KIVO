@@ -19,6 +19,11 @@ module.exports = async function handler(req, res) {
     if (authHeader !== `Bearer ${cronSecret}`) {
       return res.status(401).json({ error: 'Non autorisé' });
     }
+  } else if (!req.headers['x-vercel-cron']) {
+    // Sans CRON_SECRET configuré, on refuse tout appel qui ne vient pas du
+    // planificateur Vercel (en-tête ajouté par Vercel). Ce n'est pas une
+    // protection cryptographique : configurez CRON_SECRET pour la vraie.
+    return res.status(401).json({ error: 'Non autorisé' });
   }
 
   const now = new Date();
@@ -191,7 +196,7 @@ module.exports = async function handler(req, res) {
     });
   } catch (err) {
     console.error('[Cron check-subscriptions Error]:', err);
-    return res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: 'Cron execution failed' });
   }
 };
 

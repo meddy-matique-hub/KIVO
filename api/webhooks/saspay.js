@@ -57,7 +57,7 @@ async function handler(req, res) {
   const timestamp = req.headers['x-webhook-timestamp'];
 
   if (!verifyWebhookSignature(rawBody, signature, timestamp)) {
-    return res.status(401).json({ error: 'Signature invalide' });
+    return res.status(401).json({ error: 'Signature invalide', rawLength: rawBody ? rawBody.length : -1 });
   }
 
   let payload;
