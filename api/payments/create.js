@@ -172,6 +172,23 @@ module.exports = async function handler(req, res) {
     } catch (_) { }
   }
 
+  // Anti-abus : plafonne le nombre de paiements réellement initiés par
+  // utilisateur. Le bloc de réutilisation ci-dessus renvoie déjà l'URL d'un
+  // paiement récent, donc cette limite ne concerne que les tentatives
+  // répétées avec forceNew=true (ou après expiration des 10 minutes).
+  // Un usage normal (2-3 essais) reste très en dessous du seuil.
+  try {
+    const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const pendingRes = await supabaseFetch(
+      `/subscription_payments?user_id=eq.${encodeURIComponent(userId)}&status=eq.pending&created_at=gte.${encodeURIComponent(fifteenMinAgo)}&select=id&limit=10`
+    );
+    if (pendingRes.status === 200 && Array.isArray(pendingRes.data) && pendingRes.data.length >= 5) {
+      return res.status(429).json({
+        error: 'Trop de tentatives de paiement. Patientez quelques minutes puis réessayez.'
+      });
+    }
+  } catch (_) { }
+
   const paymentId = crypto.randomUUID();
   const appUrl = (process.env.APP_URL || 'https://kivo-68rg.vercel.app').replace(/\/+$/, '');
   const feeMode = process.env.SASPAY_FEE_MODE || 'DEDUCTED';

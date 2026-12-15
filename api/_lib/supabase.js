@@ -9,6 +9,14 @@ const url = require('url');
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://fzdtdfymvhydtoyqpdxd.supabase.co';
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ6ZHRkZnltdmh5ZHRveXFwZHhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYzNjAyMTcsImV4cCI6MjEwMTkzNjIxN30.WK4pbZ1HYq5QDFasw3P3gKPz4KfMObGTfb721s5spdQ';
 
+// Sécurité : ne jamais basculer silencieusement sur la clé publique. Si la
+// clé service_role manque, on le signale clairement dans les logs — les
+// écritures serveur (paiements, invitations, cron) échoueront de toute façon
+// à cause de la RLS, et un silence rendrait le diagnostic impossible.
+if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.error('[KIVO] SUPABASE_SERVICE_ROLE_KEY absent : repli sur la clé publique. Les écritures serveur seront refusées par la RLS.');
+}
+
 /**
  * Exécute une requête REST HTTP vers PostgREST Supabase
  */
