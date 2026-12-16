@@ -1,18 +1,20 @@
 /**
  * KIVO MATIQUE — Création du compte d'un invité (/api/team/join)
  *
- * Permet à une personne invitée SANS compte KIVO de créer son compte
- * directement depuis la page d'invitation, sans recevoir l'e-mail de
- * confirmation générique de Supabase.
+ * ⚠️ DÉSACTIVÉ (sécurité, déc. 2026)
  *
- * Sécurité :
- *  - le jeton d'invitation doit exister et être encore "pending" ;
- *  - l'adresse demandée doit correspondre à l'adresse invitée ;
- *  - seul le propriétaire du jeton peut créer CE compte.
+ * Cet endpoint créait un compte Supabase DÉJÀ CONFIRMÉ (`email_confirm: true`)
+ * sur simple possession du jeton d'invitation : un tiers qui interceptait le
+ * lien (transfert, capture, historique) pouvait créer le compte avant l'invité,
+ * choisir le mot de passe et rejoindre l'espace entreprise
+ * (pré-détournement de compte / pre-hijacking).
  *
- * Le compte est créé avec l'e-mail déjà confirmé, car la possession du lien
- * d'invitation reçu par e-mail prouve déjà la maîtrise de cette adresse.
- * L'utilisateur se connecte ensuite normalement avec son mot de passe.
+ * Le flux passe désormais par un lien de confirmation envoyé à l'adresse
+ * invitée (Supabase OTP depuis accept-invite.html) : le compte n'est confirmé
+ * qu'en cliquant ce lien, et le mot de passe est choisi APRÈS le clic.
+ *
+ * L'endpoint est conservé uniquement pour renvoyer une erreur explicite aux
+ * anciens clients qui l'appelleraient encore.
  */
 
 const https = require('https');
@@ -71,6 +73,10 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Méthode non autorisée' });
   }
 
+  // Voir l'en-tête du fichier : la création directe est désactivée.
+  return res.status(403).json({ error: 'EMAIL_CONFIRMATION_REQUIRED' });
+
+  /* eslint-disable no-unreachable */
   const serviceKeyRole = getServiceKeyRole(process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (serviceKeyRole === 'missing' || serviceKeyRole === 'anon') {
     console.error('[Team Join] SUPABASE_SERVICE_ROLE_KEY invalide (rôle:', serviceKeyRole + ')');

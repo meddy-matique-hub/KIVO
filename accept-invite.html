@@ -149,10 +149,12 @@
         <input type="text" id="invite-reg-name" placeholder="Ex: Jean Diop">
       </div>
 
-      <label for="invite-password-input">Mot de passe</label>
-      <input type="password" id="invite-password-input" placeholder="Votre mot de passe (min. 6 caractères)">
+      <div id="register-password-group" style="display:none;">
+        <label for="invite-password-input">Mot de passe</label>
+        <input type="password" id="invite-password-input" placeholder="Votre mot de passe (min. 6 caractères)">
+      </div>
 
-      <button id="btn-login" class="btn btn-primary" style="width:100%;margin-top:0.25rem;" onclick="doLogin()">Créer mon compte et rejoindre l'équipe</button>
+      <button id="btn-login" class="btn btn-primary" style="width:100%;margin-top:0.25rem;" onclick="doLogin()">Recevoir le lien de confirmation</button>
     </div>
     <div class="divider"></div>
     <p id="magic-link-row" style="font-size:0.85rem;">Mot de passe oublié ? <a href="#" onclick="doMagicLink(); return false;" style="color:#818CF8;">Recevoir un lien par email</a></p>
@@ -275,6 +277,9 @@
     }
     if (str.includes('ACCOUNT_EXISTS')) {
       return ['Compte déjà existant', 'Un compte KIVO existe déjà avec cette adresse. Cliquez sur « J\'ai déjà un compte (se connecter) » et saisissez votre mot de passe.'];
+    }
+    if (str.includes('EMAIL_CONFIRMATION_REQUIRED')) {
+      return ['Confirmation par e-mail', 'Rechargez cette page puis cliquez sur « Recevoir le lien de confirmation » : vous recevrez un e-mail pour valider votre adresse.'];
     }
     if (str.includes('PASSWORD_TOO_SHORT')) {
       return ['Mot de passe trop court', 'Choisissez un mot de passe d\'au moins 6 caractères.'];
@@ -422,6 +427,7 @@
   function setAuthMode(registerMode) {
     isRegisterMode = !!registerMode;
     var nameGroup = document.getElementById('register-name-group');
+    var pwdGroup = document.getElementById('register-password-group');
     var btnLogin = document.getElementById('btn-login');
     var tabReg = document.getElementById('tab-register');
     var tabLog = document.getElementById('tab-login');
@@ -429,9 +435,11 @@
     if (tabLog) tabLog.classList.toggle('active', !isRegisterMode);
     if (isRegisterMode) {
       if (nameGroup) nameGroup.style.display = 'block';
-      if (btnLogin) btnLogin.textContent = 'Créer mon compte et rejoindre l\'équipe';
+      if (pwdGroup) pwdGroup.style.display = 'none';
+      if (btnLogin) btnLogin.textContent = 'Recevoir le lien de confirmation';
     } else {
       if (nameGroup) nameGroup.style.display = 'none';
+      if (pwdGroup) pwdGroup.style.display = 'block';
       if (btnLogin) btnLogin.textContent = 'Se connecter et rejoindre l\'équipe';
     }
   }
@@ -487,7 +495,11 @@
     if (errBox) errBox.style.display = 'none';
     if (infoBox) infoBox.style.display = 'none';
 
-    if (!email || !pwd) {
+    if (!email) {
+      if (errBox) { errBox.textContent = 'Adresse e-mail requise.'; errBox.style.display = 'block'; }
+      return;
+    }
+    if (!isRegisterMode && !pwd) {
       if (errBox) { errBox.textContent = 'Veuillez saisir votre mot de passe.'; errBox.style.display = 'block'; }
       return;
     }
@@ -502,42 +514,33 @@
         return;
       }
 
-      // Le compte est créé côté serveur (e-mail déjà confirmé) : pas d'e-mail
-      // de confirmation générique Supabase, et l'invitation reste valable.
-      var joinRes = await fetch('/api/team/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: inviteToken, email: email, password: pwd, name: regName })
+      // Sécurité : on ne crée plus le compte ici et on ne définit PAS de mot de
+      // passe. On envoie un lien de confirmation à l'adresse invitée. Le compte
+      // n'est créé/confirmé qu'en cliquant ce lien (preuve de maîtrise de la
+      // boîte mail), et le mot de passe est choisi APRÈS le clic. Un tiers qui
+      // détiendrait le lien d'invitation ne peut donc pas s'approprier le compte
+      // (pré-détournement / pre-hijacking).
+      var redirectUrl = window.location.origin + '/?invite_token=' + encodeURIComponent(inviteToken) +
+        (email ? '&invite_email=' + encodeURIComponent(email) : '');
+      var otpRes = await sb.auth.signInWithOtp({
+        email: email,
+        options: {
+          emailRedirectTo: redirectUrl,
+          shouldCreateUser: true,
+          data: { invite_token: inviteToken, full_name: regName }
+        }
       });
-      var joinData = await joinRes.json().catch(function() { return {}; });
-
-      if (!joinRes.ok) {
+      if (otpRes.error) {
         showState('state-needs-login');
-        if (joinData.error === 'ACCOUNT_EXISTS') {
-          setAuthMode(false);
-        }
-        var mappedJoin = mapErrorMessage(joinData.error);
-        if (errBox) {
-          errBox.textContent = mappedJoin[0] === 'Erreur'
-            ? (joinData.message || joinData.error || 'Erreur lors de la création du compte.')
-            : mappedJoin[1];
-          errBox.style.display = 'block';
-        }
+        if (errBox) { errBox.textContent = 'Envoi du lien impossible : ' + otpRes.error.message; errBox.style.display = 'block'; }
         return;
       }
-
-      var signInRes = await sb.auth.signInWithPassword({ email: email, password: pwd });
-      if (signInRes.error || !signInRes.data || !signInRes.data.session) {
-        showState('state-needs-login');
-        setAuthMode(false);
-        if (errBox) {
-          errBox.textContent = 'Votre compte est créé, mais la connexion automatique a échoué. Cliquez sur « Se connecter » avec votre mot de passe.';
-          errBox.style.display = 'block';
-        }
-        return;
+      showState('state-needs-login');
+      if (infoBox) {
+        infoBox.textContent = 'Lien de confirmation envoyé à ' + email + '. Ouvrez votre boîte mail (vérifiez les spams), cliquez sur le lien, puis revenez sur cette page pour choisir votre mot de passe et rejoindre l\'équipe.';
+        infoBox.style.display = 'block';
       }
-
-      await acceptWithSession(signInRes.data.session, regName);
+      return;
     } else {
       var res = await sb.auth.signInWithPassword({ email: email, password: pwd });
       if (res.error || !res.data || !res.data.session) {
