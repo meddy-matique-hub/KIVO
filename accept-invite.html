@@ -176,11 +176,6 @@
       <label for="member-name-input">Votre nom complet *</label>
       <input type="text" id="member-name-input" placeholder="Ex: Marie Fall" required autofocus>
 
-      <div id="set-password-group" style="display:none;">
-        <label for="member-password-input">Mot de passe (optionnel, pour vous reconnecter plus tard)</label>
-        <input type="password" id="member-password-input" placeholder="6 caractères minimum" autocomplete="new-password">
-      </div>
-
       <button class="btn btn-primary" style="width:100%;margin-top:0.5rem;" onclick="submitAcceptWithName()">Accepter et rejoindre l'équipe</button>
     </div>
   </div>
@@ -537,7 +532,7 @@
       }
       showState('state-needs-login');
       if (infoBox) {
-        infoBox.textContent = 'Lien de confirmation envoyé à ' + email + '. Ouvrez votre boîte mail (vérifiez les spams), cliquez sur le lien, puis revenez sur cette page pour choisir votre mot de passe et rejoindre l\'équipe.';
+        infoBox.textContent = 'Lien de confirmation envoyé à ' + email + '. Ouvrez votre boîte mail (vérifiez les spams), cliquez sur le lien, puis revenez sur cette page pour rejoindre l\'équipe.';
         infoBox.style.display = 'block';
       }
       return;
@@ -557,7 +552,7 @@
         return;
       }
       var defaultName = (res.data.user && res.data.user.user_metadata && res.data.user.user_metadata.full_name) || email.split('@')[0];
-      promptMemberName(defaultName, false);
+      promptMemberName(defaultName, true);
     }
   }
 
@@ -659,7 +654,7 @@
       } else {
         var uName = (session.user.user_metadata && session.user.user_metadata.full_name) || '';
         var provider = (session.user.app_metadata && session.user.app_metadata.provider) || '';
-        promptMemberName(uName, provider === 'google');
+        promptMemberName(uName, true);
         return;
       }
     }

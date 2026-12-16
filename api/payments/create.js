@@ -293,18 +293,13 @@ module.exports = async function handler(req, res) {
 
     let message = 'Le service de paiement est momentanément indisponible. Veuillez réessayer.';
     if (err && err.status === 400) {
-      message = 'Les informations de paiement ont été refusées par SasPay.';
+      message = 'Les informations de paiement ont été refusées. Vérifiez vos informations puis réessayez.';
     } else if (err && err.status === 401) {
-      const keyInfo = (getSasPayStatus(userEmail, country) || {}).keyInfo || {};
-      if (keyInfo.keyType === 'unknown') {
-        message = 'La valeur de SASPAY_API_KEY n\'est pas une clé SasPay valide : elle doit commencer par sk_live_ ou sk_test_.';
-      } else {
-        message = 'SasPay refuse la clé API (401). La clé est invalide, révoquée ou incomplète. Vérifiez qu\'elle est active dans SasPay (environnement Test → clé sk_test_, environnement Live → clé sk_live_). Au besoin, générez une NOUVELLE clé et copiez immédiatement le secret complet, affiché une seule fois.';
-      }
+      message = 'Le paiement en ligne est momentanément indisponible. Contactez le support KIVO.';
     } else if (err && err.status === 403) {
-      message = 'Le compte SasPay n\'autorise pas encore ce paiement (vérification du compte marchand).';
+      message = 'Le paiement en ligne n\'est pas encore autorisé pour ce compte. Contactez le support KIVO.';
     } else if (err && err.status === 422) {
-      message = 'Paiement impossible pour ce compte (pays ou devise non autorisés par SasPay).';
+      message = 'Paiement impossible pour ce compte (pays ou devise non autorisés).';
     } else if (err && err.status === 429) {
       message = 'Trop de tentatives de paiement. Réessayez dans une minute.';
     } else if (err && err.message === 'SASPAY_API_KEY_MISSING') {
@@ -312,7 +307,7 @@ module.exports = async function handler(req, res) {
     }
 
     if (providerMessage) {
-      message += ` Motif SasPay : ${providerMessage}`;
+      message += ` Motif : ${providerMessage}`;
       if (providerCode) message += ` (${providerCode})`;
     }
 

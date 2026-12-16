@@ -520,7 +520,7 @@ window.KivoApp = {
 
   /** Support abonnement : ouvre la page Support puis redirige vers le mail */
   contactSupportWhatsApp: function () {
-    this.openSupportPage('Abonnement, code promo ou paiement SasPay');
+    this.openSupportPage('Abonnement, code promo ou paiement');
   },
 
   /** Affiche un message dans la modale d'ajout de siège (toujours visible) + toast. */
@@ -569,7 +569,7 @@ window.KivoApp = {
     if (badgeEl) badgeEl.textContent = cycle === 'annual' ? 'Paiement pour 12 mois' : 'Paiement pour 1 mois';
     if (payBtn) {
       payBtn.disabled = false;
-      payBtn.textContent = `Payer ${seatLabel} avec SasPay`;
+      payBtn.textContent = `Payer ${seatLabel}`;
     }
 
     this.openModal('modal-add-seat');
@@ -617,7 +617,7 @@ window.KivoApp = {
       const disabledMessages = {
         SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
         SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
-        SASPAY_KEY_INVALID: 'La clé de paiement SasPay est invalide ou révoquée. Contactez le support KIVO.',
+        SASPAY_KEY_INVALID: 'Le paiement en ligne est momentanément indisponible. Contactez le support KIVO.',
         EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.',
         COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
       };
@@ -626,7 +626,7 @@ window.KivoApp = {
       return;
     }
 
-    setBtn('Connexion à SasPay…', true);
+    setBtn('Préparation du paiement…', true);
     let isRedirecting = false;
     let errorText = '';
     const controller = new AbortController();
@@ -661,7 +661,7 @@ window.KivoApp = {
       }
 
       isRedirecting = true;
-      setBtn('Redirection vers SasPay…', true);
+      setBtn('Redirection vers le paiement…', true);
       window.location.href = data.checkoutUrl;
     } catch (err) {
       const isTimeout = err && err.name === 'AbortError';
@@ -13271,12 +13271,12 @@ window.KivoApp = {
         const payActions = document.getElementById('wz-step12-payment-actions');
         const dashBtn = document.getElementById('wz-step12-dashboard-btn');
         if (readyTitle) readyTitle.textContent = `Finaliser votre forfait ${chosenPlan}`;
-        if (readyMsg) readyMsg.textContent = `Votre profil est enregistré, mais le paiement SasPay pour ${chosenPlan} n'a pas pu s'ouvrir. Réessayez ou continuez en Gratuit pour le moment.`;
+        if (readyMsg) readyMsg.textContent = `Votre profil est enregistré, mais le paiement pour ${chosenPlan} n'a pas pu s'ouvrir. Réessayez ou continuez en Gratuit pour le moment.`;
         if (payActions) {
           payActions.style.display = 'flex';
           payActions.innerHTML = `
             <button type="button" onclick="KivoApp.retryOnboardingPlanPayment('${chosenPlan}', '${normalizedCycle}')" class="btn btn-primary btn-lg" style="width:100%;justify-content:center;">
-              Réessayer le paiement ${chosenPlan} avec SasPay
+              Réessayer le paiement ${chosenPlan}
             </button>
             <button type="button" onclick="KivoApp.navigate('pricing')" class="btn btn-secondary" style="width:100%;justify-content:center;">
               Voir les tarifs &amp; moyens de paiement
@@ -16546,7 +16546,7 @@ window.KivoApp = {
         btn.textContent = 'Commencer gratuitement';
       } else if (tLow === 'pro' || tLow === 'business') {
         // Toujours proposer SasPay : plus de repli silencieux vers WhatsApp.
-        btn.textContent = 'Payer avec SasPay';
+        btn.textContent = 'Payer maintenant';
         // On n'affiche la mention de paiement sécurisé que lorsque le paiement
         // est réellement disponible. Aucun message technique (« en cours de
         // vérification ») n'est montré aux visiteurs.
@@ -16668,7 +16668,7 @@ window.KivoApp = {
       const disabledMessages = {
         SASPAY_API_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
         SUPABASE_SERVICE_ROLE_KEY_MISSING: 'Le paiement en ligne n\'est pas encore configuré sur le serveur. Contactez le support KIVO.',
-        SASPAY_KEY_INVALID: 'La clé de paiement SasPay est invalide ou révoquée. Générez une nouvelle clé dans SasPay et mettez-la à jour sur le serveur.',
+        SASPAY_KEY_INVALID: 'Le paiement en ligne est momentanément indisponible. Contactez le support KIVO.',
         EMAIL_NOT_ALLOWED: 'Le paiement en ligne n\'est pas encore activé pour votre compte. Contactez le support KIVO.',
         COUNTRY_NOT_SUPPORTED: 'Le paiement en ligne n\'est pas disponible dans votre pays. Contactez le support KIVO.'
       };
@@ -16688,7 +16688,7 @@ window.KivoApp = {
 
     if (btn) {
       btn.disabled = true;
-      btn.textContent = isRenewal ? 'Renouvellement…' : 'Connexion à SasPay…';
+      btn.textContent = isRenewal ? 'Renouvellement…' : 'Préparation du paiement…';
     }
 
     let isRedirecting = false;
@@ -16744,7 +16744,7 @@ window.KivoApp = {
         localStorage.removeItem('kivo_pending_plan');
         localStorage.removeItem('kivo_pending_cycle');
       } catch (_) {}
-      if (btn) btn.textContent = 'Redirection vers SasPay…';
+      if (btn) btn.textContent = 'Redirection vers le paiement…';
       isRedirecting = true;
       window.location.href = data.checkoutUrl;
       return true;
@@ -16822,7 +16822,7 @@ window.KivoApp = {
 
     renderScreen(
       'Vérification de votre paiement…',
-      'Merci de patienter quelques secondes pendant la confirmation auprès de SasPay.',
+      'Merci de patienter quelques secondes pendant la confirmation de votre paiement.',
       '#EEF2FF',
       '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
       ''
@@ -17429,7 +17429,7 @@ window.KivoApp = {
         };
         const fmtFinal = Number(data.finalAmount || 0).toLocaleString('fr-FR') + ' FCFA';
         showFeedback(
-          `Code ${data.code} appliqué (-${data.discountPercent}%) : ${data.planName} passe à ${fmtFinal}. Cliquez sur « Payer avec SasPay » pour finaliser.`,
+          `Code ${data.code} appliqué (-${data.discountPercent}%) : ${data.planName} passe à ${fmtFinal}. Cliquez sur « Payer maintenant » pour finaliser.`,
           false
         );
       }
