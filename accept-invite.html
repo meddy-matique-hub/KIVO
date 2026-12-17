@@ -653,14 +653,10 @@
         }
       } else {
         var uName = (session.user.user_metadata && session.user.user_metadata.full_name) || '';
-        if (uName) {
-          // La session est déjà établie par le lien reçu par e-mail : on
-          // rejoint directement l'équipe, sans étape intermédiaire à cliquer.
-          showState('state-loading');
-          await acceptWithSession(session, uName);
-          return;
-        }
-        promptMemberName('', true);
+        var provider = (session.user.app_metadata && session.user.app_metadata.provider) || '';
+        // Comme avant : on demande de confirmer le nom, puis on rejoint
+        // l'équipe. Aucun mot de passe (connexion par lien e-mail).
+        promptMemberName(uName, true);
         return;
       }
     }
