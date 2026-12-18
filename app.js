@@ -1467,7 +1467,9 @@ window.KivoApp = {
     this.state.catalog = [...cloudCatalog, ...pendingLocalCatalog];
 
     // 3. Sync & Merge Documents
+    const docsToRepairInCloud = [];
     const cloudDocs = (data.documents || []).map(d => {
+      const rawDbTotal = parseFloat(d.total) || 0;
       let parsedItems = d.items || [];
       let storedIssueDate = d.issue_date || (d.created_at ? d.created_at.split('T')[0] : '') || '';
       let storedDueDate = d.date_due || d.due_date || '';
@@ -1550,7 +1552,7 @@ window.KivoApp = {
         updatedByEmail: storedMeta.updatedByEmail || ''
       } : {};
 
-      return Object.assign({
+      const mapped = Object.assign({
         id: d.id,
         number: d.number,
         type: d.type || 'invoice',
@@ -1581,6 +1583,13 @@ window.KivoApp = {
         templateId: resolvedTpl,
         visualTemplate: resolvedTpl
       }, metaFields);
+      // Si la base a un total à 0 alors que les lignes contiennent des montants,
+      // on corrige immédiatement (affichage + réparation ciblée en base).
+      this._repairDocumentTotals(mapped);
+      if (!(rawDbTotal > 0) && mapped.total > 0) {
+        docsToRepairInCloud.push(mapped);
+      }
+      return mapped;
     });
 
     // Deduplicate orphan draft sessions: if multiple drafts exist with the same document number, keep only the latest one and purge stale duplicates
@@ -1612,6 +1621,7 @@ window.KivoApp = {
 
     const cloudDocIds = new Set(deduplicatedCloudDocs.map(d => d.id));
     const pendingLocalDocs = (this.state.documents || []).filter(d => d && d.id && !cloudDocIds.has(d.id));
+    pendingLocalDocs.forEach(d => this._repairDocumentTotals(d));
     this.state.documents = [...deduplicatedCloudDocs, ...pendingLocalDocs];
 
     // Background push any pending local documents to Supabase
@@ -1619,6 +1629,11 @@ window.KivoApp = {
       pendingLocalDocs.forEach(d => {
         window.KivoDb.saveDocument(d).catch(e => console.warn('[KivoApp] Background sync doc error:', e));
       });
+    }
+
+    // Réparation ciblée des totaux à 0 en base (sans toucher aux lignes/modèles)
+    if (docsToRepairInCloud.length > 0) {
+      docsToRepairInCloud.forEach(d => this._persistDocumentTotalsToCloud(d));
     }
 
     // 4. Activities
@@ -1660,6 +1675,140 @@ window.KivoApp = {
   },
 
   /**
+   * Extrait les lignes d'articles d'un document (tableau direct ou enveloppe
+   * { lines: [...] } telle que stockée dans la colonne items).
+   */
+  _getDocLines: function (doc) {
+    if (!doc) return [];
+    let raw = doc.items;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw || '[]'); } catch (_) { raw = []; }
+    }
+    if (Array.isArray(raw)) return raw;
+    if (raw && typeof raw === 'object' && Array.isArray(raw.lines)) return raw.lines;
+    return [];
+  },
+
+  /**
+   * Recalcule sous-total HT et TVA à partir des lignes (source de vérité).
+   */
+  _computeTotalsFromLines: function (lines) {
+    if (!Array.isArray(lines) || lines.length === 0) return null;
+    let subtotal = 0;
+    let tax = 0;
+    let hasMoney = false;
+    lines.forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      const qtyRaw = it.quantity !== undefined ? it.quantity : (it.qty !== undefined ? it.qty : 1);
+      const qty = Number(qtyRaw);
+      const q = isFinite(qty) ? qty : 1;
+      let price = Number(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : (it.unit_price !== undefined ? it.unit_price : 0)));
+      if (!isFinite(price)) price = 0;
+      let ht = q * price;
+      if (ht === 0) {
+        const lineTotal = Number(it.total);
+        if (isFinite(lineTotal) && lineTotal > 0) ht = lineTotal;
+      }
+      const rowDiscount = Number(it.discount) || 0;
+      if (rowDiscount > 0 && price > 0) {
+        ht = Math.max(0, ht - (ht * (rowDiscount / 100)));
+      }
+      const storedHT = Number(it.totalHT !== undefined ? it.totalHT : it.total_ht);
+      if (isFinite(storedHT) && storedHT > 0 && price > 0) ht = storedHT;
+      const rate = Number(it.taxRate !== undefined ? it.taxRate : (it.tax_rate !== undefined ? it.tax_rate : 0));
+      const lineTax = (isFinite(rate) && rate > 0) ? ht * (rate / 100) : 0;
+      if (ht > 0) hasMoney = true;
+      subtotal += ht;
+      tax += lineTax;
+    });
+    if (!hasMoney) return null;
+    return { subtotal, tax };
+  },
+
+  /**
+   * Répare un document dont le total/sous-total/TVA enregistré vaut 0 alors
+   * que ses lignes contiennent des montants. Ne modifie jamais un total
+   * valide, ni les lignes, le modèle ou les couleurs.
+   * Retourne true si le document a été corrigé.
+   */
+  _repairDocumentTotals: function (doc) {
+    if (!doc || typeof doc !== 'object') return false;
+    const lines = this._getDocLines(doc);
+    const calc = this._computeTotalsFromLines(lines);
+    const storedSubtotal = parseFloat(doc.subtotal) || 0;
+    const rawStoredTax = doc.tax !== undefined ? doc.tax : (doc.taxAmount !== undefined ? doc.taxAmount : doc.tax_amount);
+    const storedTax = parseFloat(rawStoredTax) || 0;
+    const storedTotal = parseFloat(doc.total) || 0;
+    const storedDiscount = parseFloat(doc.discount) || 0;
+    const statusLower = String(doc.status || '').toLowerCase().trim();
+    const isPaid = statusLower === 'paid' || statusLower === 'payée' || statusLower === 'payee';
+
+    if (!calc) {
+      if (doc.total === undefined || doc.total === null || doc.total === '') {
+        doc.total = storedTotal;
+        return true;
+      }
+      return false;
+    }
+
+    const subtotal = storedSubtotal > 0 ? storedSubtotal : calc.subtotal;
+    let tax = storedTax > 0 ? storedTax : calc.tax;
+    if (doc.showVat === false && storedTax === 0) tax = 0;
+
+    let total = storedTotal;
+    if (!(total > 0)) {
+      let discount = storedDiscount;
+      if (discount <= 0 && doc.showDiscount && Number(doc.discountVal) > 0) {
+        const dv = Number(doc.discountVal) || 0;
+        discount = String(doc.discountType || 'percent') === 'percent' ? subtotal * (dv / 100) : dv;
+        discount = Math.min(Math.max(0, discount), subtotal);
+      }
+      total = Math.max(0, subtotal - Math.max(0, discount) + tax);
+      if (total > 0 && isPaid && !(parseFloat(doc.amountPaid) > 0)) {
+        doc.amountPaid = total;
+      }
+    }
+
+    let changed = false;
+    if (storedSubtotal !== subtotal) { doc.subtotal = subtotal; changed = true; }
+    if (storedTax !== tax) { doc.tax = tax; changed = true; }
+    if (storedTotal !== total) { doc.total = total; changed = true; }
+    return changed;
+  },
+
+  /**
+   * Enregistre uniquement les totaux corrigés dans Supabase (mise à jour
+   * ciblée : ne touche ni aux lignes, ni au modèle, ni aux métadonnées).
+   */
+  _persistDocumentTotalsToCloud: function (doc) {
+    if (!doc || !doc.id) return;
+    if (!(window.KivoAuth && window.KivoAuth.user)) return; // visiteur anonyme : lecture seule
+    if (!window.KivoDb || !window.KivoDb.supabase) return;
+    if (typeof this.isTeamMember === 'function' && this.isTeamMember()) {
+      const perm = String(doc.type || '').toLowerCase() === 'quote' ? 'quotes' : 'invoices';
+      if (typeof this.hasPermission === 'function' && !this.hasPermission(perm)) return;
+    }
+    try {
+      window.KivoDb.supabase
+        .from('documents')
+        .update({
+          subtotal: Number(doc.subtotal) || 0,
+          discount: Number(doc.discount) || 0,
+          tax_amount: Number(doc.tax) || 0,
+          total: Number(doc.total) || 0,
+          amount_paid: Number(doc.amountPaid) || 0
+        })
+        .eq('id', doc.id)
+        .then(({ error }) => {
+          if (error) console.warn('[KivoApp] Totaux corrigés non enregistrés:', error.message || error);
+        })
+        .catch(err => console.warn('[KivoApp] Totaux corrigés non enregistrés:', err));
+    } catch (err) {
+      console.warn('[KivoApp] Totaux corrigés non enregistrés:', err);
+    }
+  },
+
+  /**
    * Loads state from localStorage
    */
   loadState: function () {
@@ -1688,6 +1837,15 @@ window.KivoApp = {
     } else {
       this.state = JSON.parse(JSON.stringify(this.BLANK_STATE));
       this.saveState();
+    }
+    if (Array.isArray(this.state.documents)) {
+      let repairedLocal = false;
+      this.state.documents.forEach(d => {
+        if (this._repairDocumentTotals(d)) repairedLocal = true;
+      });
+      if (repairedLocal) {
+        try { this.saveState(); } catch (_) {}
+      }
     }
     this.applyLanguage(this.state.language || 'fr');
   },
@@ -3644,8 +3802,10 @@ window.KivoApp = {
    * Renders Dashboard KPIs and Recent Documents
    */
   renderDashboard: function () {
-    const docs = this.state.documents;
+    const docs = this.state.documents || [];
     const biz = this.state.business;
+    // Garantit que chaque document possède son vrai montant avant tout calcul KPI
+    docs.forEach(d => this._repairDocumentTotals(d));
 
     let paidTotal = 0;
     let pendingTotal = 0;
@@ -4391,6 +4551,8 @@ window.KivoApp = {
     if (!tbody) return;
 
     let docs = (this.state && this.state.documents) || [];
+    // Toujours afficher le montant réel (réparé depuis les lignes si total = 0)
+    docs.forEach(d => this._repairDocumentTotals(d));
     if (this.isTeamMember()) {
       const canInv = this.hasPermission('invoices');
       const canQuo = this.hasPermission('quotes');
@@ -6318,6 +6480,8 @@ window.KivoApp = {
       address: getVal('builder-client-address') || ''
     };
 
+    const existingDraftDoc = (this.state.documents || []).find(d => d && d.id === docId) || null;
+    const showVatDraft = document.getElementById('builder-toggle-vat') ? document.getElementById('builder-toggle-vat').checked : true;
     const items = [];
     let subtotal = 0;
     let totalTaxAmount = 0;
@@ -6325,18 +6489,23 @@ window.KivoApp = {
       const name = (tr.querySelector('.item-name')?.value || '').trim();
       const qty = parseFloat(tr.querySelector('.item-qty')?.value) || 1;
       const price = parseFloat(tr.querySelector('.item-price')?.value) || 0;
-      const taxRate = parseFloat(tr.querySelector('.item-tax')?.value !== undefined ? tr.querySelector('.item-tax').value : 0) || 0;
-      const totalHT = qty * price;
-      const taxAmount = totalHT * (taxRate / 100);
-      items.push({ name, quantity: qty, price, taxRate, total: totalHT + taxAmount, totalHT });
-      if (name) {
+      const unit = (tr.querySelector('.item-unit')?.value || '').trim();
+      const taxRate = showVatDraft ? (parseFloat(tr.querySelector('.item-tax')?.value) || 0) : 0;
+      const rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      let totalHT = qty * price;
+      if (rowDiscount > 0) {
+        totalHT = Math.max(0, totalHT - (totalHT * (rowDiscount / 100)));
+      }
+      const taxAmount = showVatDraft ? totalHT * (taxRate / 100) : 0;
+      if (name || price > 0) {
+        items.push({ name, quantity: qty, unit, price, taxRate, discount: rowDiscount, total: totalHT + taxAmount, totalHT });
         subtotal += totalHT;
         totalTaxAmount += taxAmount;
       }
     });
 
     const rawSelectedStatus = (getVal('builder-doc-status') || '').toLowerCase().trim();
-    const existingDoc = (this.state.documents || []).find(d => d && d.id === docId);
+    const existingDoc = existingDraftDoc;
     let resolvedStatus = rawSelectedStatus;
     if (existingDoc && existingDoc.status && existingDoc.status !== 'draft' && existingDoc.status !== 'brouillon') {
       resolvedStatus = (rawSelectedStatus && rawSelectedStatus !== 'draft') ? rawSelectedStatus : existingDoc.status;
@@ -6346,8 +6515,25 @@ window.KivoApp = {
     if (resolvedStatus === 'payée' || resolvedStatus === 'payee') resolvedStatus = 'paid';
     if (!resolvedStatus) resolvedStatus = 'draft';
 
-    const grandDraftTotal = Math.max(0, subtotal + totalTaxAmount);
-    const resolvedAmountPaid = (resolvedStatus === 'paid') ? grandDraftTotal : ((existingDoc && existingDoc.amountPaid) || 0);
+    // Remise globale (même calcul que recalculateBuilderTotals / saveDocumentFromBuilder)
+    const draftShowDiscount = document.getElementById('builder-toggle-discount') ? document.getElementById('builder-toggle-discount').checked : false;
+    const draftDiscountVal = parseFloat(getVal('builder-discount-value')) || 0;
+    const draftDiscountType = getVal('builder-discount-type') || 'percent';
+    let draftGlobalDiscount = 0;
+    if (draftShowDiscount && draftDiscountVal > 0) {
+      draftGlobalDiscount = (draftDiscountType === 'percent')
+        ? subtotal * (draftDiscountVal / 100)
+        : draftDiscountVal;
+      draftGlobalDiscount = Math.min(Math.max(0, draftGlobalDiscount), subtotal);
+    }
+
+    const draftShowDeposit = document.getElementById('builder-toggle-deposit') ? document.getElementById('builder-toggle-deposit').checked : false;
+    const draftDepositAmount = draftShowDeposit ? (parseFloat(getVal('builder-deposit-amount')) || 0) : 0;
+
+    const grandDraftTotal = Math.max(0, subtotal - draftGlobalDiscount + (showVatDraft ? totalTaxAmount : 0));
+    const resolvedAmountPaid = (resolvedStatus === 'paid')
+      ? grandDraftTotal
+      : (draftShowDeposit && draftDepositAmount > 0 ? Math.min(draftDepositAmount, grandDraftTotal) : 0);
 
     // Capture logo URL from the builder preview (in-session custom upload or business profile)
     const _draftLogoEl = document.getElementById('builder-logo-preview-img');
@@ -6377,19 +6563,60 @@ window.KivoApp = {
       clientAddress: clientObj.address,
       issueDate: getVal('builder-issue-date') || '',
       dueDate: getVal('builder-due-date') || '',
+      clientType: clientObj.clientType || (existingDoc && existingDoc.clientType) || (existingDoc && existingDoc.client_type) || 'B2C',
+      clientTaxId: getVal('builder-client-taxid') || clientObj.taxId || '',
+      docTitleText: getVal('builder-doc-title-text') || '',
+      subject: getVal('builder-doc-subject') || '',
+      showSubject: document.getElementById('builder-toggle-subject') ? document.getElementById('builder-toggle-subject').checked : true,
+      showLogo: document.getElementById('builder-toggle-logo') ? document.getElementById('builder-toggle-logo').checked : true,
+      logoSize: parseInt(getVal('builder-logo-size'), 10) || 70,
+      logoPosition: getVal('builder-logo-position') || 'right',
+      issuerName: getVal('builder-biz-name') || '',
+      issuerAddress: getVal('builder-biz-address') || '',
+      issuerPhone: getVal('builder-biz-phone') || '',
+      issuerEmail: getVal('builder-biz-email') || '',
+      issuerLegal: getVal('builder-biz-legal') || '',
+      columnLabels: {
+        desc: (getVal('builder-col-desc') || '').trim() || 'Description',
+        qty: (getVal('builder-col-qty') || '').trim() || 'Quantité',
+        unit: (getVal('builder-col-unit') || '').trim() || 'Unité',
+        price: (getVal('builder-col-price') || '').trim() || 'Prix Unitaire',
+        tax: (getVal('builder-col-tax') || '').trim() || 'TVA',
+        discount: (getVal('builder-col-discount') || '').trim() || 'Remise',
+        total: (getVal('builder-col-total') || '').trim() || 'Total HT'
+      },
+      labels: {
+        subtotal: (getVal('builder-lbl-subtotal') || '').trim() || 'Sous-total HT',
+        tax: (getVal('builder-lbl-tax') || '').trim() || 'TVA',
+        total: (getVal('builder-lbl-total') || '').trim() || 'Total TTC',
+        deposit: (getVal('builder-lbl-deposit') || '').trim() || 'Acompte déjà versé',
+        balance: (getVal('builder-lbl-balance') || '').trim() || 'Solde net à payer'
+      },
       items: items,
       subtotal: subtotal,
-      tax: totalTaxAmount,
+      discount: draftGlobalDiscount,
+      showDiscount: draftShowDiscount,
+      discountVal: draftDiscountVal,
+      discountType: draftDiscountType,
+      showVat: showVatDraft,
+      taxRate: 0,
+      tax: showVatDraft ? totalTaxAmount : 0,
       total: grandDraftTotal,
+      showDeposit: draftShowDeposit,
+      depositAmount: draftDepositAmount,
       amountPaid: resolvedAmountPaid,
       notes: getVal('builder-notes') || '',
+      showNotes: document.getElementById('builder-toggle-notes') ? document.getElementById('builder-toggle-notes').checked : true,
       terms: getVal('builder-terms') || '',
       paymentMethod: getVal('builder-payment-method') || '',
+      showPaymentMethods: document.getElementById('builder-toggle-payment-methods') ? document.getElementById('builder-toggle-payment-methods').checked : true,
       paymentDetails: getVal('builder-payment-details') || '',
       selectedPaymentMethods: (typeof this.getSelectedPaymentMethodsFromBuilder === 'function') ? this.getSelectedPaymentMethodsFromBuilder() : [],
       paymentConfig: (typeof this.getPaymentConfig === 'function') ? this.getPaymentConfig() : null,
       thankYouText: getVal('builder-thankyou') || 'Merci pour votre confiance !',
+      showThankYou: document.getElementById('builder-toggle-thankyou') ? document.getElementById('builder-toggle-thankyou').checked : true,
       legalNoticesText: getVal('builder-legal-notices') || '',
+      showLegalNotices: document.getElementById('builder-toggle-legal') ? document.getElementById('builder-toggle-legal').checked : true,
       toggleNotes: document.getElementById('builder-toggle-notes') ? document.getElementById('builder-toggle-notes').checked : true,
       toggleThankyou: document.getElementById('builder-toggle-thankyou') ? document.getElementById('builder-toggle-thankyou').checked : true,
       toggleLegal: document.getElementById('builder-toggle-legal') ? document.getElementById('builder-toggle-legal').checked : true,
@@ -6415,58 +6642,24 @@ window.KivoApp = {
         const cloudDocId = this._cloudDraftId;
         draftData.cloudId = cloudDocId;
         const actor = this.getCurrentActorInfo();
-        const cloudPayload = {
+        // Payload complet : lignes, modèle, couleurs, libellés et options — le
+        // brouillon cloud ne doit jamais écraser ces informations par des défauts.
+        const cloudPayload = Object.assign({}, draftData, {
           id: cloudDocId,
-          number: draftData.number,
-          type: draftData.type,
-          status: resolvedStatus,
-          currency: draftData.currency,
-          client_id: clientId && clientId !== 'cli_anon' ? clientId : null,
-          client_name: draftData.clientName,
-          client_email: draftData.clientEmail,
-          client_phone: draftData.clientPhone,
-          clientAddress: draftData.clientAddress,
-          issueDate: draftData.issueDate,
-          dueDate: draftData.dueDate,
-          items: draftData.items,
-          templateId: draftData.visualTemplate,
-          visualTemplate: draftData.visualTemplate,
-          primaryColor: draftData.primaryColor,
-          secondaryColor: draftData.secondaryColor,
-          bgColor: draftData.bgColor,
-          logoUrl: draftData.logoUrl,
-          docTitleText: getVal('builder-doc-title-text') || '',
-          subject: getVal('builder-doc-subject') || '',
-          showSubject: document.getElementById('builder-toggle-subject') ? document.getElementById('builder-toggle-subject').checked : true,
-          showLogo: document.getElementById('builder-toggle-logo') ? document.getElementById('builder-toggle-logo').checked : true,
-          issuerName: getVal('builder-biz-name') || '',
-          issuerAddress: getVal('builder-biz-address') || '',
-          issuerPhone: getVal('builder-biz-phone') || '',
-          issuerEmail: getVal('builder-biz-email') || '',
-          issuerLegal: getVal('builder-biz-legal') || '',
-          paymentDetails: draftData.paymentDetails,
-          selectedPaymentMethods: draftData.selectedPaymentMethods,
-          paymentConfig: draftData.paymentConfig,
-          thankYouText: draftData.thankYouText,
-          legalNoticesText: draftData.legalNoticesText,
-          showNotes: draftData.toggleNotes,
-          showThankYou: draftData.toggleThankyou,
-          showLegalNotices: draftData.toggleLegal,
-          subtotal: draftData.subtotal,
-          taxRate: 0,
-          taxAmount: draftData.tax,
-          total: draftData.total,
-          amountPaid: resolvedAmountPaid,
-          notes: draftData.notes,
-          conditions: draftData.terms,
+          clientId: (clientId && clientId !== 'cli_anon') ? clientId : null,
+          currency: draftData.currency || (this.state.business && this.state.business.currency) || 'FCFA',
+          templateId: draftData.visualTemplate || 'minimalist',
+          terms: draftData.terms || '',
+          conditions: draftData.terms || '',
           createdByName: (existingDoc && existingDoc.createdByName) || actor.name,
           createdByEmail: (existingDoc && existingDoc.createdByEmail) || actor.email,
           createdByUserId: (existingDoc && existingDoc.createdByUserId) || actor.userId,
           createdByRole: (existingDoc && existingDoc.createdByRole) || actor.role,
           updatedByName: actor.name,
           updatedByEmail: actor.email
-        };
-        window.KivoDb.saveDocument(cloudPayload).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
+        });
+        const draftPush = window.KivoDb.saveDocument(cloudPayload).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
+        this._pendingDraftCloudPush = { docId: cloudDocId, promise: draftPush };
       } catch (e) {
         console.warn('[KivoApp] Supabase draft auto-save error:', e);
       }
@@ -6625,6 +6818,7 @@ window.KivoApp = {
       localStorage.removeItem(this.getDraftStorageKey());
     } catch (e) {}
     this._currentDraftDocId = null;
+    this._pendingDraftCloudPush = null;
     const banner = document.getElementById('builder-draft-resume-banner');
     if (banner) banner.style.display = 'none';
     const indicator = document.getElementById('builder-draft-indicator');
@@ -7392,12 +7586,21 @@ window.KivoApp = {
     this.saveState();
     this.updatePlanUsageBadge();
 
-    // Sync to Supabase with full custom payload wrapped in items column
+    // Sync to Supabase with full custom payload wrapped in items column.
+    // On attend la fin d'un éventuel brouillon cloud en cours pour que sa
+    // réponse ne vienne jamais écraser le document finalisé (total à 0).
     if (window.KivoDb && this.supabaseConnected) {
-      window.KivoDb.saveDocument(docObj).catch(e => {
+      const finalCloudSave = () => window.KivoDb.saveDocument(docObj).catch(e => {
         console.error('[KivoApp] Supabase saveDocument error:', e);
         this.showToast(this.friendlySupabaseError(e, this._t('toast_doc_cloud_fail')), "warning");
       });
+      const pendingDraft = this._pendingDraftCloudPush;
+      if (pendingDraft && pendingDraft.docId === docId && pendingDraft.promise && typeof pendingDraft.promise.then === 'function') {
+        pendingDraft.promise.then(finalCloudSave, finalCloudSave);
+      } else {
+        finalCloudSave();
+      }
+      this._pendingDraftCloudPush = null;
     }
 
     // Clear auto-saved draft: a finalized document is no longer a draft
@@ -7715,6 +7918,7 @@ window.KivoApp = {
           templateId: resolvedPubTpl,
           visualTemplate: resolvedPubTpl
         });
+        this._repairDocumentTotals(doc);
 
         if (cloudDoc.user_id) {
           const { data: cloudBiz, error: bizErr } = await KivoDb.supabase
@@ -7753,16 +7957,12 @@ window.KivoApp = {
       return;
     }
 
-    // Ensure fallback totals for local docs if missing
+    // Ensure fallback totals for local docs if missing (et persiste la correction)
     if (doc) {
-      if ((!doc.subtotal || doc.subtotal === 0) && Array.isArray(doc.items) && doc.items.length > 0) {
-        doc.subtotal = doc.items.reduce((acc, it) => acc + (parseFloat(it.total) || (parseFloat(it.price) * parseFloat(it.quantity)) || 0), 0);
-      }
-      if ((!doc.tax || doc.tax === 0) && doc.taxRate && doc.subtotal) {
-        doc.tax = Math.round(((doc.subtotal || 0) - (doc.discount || 0)) * ((doc.taxRate || 0) / 100));
-      }
-      if ((!doc.total || doc.total === 0) && doc.subtotal) {
-        doc.total = Math.max(0, (doc.subtotal || 0) - (doc.discount || 0) + (doc.tax || 0));
+      const repaired = this._repairDocumentTotals(doc);
+      if (repaired) {
+        try { this.saveState(); } catch (_) {}
+        this._persistDocumentTotalsToCloud(doc);
       }
     }
 

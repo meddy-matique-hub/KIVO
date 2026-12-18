@@ -213,6 +213,60 @@ if (window.KivoDb) {
       }
       const lines = Array.isArray(rawLines) ? rawLines : [];
 
+      // Filet de sécurité : si le total/sous-total/TVA arrive à 0 alors que les
+      // lignes contiennent des montants, on le recalcule avant l'enregistrement.
+      // Le document ne doit jamais être stocké avec 0 alors qu'il contient de l'argent.
+      const _num = (v, fallback) => {
+        if (v === null || v === undefined || v === '') return fallback;
+        const n = typeof v === 'number' ? v : Number(String(v).replace(/\u00A0/g, '').replace(/\s/g, '').replace(',', '.'));
+        return isFinite(n) ? n : fallback;
+      };
+      let _lineSubtotal = 0;
+      let _lineTax = 0;
+      let _hasLineMoney = false;
+      lines.forEach(it => {
+        if (!it || typeof it !== 'object') return;
+        const qty = _num(it.quantity !== undefined ? it.quantity : (it.qty !== undefined ? it.qty : 1), 1);
+        const price = _num(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : it.unit_price), 0);
+        let ht = qty * price;
+        if (ht === 0) {
+          const lineTotal = _num(it.total, 0);
+          if (lineTotal > 0) ht = lineTotal;
+        }
+        const rowDiscount = _num(it.discount, 0);
+        if (rowDiscount > 0 && price > 0) ht = Math.max(0, ht - (ht * (rowDiscount / 100)));
+        const storedHT = _num(it.totalHT !== undefined ? it.totalHT : it.total_ht, 0);
+        if (storedHT > 0 && price > 0) ht = storedHT;
+        const rate = _num(it.taxRate !== undefined ? it.taxRate : it.tax_rate, 0);
+        const lineTax = rate > 0 ? ht * (rate / 100) : 0;
+        if (ht > 0) _hasLineMoney = true;
+        _lineSubtotal += ht;
+        _lineTax += lineTax;
+      });
+
+      const _storedSubtotal = _num(doc.subtotal, 0);
+      const _storedDiscount = _num(doc.discount, 0);
+      const _rawTaxIn = doc.taxAmount !== undefined ? doc.taxAmount : (doc.tax !== undefined ? doc.tax : doc.tax_amount);
+      const _storedTax = _num(_rawTaxIn, 0);
+      const _storedTotal = _num(doc.total, 0);
+      const _subtotal = _storedSubtotal > 0 ? _storedSubtotal : (_hasLineMoney ? _lineSubtotal : 0);
+      let _tax = _storedTax > 0 ? _storedTax : (_hasLineMoney ? _lineTax : 0);
+      if (doc.showVat === false && _storedTax === 0) _tax = 0;
+      let _total = _storedTotal;
+      if (!(_total > 0) && (_hasLineMoney || _subtotal > 0)) {
+        let _discount = _storedDiscount;
+        if (_discount <= 0 && doc.showDiscount && _num(doc.discountVal, 0) > 0) {
+          const dv = _num(doc.discountVal, 0);
+          _discount = String(doc.discountType || 'percent') === 'percent' ? _subtotal * (dv / 100) : dv;
+          _discount = Math.min(Math.max(0, _discount), _subtotal);
+        }
+        _total = Math.max(0, _subtotal - Math.max(0, _discount) + _tax);
+      }
+      const _statusLower = String(doc.status || '').toLowerCase().trim();
+      const _isPaid = _statusLower === 'paid' || _statusLower === 'payée' || _statusLower === 'payee';
+      let _amountPaid = _num(doc.amountPaid !== undefined ? doc.amountPaid : doc.amount_paid, 0);
+      if (_isPaid && _amountPaid <= 0 && _total > 0) _amountPaid = _total;
+
       const isUUID = (str) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
       const rawClientId = doc.clientId || doc.client_id || null;
       const validClientId = (rawClientId && isUUID(rawClientId)) ? rawClientId : null;
@@ -309,12 +363,12 @@ if (window.KivoDb) {
         client_email: doc.clientEmail || doc.client_email || '',
         client_phone: doc.clientPhone || doc.client_phone || '',
         items: itemsPayload,
-        subtotal: Number(doc.subtotal) || 0,
-        discount: Number(doc.discount) || 0,
-        tax_rate: Number(doc.taxRate !== undefined ? doc.taxRate : doc.tax_rate) || 0,
-        tax_amount: Number(doc.taxAmount !== undefined ? doc.taxAmount : (doc.tax || doc.tax_amount)) || 0,
-        total: Number(doc.total) || 0,
-        amount_paid: Number(doc.amountPaid !== undefined ? doc.amountPaid : doc.amount_paid) || 0,
+        subtotal: _subtotal,
+        discount: _storedDiscount,
+        tax_rate: _num(doc.taxRate !== undefined ? doc.taxRate : doc.tax_rate, 0),
+        tax_amount: _tax,
+        total: _total,
+        amount_paid: _amountPaid,
         notes: doc.notes || '',
         conditions: doc.conditions || doc.terms || '',
         public_token: safePublicToken,
