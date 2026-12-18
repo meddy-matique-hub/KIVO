@@ -1704,18 +1704,20 @@ window.KivoApp = {
       const q = isFinite(qty) ? qty : 1;
       let price = Number(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : (it.unit_price !== undefined ? it.unit_price : 0)));
       if (!isFinite(price)) price = 0;
+      const rawDiscount = Number(it.discount) || 0;
+      const discountValid = rawDiscount >= 0 && rawDiscount <= 100;
+      const rowDiscount = discountValid ? rawDiscount : 0;
+      const rate = Number(it.taxRate !== undefined ? it.taxRate : (it.tax_rate !== undefined ? it.tax_rate : 0));
       let ht = q * price;
-      if (ht === 0) {
+      if (price <= 0 && ht <= 0) {
         const lineTotal = Number(it.total);
         if (isFinite(lineTotal) && lineTotal > 0) ht = lineTotal;
       }
-      const rowDiscount = Number(it.discount) || 0;
       if (rowDiscount > 0 && price > 0) {
         ht = Math.max(0, ht - (ht * (rowDiscount / 100)));
       }
       const storedHT = Number(it.totalHT !== undefined ? it.totalHT : it.total_ht);
-      if (isFinite(storedHT) && storedHT > 0 && price > 0) ht = storedHT;
-      const rate = Number(it.taxRate !== undefined ? it.taxRate : (it.tax_rate !== undefined ? it.tax_rate : 0));
+      if (discountValid && isFinite(storedHT) && storedHT > 0 && price > 0) ht = storedHT;
       const lineTax = (isFinite(rate) && rate > 0) ? ht * (rate / 100) : 0;
       if (ht > 0) hasMoney = true;
       subtotal += ht;
@@ -1727,13 +1729,38 @@ window.KivoApp = {
 
   /**
    * Répare un document dont le total/sous-total/TVA enregistré vaut 0 alors
-   * que ses lignes contiennent des montants. Ne modifie jamais un total
-   * valide, ni les lignes, le modèle ou les couleurs.
+   * que ses lignes contiennent des montants, et neutralise toute remise de
+   * ligne invalide (> 100 % ou négative) qui aurait mis le montant à 0.
+   * Ne modifie jamais un total valide, ni le modèle ou les couleurs.
    * Retourne true si le document a été corrigé.
    */
   _repairDocumentTotals: function (doc) {
     if (!doc || typeof doc !== 'object') return false;
     const lines = this._getDocLines(doc);
+    let changed = false;
+
+    // Une remise de ligne doit être comprise entre 0 et 100 %. Une valeur
+    // aberrante (ex. 150 %) ne doit jamais effacer le prix de la ligne.
+    lines.forEach(it => {
+      if (!it || typeof it !== 'object') return;
+      if (it.discount === undefined || it.discount === null || it.discount === '') return;
+      const rawDisc = Number(it.discount);
+      if (!isFinite(rawDisc) || rawDisc < 0 || rawDisc > 100) {
+        const qtyRaw = it.quantity !== undefined ? it.quantity : (it.qty !== undefined ? it.qty : 1);
+        const qty = Number(qtyRaw);
+        const q = isFinite(qty) ? qty : 1;
+        const price = Number(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : (it.unit_price !== undefined ? it.unit_price : 0))) || 0;
+        const rate = Number(it.taxRate !== undefined ? it.taxRate : (it.tax_rate !== undefined ? it.tax_rate : 0)) || 0;
+        it.discount = 0;
+        if (price > 0) {
+          const ht = q * price;
+          it.totalHT = ht;
+          it.total = ht + (rate > 0 ? ht * (rate / 100) : 0);
+        }
+        changed = true;
+      }
+    });
+
     const calc = this._computeTotalsFromLines(lines);
     const storedSubtotal = parseFloat(doc.subtotal) || 0;
     const rawStoredTax = doc.tax !== undefined ? doc.tax : (doc.taxAmount !== undefined ? doc.taxAmount : doc.tax_amount);
@@ -1748,7 +1775,7 @@ window.KivoApp = {
         doc.total = storedTotal;
         return true;
       }
-      return false;
+      return changed;
     }
 
     const subtotal = storedSubtotal > 0 ? storedSubtotal : calc.subtotal;
@@ -1769,7 +1796,6 @@ window.KivoApp = {
       }
     }
 
-    let changed = false;
     if (storedSubtotal !== subtotal) { doc.subtotal = subtotal; changed = true; }
     if (storedTax !== tax) { doc.tax = tax; changed = true; }
     if (storedTotal !== total) { doc.total = total; changed = true; }
@@ -1777,18 +1803,27 @@ window.KivoApp = {
   },
 
   /**
-   * Enregistre uniquement les totaux corrigés dans Supabase (mise à jour
-   * ciblée : ne touche ni aux lignes, ni au modèle, ni aux métadonnées).
+   * Enregistre le document réparé dans Supabase (lignes + totaux). On passe
+   * par saveDocument pour que la correction des remises invalides et des
+   * montants soit persistée ensemble, sans perdre modèle/couleurs/métadonnées.
    */
   _persistDocumentTotalsToCloud: function (doc) {
     if (!doc || !doc.id) return;
     if (!(window.KivoAuth && window.KivoAuth.user)) return; // visiteur anonyme : lecture seule
-    if (!window.KivoDb || !window.KivoDb.supabase) return;
+    if (!window.KivoDb) return;
     if (typeof this.isTeamMember === 'function' && this.isTeamMember()) {
       const perm = String(doc.type || '').toLowerCase() === 'quote' ? 'quotes' : 'invoices';
       if (typeof this.hasPermission === 'function' && !this.hasPermission(perm)) return;
     }
     try {
+      if (typeof window.KivoDb.saveDocument === 'function') {
+        const p = window.KivoDb.saveDocument(doc);
+        if (p && typeof p.catch === 'function') {
+          p.catch(err => console.warn('[KivoApp] Document réparé non enregistré:', err));
+        }
+        return;
+      }
+      if (!window.KivoDb.supabase) return;
       window.KivoDb.supabase
         .from('documents')
         .update({
@@ -5455,8 +5490,9 @@ window.KivoApp = {
     const resolvedTax = (tax !== undefined && tax !== null && tax !== '') ? tax : this.getDefaultVatRate();
     const taxOptions = this.renderTaxOptionsHtml(resolvedTax);
 
-    // Résolution remise
-    const resolvedDiscount = (discount !== undefined && discount !== null && discount !== '') ? discount : 0;
+    // Résolution remise : uniquement un pourcentage valide entre 0 et 100 %
+    let resolvedDiscount = (discount !== undefined && discount !== null && discount !== '') ? Number(discount) : 0;
+    if (!isFinite(resolvedDiscount) || resolvedDiscount < 0 || resolvedDiscount > 100) resolvedDiscount = 0;
 
     card.innerHTML = `
       <!-- Ligne 1 : Description en pleine largeur + Menu ⋮ -->
@@ -5517,7 +5553,7 @@ window.KivoApp = {
         <div class="builder-field-group">
           <label class="builder-field-label">Remise</label>
           <div class="builder-input-suffix-wrap">
-            <input type="number" class="form-input item-discount${lockedClass}" value="${resolvedDiscount}" min="0" max="100" step="any" inputmode="decimal" oninput="KivoApp.recalculateBuilderTotals()" placeholder="0"${lockedDisabled}>
+            <input type="number" class="form-input item-discount${lockedClass}" value="${resolvedDiscount}" min="0" max="100" step="any" inputmode="decimal" oninput="KivoApp.onBuilderDiscountInput(this)" placeholder="0"${lockedDisabled}>
             <span class="builder-input-suffix">%</span>
           </div>
         </div>
@@ -5669,6 +5705,20 @@ window.KivoApp = {
   /**
    * Recalculates Subtotal HT, line discounts, global discount, VAT amount, deposit, and Total TTC in builder
    */
+  /**
+   * Saisie de remise de ligne : bloque toute valeur hors 0–100 % (une remise
+   * de 150 % ne doit jamais ramener le montant de la facture à 0).
+   */
+  onBuilderDiscountInput: function (input) {
+    if (input) {
+      const raw = parseFloat(input.value);
+      if (isFinite(raw) && (raw < 0 || raw > 100)) {
+        input.value = '0';
+      }
+    }
+    this.recalculateBuilderTotals();
+  },
+
   recalculateBuilderTotals: function () {
     let subtotal = 0;
     let totalTaxAmount = 0;
@@ -5679,7 +5729,8 @@ window.KivoApp = {
       const qty = parseFloat(tr.querySelector('.item-qty')?.value) || 0;
       const price = parseFloat(tr.querySelector('.item-price')?.value) || 0;
       const taxRate = showVat ? (parseFloat(tr.querySelector('.item-tax')?.value) || 0) : 0;
-      const rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      let rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      if (!isFinite(rowDiscount) || rowDiscount < 0 || rowDiscount > 100) rowDiscount = 0;
       
       let rowTotalHT = qty * price;
       if (rowDiscount > 0) {
@@ -6491,7 +6542,8 @@ window.KivoApp = {
       const price = parseFloat(tr.querySelector('.item-price')?.value) || 0;
       const unit = (tr.querySelector('.item-unit')?.value || '').trim();
       const taxRate = showVatDraft ? (parseFloat(tr.querySelector('.item-tax')?.value) || 0) : 0;
-      const rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      let rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      if (!isFinite(rowDiscount) || rowDiscount < 0 || rowDiscount > 100) rowDiscount = 0;
       let totalHT = qty * price;
       if (rowDiscount > 0) {
         totalHT = Math.max(0, totalHT - (totalHT * (rowDiscount / 100)));
@@ -6764,7 +6816,7 @@ window.KivoApp = {
         tbody.innerHTML = '';
         if (draft.items && draft.items.length > 0) {
           draft.items.forEach(it => {
-            this.addBuilderLineItem(it.name || '', it.quantity || 1, it.price || '', it.taxRate !== undefined ? it.taxRate : 0);
+            this.addBuilderLineItem(it.name || '', it.quantity || 1, it.price || '', it.taxRate !== undefined ? it.taxRate : 0, it.unit || '', it.discount || 0);
           });
         } else {
           this.addBuilderLineItem('', 1, 0);
@@ -7376,7 +7428,8 @@ window.KivoApp = {
       const unit = (tr.querySelector('.item-unit')?.value || '').trim();
       const price = parseFloat(tr.querySelector('.item-price')?.value) || 0;
       const taxRate = (showVat && tr.querySelector('.item-tax')) ? (parseFloat(tr.querySelector('.item-tax').value) || 0) : 0;
-      const rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      let rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      if (!isFinite(rowDiscount) || rowDiscount < 0 || rowDiscount > 100) rowDiscount = 0;
       let totalHT = qty * price;
       if (rowDiscount > 0) {
         totalHT = Math.max(0, totalHT - (totalHT * (rowDiscount / 100)));
@@ -10341,7 +10394,8 @@ window.KivoApp = {
       const unit = (tr.querySelector('.item-unit')?.value || '').trim();
       const price = parseFloat(tr.querySelector('.item-price')?.value) || 0;
       const taxRate = (showVat && tr.querySelector('.item-tax')) ? (parseFloat(tr.querySelector('.item-tax').value) || 0) : 0;
-      const rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      let rowDiscount = parseFloat(tr.querySelector('.item-discount')?.value) || 0;
+      if (!isFinite(rowDiscount) || rowDiscount < 0 || rowDiscount > 100) rowDiscount = 0;
 
       let totalHT = qty * price;
       if (rowDiscount > 0) {

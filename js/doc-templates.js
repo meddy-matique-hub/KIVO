@@ -224,11 +224,16 @@ window.KivoTemplates = {
       const qty = Number(it.quantity || it.qty) || 1;
       const price = Number(it.price || it.unit_price) || 0;
       const taxRate = Number(it.taxRate || it.tax_rate) || 0;
-      const discount = Number(it.discount) || 0;
+      const rawDiscount = Number(it.discount) || 0;
+      const invalidDiscount = !isFinite(rawDiscount) || rawDiscount > 100 || rawDiscount < 0;
+      const discount = invalidDiscount ? 0 : rawDiscount;
       let lineHT = Number(it.totalHT);
-      if (isNaN(lineHT)) {
+      if (isNaN(lineHT) || (invalidDiscount && !(lineHT > 0) && qty * price > 0)) {
         lineHT = qty * price;
         if (discount > 0) lineHT = Math.max(0, lineHT - (lineHT * (discount / 100)));
+      } else if (invalidDiscount && qty * price > 0) {
+        // Remise invalide neutralisée : on repart du prix réel de la ligne
+        lineHT = qty * price;
       }
       const lineTax = lineHT * (taxRate / 100);
       const descText = clean(it.name || it.description) || '';
@@ -608,7 +613,8 @@ window.KivoTemplates = {
 
     return list.map((it, i) => {
       const unitStr = it.unit ? `\u00a0<span style="font-size:11.5px;color:${mutedCol};">${it.unit}</span>` : '';
-      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:11.5px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const discNum = Number(it.discount);
+      const discStr = (it.discount && isFinite(discNum) && discNum > 0 && discNum <= 100) ? `<div style="font-size:11.5px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
       const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
       const descHtml = this.cleanDesc(it.name || it.description || '');
       const bg = i % 2 === 0 ? evenBg : oddBg;
@@ -965,7 +971,8 @@ window.KivoTemplates = {
     }
     return filtered.map((it, i) => {
       const unitStr = it.unit ? `\u00a0<span style="font-size:12px;color:${isDark ? '#94A3B8' : '#64748B'};">${it.unit}</span>` : '';
-      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:12px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const discNum = Number(it.discount);
+      const discStr = (it.discount && isFinite(discNum) && discNum > 0 && discNum <= 100) ? `<div style="font-size:12px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
       const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
       const rawDesc = it.name || it.description || '';
       const descHtml = this.cleanDesc(rawDesc);

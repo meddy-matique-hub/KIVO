@@ -214,29 +214,48 @@ if (window.KivoDb) {
       const lines = Array.isArray(rawLines) ? rawLines : [];
 
       // Filet de sécurité : si le total/sous-total/TVA arrive à 0 alors que les
-      // lignes contiennent des montants, on le recalcule avant l'enregistrement.
-      // Le document ne doit jamais être stocké avec 0 alors qu'il contient de l'argent.
+      // lignes contiennent des montants, ou si une remise de ligne est invalide
+      // (> 100 % ou négative), on normalise avant l'enregistrement. Le document
+      // ne doit jamais être stocké avec 0 alors qu'il contient de l'argent.
       const _num = (v, fallback) => {
         if (v === null || v === undefined || v === '') return fallback;
         const n = typeof v === 'number' ? v : Number(String(v).replace(/\u00A0/g, '').replace(/\s/g, '').replace(',', '.'));
         return isFinite(n) ? n : fallback;
       };
+      let _hasLineMoney = false;
+      const sanitizedLines = lines.map(it => {
+        if (!it || typeof it !== 'object') return it;
+        const hasDisc = it.discount !== undefined && it.discount !== null && it.discount !== '';
+        const rawDisc = hasDisc ? Number(it.discount) : 0;
+        const invalidDisc = hasDisc && (!isFinite(rawDisc) || rawDisc < 0 || rawDisc > 100);
+        if (!invalidDisc) return it;
+        const qty = _num(it.quantity !== undefined ? it.quantity : it.qty, 1);
+        const price = _num(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : it.unit_price), 0);
+        const lineTaxRate = _num(it.taxRate !== undefined ? it.taxRate : it.tax_rate, 0);
+        const ht = qty * price;
+        return Object.assign({}, it, {
+          discount: 0,
+          totalHT: ht,
+          total: ht + (lineTaxRate > 0 ? ht * (lineTaxRate / 100) : 0)
+        });
+      });
       let _lineSubtotal = 0;
       let _lineTax = 0;
-      let _hasLineMoney = false;
-      lines.forEach(it => {
+      sanitizedLines.forEach(it => {
         if (!it || typeof it !== 'object') return;
         const qty = _num(it.quantity !== undefined ? it.quantity : (it.qty !== undefined ? it.qty : 1), 1);
         const price = _num(it.price !== undefined ? it.price : (it.unitPrice !== undefined ? it.unitPrice : it.unit_price), 0);
+        const rawDisc = _num(it.discount, 0);
+        const discountValid = rawDisc >= 0 && rawDisc <= 100;
+        const rowDiscount = discountValid ? rawDisc : 0;
         let ht = qty * price;
-        if (ht === 0) {
+        if (price <= 0 && ht <= 0) {
           const lineTotal = _num(it.total, 0);
           if (lineTotal > 0) ht = lineTotal;
         }
-        const rowDiscount = _num(it.discount, 0);
         if (rowDiscount > 0 && price > 0) ht = Math.max(0, ht - (ht * (rowDiscount / 100)));
         const storedHT = _num(it.totalHT !== undefined ? it.totalHT : it.total_ht, 0);
-        if (storedHT > 0 && price > 0) ht = storedHT;
+        if (discountValid && storedHT > 0 && price > 0) ht = storedHT;
         const rate = _num(it.taxRate !== undefined ? it.taxRate : it.tax_rate, 0);
         const lineTax = rate > 0 ? ht * (rate / 100) : 0;
         if (ht > 0) _hasLineMoney = true;
@@ -282,7 +301,7 @@ if (window.KivoDb) {
       const existingMeta = (doc.items && typeof doc.items === 'object' && !Array.isArray(doc.items)) ? doc.items : {};
 
       const itemsPayload = {
-        lines: lines,
+        lines: sanitizedLines,
         issueDate: resolvedIssueDate,
         dueDate: resolvedDueDate || '',
         currency: resolvedCurrency,
