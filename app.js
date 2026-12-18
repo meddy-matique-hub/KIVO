@@ -4085,12 +4085,15 @@ window.KivoApp = {
             docDate = doc.createdAt ? new Date(doc.createdAt).toLocaleDateString('fr-FR') : 'N/A';
           }
 
+          const showEmitter = !this.isTeamMember();
           const clientDisplayName = doc.clientName || 'Client';
-          const emitterName = doc.createdByName || '';
-          const emitterEmail = doc.createdByEmail || '';
-          const emitterLabel = emitterName && emitterEmail
-            ? `${escapeHtml(emitterName)} (${escapeHtml(emitterEmail)})`
-            : escapeHtml(emitterName || emitterEmail || '');
+          const emitterName = showEmitter ? (doc.createdByName || '') : '';
+          const emitterEmail = showEmitter ? (doc.createdByEmail || '') : '';
+          const emitterLabel = (showEmitter && (emitterName || emitterEmail))
+            ? (emitterName && emitterEmail
+              ? `${escapeHtml(emitterName)} (${escapeHtml(emitterEmail)})`
+              : escapeHtml(emitterName || emitterEmail || ''))
+            : '';
           return `
             <tr onclick="KivoApp.viewPublicDoc('${doc.id}')" style="cursor: pointer;" title="${_t('btn_edit')} ${doc.number}">
               <td><strong style="color: var(--primary); font-weight: 600;">${doc.number}</strong></td>
@@ -4437,13 +4440,14 @@ window.KivoApp = {
     const safeClientName = (typeof escapeHtml === 'function') ? escapeHtml(rawClientName) : rawClientName;
     const safeClientType = doc.clientType ? ((typeof escapeHtml === 'function') ? escapeHtml(doc.clientType) : doc.clientType) : '';
 
-    const rawEmitterName = doc.createdByName || '';
-    const rawEmitterEmail = doc.createdByEmail || '';
+    const isOwnerViewer = !this.isTeamMember();
+    const rawEmitterName = isOwnerViewer ? (doc.createdByName || '') : '';
+    const rawEmitterEmail = isOwnerViewer ? (doc.createdByEmail || '') : '';
     const safeEmitterName = (typeof escapeHtml === 'function') ? escapeHtml(rawEmitterName) : rawEmitterName;
     const safeEmitterEmail = (typeof escapeHtml === 'function') ? escapeHtml(rawEmitterEmail) : rawEmitterEmail;
     const emitterTitle = [rawEmitterName, rawEmitterEmail].filter(Boolean).join(' — ');
     const safeEmitterTitle = (typeof escapeHtml === 'function') ? escapeHtml(emitterTitle) : emitterTitle;
-    const emitterCellHtml = (safeEmitterName || safeEmitterEmail)
+    const emitterCellHtml = (isOwnerViewer && (safeEmitterName || safeEmitterEmail))
       ? `<div style="font-weight: 600; font-size: 0.82rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterEmail}</div>` : ''}`
       : `<span style="font-size: 0.78rem; color: var(--text-muted);">—</span>`;
 
@@ -4459,9 +4463,9 @@ window.KivoApp = {
         <td class="col-doc-client" title="${safeClientName}">
           <div class="client-name-cell" title="${safeClientName}">${safeClientName}</div>
           ${safeClientType ? `<span style="font-size: 0.72rem; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeClientName}">${safeClientType}</span>` : ''}
-          ${(safeEmitterName || safeEmitterEmail) ? `<span class="mobile-only-emitter" style="display: none; font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeEmitterTitle}">Émis par : ${safeEmitterName || safeEmitterEmail}${safeEmitterEmail && safeEmitterName ? ` (${safeEmitterEmail})` : ''}</span>` : ''}
+          ${(isOwnerViewer && (safeEmitterName || safeEmitterEmail)) ? `<span class="mobile-only-emitter" style="display: none; font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeEmitterTitle}">Émis par : ${safeEmitterName || safeEmitterEmail}${safeEmitterEmail && safeEmitterName ? ` (${safeEmitterEmail})` : ''}</span>` : ''}
         </td>
-        <td class="col-doc-emitter" title="${safeEmitterTitle}">${emitterCellHtml}</td>
+        ${isOwnerViewer ? `<td class="col-doc-emitter" title="${safeEmitterTitle}">${emitterCellHtml}</td>` : ''}
         <td class="col-doc-type">${typeBadgeHtml}</td>
         <td class="col-doc-issue-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.issueDate || '-'}</td>
         <td class="col-doc-due-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.dueDate || '-'}</td>
@@ -4635,14 +4639,19 @@ window.KivoApp = {
       }
     }
 
+    const isOwnerViewer = !this.isTeamMember();
+    document.querySelectorAll('#view-documents .col-th-emitter').forEach(th => {
+      th.style.display = isOwnerViewer ? '' : 'none';
+    });
+
     if (searchQuery && searchQuery.trim() !== '') {
       const q = searchQuery.toLowerCase().trim();
       docs = docs.filter(d => 
         d && (
           (d.number || '').toLowerCase().includes(q) ||
           (d.clientName || '').toLowerCase().includes(q) ||
-          (d.createdByName || '').toLowerCase().includes(q) ||
-          (d.createdByEmail || '').toLowerCase().includes(q)
+          (isOwnerViewer && (d.createdByName || '').toLowerCase().includes(q)) ||
+          (isOwnerViewer && (d.createdByEmail || '').toLowerCase().includes(q))
         )
       );
     }
@@ -5829,6 +5838,23 @@ window.KivoApp = {
   /**
    * Updates Live Paper Invoice Preview in Real-Time
    */
+  _renderA4PageGuides: function (containerEl, unscaledHeight, scale) {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('.kivo-a4-page-guide').forEach(node => node.remove());
+    const pageH = 1123;
+    if (!unscaledHeight || unscaledHeight <= pageH + 16) return;
+    const totalPages = Math.max(1, Math.ceil(unscaledHeight / pageH));
+    for (let p = 1; p < totalPages; p++) {
+      const guide = document.createElement('div');
+      guide.className = 'kivo-a4-page-guide no-print';
+      guide.style.top = Math.round(p * pageH * scale) + 'px';
+      const label = document.createElement('span');
+      label.textContent = `Page ${p + 1} / ${totalPages}`;
+      guide.appendChild(label);
+      containerEl.appendChild(guide);
+    }
+  },
+
   _resizeLivePreviewSheet: function (previewContainer) {
     const el = previewContainer || document.getElementById('live-paper-preview-container');
     if (!el) return;
@@ -5836,7 +5862,13 @@ window.KivoApp = {
     const availW = (stackWrap && stackWrap.clientWidth) || el.clientWidth || window.innerWidth;
     if (!availW || availW <= 0) return;
 
-    const sheetEl = el.firstElementChild;
+    const sheetEl = Array.from(el.children || []).find(ch => !ch.classList.contains('kivo-a4-page-guide')) || null;
+    if (sheetEl) {
+      sheetEl.style.height = 'auto';
+      sheetEl.style.minHeight = '1123px';
+      sheetEl.style.maxHeight = 'none';
+      sheetEl.style.overflow = 'visible';
+    }
     const sheetH = sheetEl ? Math.max(1123, sheetEl.scrollHeight || 1123) : 1123;
     const targetW = Math.max(240, availW - 8);
     const scale = targetW >= 794 ? 1 : Math.max(0.3, targetW / 794);
@@ -5850,23 +5882,41 @@ window.KivoApp = {
       stackWrap.style.setProperty('--paper-w', scaledW + 'px');
       stackWrap.style.setProperty('--paper-h', scaledH + 'px');
     }
+    this._renderA4PageGuides(el, sheetH, scale);
   },
 
   /**
-   * Ajuste l'aperçu public (vraie feuille A4 794×1123) à la largeur disponible.
+   * Ajuste l'aperçu public (vraie feuille A4 794×1123+, multi-pages) à la largeur disponible.
    */
   _fitPublicPaper: function () {
     const scaler = document.getElementById('pub-a4-scaler');
     const area = document.getElementById('public-doc-printable-area');
     if (!scaler || !area) return;
     const parent = scaler.parentElement;
-    if (!parent) return;
+    if (!parent || parent.clientWidth <= 0) return;
     const cs = window.getComputedStyle(parent);
     const padL = parseFloat(cs.paddingLeft) || 0;
     const padR = parseFloat(cs.paddingRight) || 0;
     const available = Math.max(240, (parent.clientWidth || 0) - padL - padR);
     const scale = Math.max(0.25, Math.min(1, available / 794));
+
+    const sheetEl = area.firstElementChild;
+    if (sheetEl) {
+      sheetEl.style.height = 'auto';
+      sheetEl.style.minHeight = '1123px';
+      sheetEl.style.maxHeight = 'none';
+      sheetEl.style.overflow = 'visible';
+    }
+    const sheetH = Math.max(
+      1123,
+      (sheetEl && sheetEl.scrollHeight) || 0,
+      area.scrollHeight || 0
+    );
+
     scaler.style.setProperty('--pub-scale', scale.toFixed(4));
+    scaler.style.setProperty('--pub-h', sheetH + 'px');
+    area.style.height = sheetH + 'px';
+    this._renderA4PageGuides(scaler, sheetH, scale);
   },
 
   updateLiveInvoicePreview: function () {
@@ -6482,6 +6532,16 @@ window.KivoApp = {
   triggerBuilderAutoSave: function () {
     if (this.activeView !== 'document-builder' || this._isDraftFinalizing) return;
 
+    const indicator = document.getElementById('builder-draft-indicator');
+    if (!this.canUse('autosave')) {
+      if (this._draftTimer) {
+        clearTimeout(this._draftTimer);
+        this._draftTimer = null;
+      }
+      if (indicator) indicator.style.display = 'none';
+      return;
+    }
+
     // Critère : un client sélectionné/saisi OU au moins un article avec désignation
     const clientSelect = document.getElementById('builder-doc-client-select');
     const clientId = clientSelect ? clientSelect.value : '';
@@ -6494,7 +6554,6 @@ window.KivoApp = {
     });
 
     const isEligible = Boolean(clientId || customClientName || hasNamedItem);
-    const indicator = document.getElementById('builder-draft-indicator');
     const dot = document.getElementById('builder-draft-dot');
     const text = document.getElementById('builder-draft-text');
 
@@ -6516,7 +6575,7 @@ window.KivoApp = {
   },
 
   executeBuilderDraftSave: async function (isSync = false) {
-    if (this.activeView !== 'document-builder' || this._isDraftFinalizing) return;
+    if (this.activeView !== 'document-builder' || this._isDraftFinalizing || !this.canUse('autosave')) return;
 
     const getVal = id => (document.getElementById(id) ? document.getElementById(id).value : '');
     const docId = getVal('builder-doc-id') || this._currentDraftDocId || ('draft_' + Date.now());
@@ -6682,38 +6741,55 @@ window.KivoApp = {
       console.warn('[KivoApp] Failed to save local draft:', e);
     }
 
-    // 2. Sauvegarde Supabase en arrière-plan (RÈGLE B2 : UNIQUEMENT SI UN NOM DE CLIENT EST RENSEIGNÉ)
-    // Ne jamais écraser en arrière-plan un document déjà finalisé (sent/paid/overdue) et toujours inclure templateId + couleurs + métadonnées.
+    // 2. Sauvegarde dans la liste des documents & Supabase en arrière-plan
+    // Dès qu'un client ou au moins une ligne de produit existe (ex: devis/facture multi-pages)
+    // Ne jamais écraser un document déjà finalisé (sent/paid/overdue) et toujours conserver templateId + couleurs + métadonnées.
     const isFinalizedExisting = !!(existingDoc && existingDoc.status && !['draft', 'brouillon'].includes(String(existingDoc.status).toLowerCase().trim()));
     const hasValidClientName = !!(draftData.clientName && draftData.clientName.trim() !== '' && draftData.clientName !== 'Client sans nom');
-    if (!isFinalizedExisting && !this._builderLocked && window.KivoDb && this.supabaseConnected && window.KivoAuth?.user && hasValidClientName) {
+    const hasAnyContent = hasValidClientName || items.length > 0;
+    if (!isFinalizedExisting && hasAnyContent) {
+      const actor = this.getCurrentActorInfo();
+      if (!this._cloudDraftId) {
+        this._cloudDraftId = (docId && !docId.startsWith('draft_')) ? docId : this.generateUUID();
+      }
+      const cloudDocId = this._cloudDraftId;
+      draftData.cloudId = cloudDocId;
+
+      const fullDraftRecord = Object.assign({}, draftData, {
+        id: cloudDocId,
+        clientId: (clientId && clientId !== 'cli_anon') ? clientId : null,
+        currency: draftData.currency || (this.state.business && this.state.business.currency) || 'FCFA',
+        templateId: draftData.visualTemplate || 'minimalist',
+        terms: draftData.terms || '',
+        conditions: draftData.terms || '',
+        createdByName: (existingDoc && existingDoc.createdByName) || actor.name,
+        createdByEmail: (existingDoc && existingDoc.createdByEmail) || actor.email,
+        createdByUserId: (existingDoc && existingDoc.createdByUserId) || actor.userId,
+        createdByRole: (existingDoc && existingDoc.createdByRole) || actor.role,
+        updatedByName: actor.name,
+        updatedByEmail: actor.email,
+        updatedAt: new Date().toISOString()
+      });
+
+      if (!Array.isArray(this.state.documents)) this.state.documents = [];
+      const docIdx = this.state.documents.findIndex(d => d && (d.id === cloudDocId || d.id === docId));
+      if (docIdx !== -1) {
+        this.state.documents[docIdx] = Object.assign({}, this.state.documents[docIdx], fullDraftRecord);
+      } else {
+        this.state.documents.unshift(fullDraftRecord);
+      }
       try {
-        if (!this._cloudDraftId) {
-          this._cloudDraftId = (docId && !docId.startsWith('draft_')) ? docId : this.generateUUID();
+        localStorage.setItem(this.getDraftStorageKey(), JSON.stringify(draftData));
+        this.saveState();
+      } catch (_) {}
+
+      if (!this._builderLocked && window.KivoDb && this.supabaseConnected && window.KivoAuth?.user) {
+        try {
+          const draftPush = window.KivoDb.saveDocument(fullDraftRecord).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
+          this._pendingDraftCloudPush = { docId: cloudDocId, promise: draftPush };
+        } catch (e) {
+          console.warn('[KivoApp] Supabase draft auto-save error:', e);
         }
-        const cloudDocId = this._cloudDraftId;
-        draftData.cloudId = cloudDocId;
-        const actor = this.getCurrentActorInfo();
-        // Payload complet : lignes, modèle, couleurs, libellés et options — le
-        // brouillon cloud ne doit jamais écraser ces informations par des défauts.
-        const cloudPayload = Object.assign({}, draftData, {
-          id: cloudDocId,
-          clientId: (clientId && clientId !== 'cli_anon') ? clientId : null,
-          currency: draftData.currency || (this.state.business && this.state.business.currency) || 'FCFA',
-          templateId: draftData.visualTemplate || 'minimalist',
-          terms: draftData.terms || '',
-          conditions: draftData.terms || '',
-          createdByName: (existingDoc && existingDoc.createdByName) || actor.name,
-          createdByEmail: (existingDoc && existingDoc.createdByEmail) || actor.email,
-          createdByUserId: (existingDoc && existingDoc.createdByUserId) || actor.userId,
-          createdByRole: (existingDoc && existingDoc.createdByRole) || actor.role,
-          updatedByName: actor.name,
-          updatedByEmail: actor.email
-        });
-        const draftPush = window.KivoDb.saveDocument(cloudPayload).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
-        this._pendingDraftCloudPush = { docId: cloudDocId, promise: draftPush };
-      } catch (e) {
-        console.warn('[KivoApp] Supabase draft auto-save error:', e);
       }
     }
 
@@ -6733,7 +6809,7 @@ window.KivoApp = {
     const banner = document.getElementById('builder-draft-resume-banner');
     if (!banner) return;
 
-    if (isExistingDoc) {
+    if (isExistingDoc || !this.canUse('autosave')) {
       banner.style.display = 'none';
       return;
     }
@@ -6780,25 +6856,46 @@ window.KivoApp = {
       const draft = JSON.parse(raw);
 
       const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
-      setVal('builder-doc-id', draft.id || '');
+      setVal('builder-doc-id', draft.cloudId || draft.id || '');
       setVal('builder-doc-type', draft.type || 'invoice');
       setVal('builder-doc-number', draft.number || '');
       setVal('builder-doc-currency', draft.currency || 'FCFA');
       setVal('builder-visual-template', draft.visualTemplate || 'minimalist');
+      setVal('builder-doc-title-text', draft.docTitleText || '');
+      setVal('builder-doc-subject', draft.subject || '');
       setVal('builder-issue-date', draft.issueDate || '');
       setVal('builder-due-date', draft.dueDate || '');
+      setVal('builder-discount-value', draft.discountVal !== undefined ? draft.discountVal : '');
+      setVal('builder-discount-type', draft.discountType || 'percent');
+      setVal('builder-deposit-amount', draft.depositAmount !== undefined ? draft.depositAmount : '');
       setVal('builder-notes', draft.notes || '');
       setVal('builder-terms', draft.terms || '');
       setVal('builder-payment-method', draft.paymentMethod || '');
       setVal('builder-payment-details', draft.paymentDetails || '');
       setVal('builder-thankyou', draft.thankYouText || 'Merci pour votre confiance !');
       setVal('builder-legal-notices', draft.legalNoticesText || '');
+      setVal('builder-logo-size', draft.logoSize || 70);
+      setVal('builder-logo-position', draft.logoPosition || 'right');
+      if (draft.issuerName !== undefined) setVal('builder-biz-name', draft.issuerName);
+      if (draft.issuerAddress !== undefined) setVal('builder-biz-address', draft.issuerAddress);
+      if (draft.issuerPhone !== undefined) setVal('builder-biz-phone', draft.issuerPhone);
+      if (draft.issuerEmail !== undefined) setVal('builder-biz-email', draft.issuerEmail);
+      if (draft.issuerLegal !== undefined) setVal('builder-biz-legal', draft.issuerLegal);
 
       // Restaurer les toggles
-      const setCheck = (id, val) => { const el = document.getElementById(id); if (el) el.checked = (val !== false); };
-      setCheck('builder-toggle-notes', draft.toggleNotes);
-      setCheck('builder-toggle-thankyou', draft.toggleThankyou);
-      setCheck('builder-toggle-legal', draft.toggleLegal);
+      const setCheck = (id, val, fallback = true) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = (val === undefined ? fallback : val !== false);
+      };
+      setCheck('builder-toggle-subject', draft.showSubject, true);
+      setCheck('builder-toggle-logo', draft.showLogo, true);
+      setCheck('builder-toggle-vat', draft.showVat, true);
+      setCheck('builder-toggle-discount', draft.showDiscount, false);
+      setCheck('builder-toggle-deposit', draft.showDeposit, false);
+      setCheck('builder-toggle-payment-methods', draft.showPaymentMethods, true);
+      setCheck('builder-toggle-notes', draft.toggleNotes, true);
+      setCheck('builder-toggle-thankyou', draft.toggleThankyou, true);
+      setCheck('builder-toggle-legal', draft.toggleLegal, true);
 
       // Client
       const clientSelect = document.getElementById('builder-doc-client-select');
@@ -6809,6 +6906,7 @@ window.KivoApp = {
       setVal('builder-client-email', draft.clientEmail || '');
       setVal('builder-client-phone', draft.clientPhone || '');
       setVal('builder-client-address', draft.clientAddress || '');
+      setVal('builder-client-taxid', draft.clientTaxId || '');
 
       // Articles
       const tbody = document.getElementById('builder-items-tbody');
@@ -6827,7 +6925,8 @@ window.KivoApp = {
         this.renderBuilderPaymentMethodsSelection(draft.selectedPaymentMethods, draft.paymentConfig);
       }
 
-      this._currentDraftDocId = draft.id;
+      this._currentDraftDocId = draft.cloudId || draft.id;
+      this._cloudDraftId = draft.cloudId || ((draft.id && !String(draft.id).startsWith('draft_')) ? draft.id : null);
       const banner = document.getElementById('builder-draft-resume-banner');
       if (banner) banner.style.display = 'none';
 
@@ -6843,6 +6942,12 @@ window.KivoApp = {
         const sText   = document.getElementById('builder-color-secondary-text');
         if (sPicker) sPicker.value = draft.secondaryColor;
         if (sText)   sText.value   = draft.secondaryColor;
+      }
+      if (draft.bgColor) {
+        const bPicker = document.getElementById('builder-color-bg');
+        const bText   = document.getElementById('builder-color-bg-text');
+        if (bPicker) bPicker.value = draft.bgColor;
+        if (bText)   bText.value   = draft.bgColor;
       }
 
       // Restaurer logo
@@ -6866,15 +6971,35 @@ window.KivoApp = {
   },
 
   discardBuilderDraft: function () {
+    // Seul le propriétaire peut supprimer définitivement un brouillon d'équipe ;
+    // un collaborateur peut uniquement masquer sa reprise locale sur l'appareil.
+    const draftIdToClean = this._cloudDraftId || this._currentDraftDocId;
     try {
       localStorage.removeItem(this.getDraftStorageKey());
     } catch (e) {}
     this._currentDraftDocId = null;
+    this._cloudDraftId = null;
     this._pendingDraftCloudPush = null;
     const banner = document.getElementById('builder-draft-resume-banner');
     if (banner) banner.style.display = 'none';
     const indicator = document.getElementById('builder-draft-indicator');
     if (indicator) indicator.style.display = 'none';
+
+    if (this.isTeamMember()) {
+      this.showToast("Brouillon local masqué. Seul le propriétaire peut supprimer le brouillon dans Facturations.", 'info');
+      return;
+    }
+
+    if (draftIdToClean) {
+      const targetDraft = (this.state.documents || []).find(d => d && d.id === draftIdToClean && ['draft', 'brouillon'].includes(String(d.status || '').toLowerCase().trim()));
+      if (targetDraft) {
+        this.state.documents = (this.state.documents || []).filter(d => d.id !== draftIdToClean);
+        this.saveState();
+        if (window.KivoDb && this.supabaseConnected) {
+          window.KivoDb.deleteDocument(draftIdToClean).catch(e => console.warn('[KivoApp] discard cloud draft error:', e));
+        }
+      }
+    }
     this.showToast(this._t('toast_draft_deleted'), 'info');
   },
 
@@ -7946,6 +8071,7 @@ window.KivoApp = {
         const resolvedPubTpl = (pubMeta.templateId && pubMeta.templateId !== 'classic') ? pubMeta.templateId : 'minimalist';
         doc = Object.assign({}, pubMeta, {
           id: cloudDoc.id,
+          userId: cloudDoc.user_id || '',
           number: cloudDoc.number,
           type: cloudDoc.type,
           status: cloudDoc.status,
@@ -8023,11 +8149,14 @@ window.KivoApp = {
     this._currentPublicBiz = biz;
 
     const isAuth = !!(window.KivoAuth && window.KivoAuth.user);
+    const scopeId = (window.KivoDb && typeof window.KivoDb.dataScopeId === 'function') ? window.KivoDb.dataScopeId() : null;
+    const isWorkspaceDoc = !!(this.state && Array.isArray(this.state.documents) && this.state.documents.some(d => d && String(d.id) === String(doc.id)));
+    const isOwnerDoc = isAuth && (isWorkspaceDoc || (!!doc.userId && !!scopeId && String(doc.userId) === String(scopeId)));
 
-    // Toggle back button visibility (only for authenticated users)
+    // Toggle back button visibility (only for authenticated workspace users)
     const pubBackBtn = document.getElementById('pub-back-btn');
     if (pubBackBtn) {
-      pubBackBtn.style.display = isAuth ? 'inline-flex' : 'none';
+      pubBackBtn.style.display = isOwnerDoc ? 'inline-flex' : 'none';
     }
 
     // Marketing CTA (propose creating an account at bottom of public invoice — only for anonymous visitors)
@@ -8036,29 +8165,12 @@ window.KivoApp = {
       marketingCta.style.display = isAuth ? 'none' : 'block';
     }
 
-    // Bandeau interne d'identification de l'émetteur (jamais affiché aux clients anonymes ni imprimé dans le PDF)
+    // L'émetteur n'est jamais affiché sur la facture ou pour les clients/collaborateurs ;
+    // seul le propriétaire voit l'émetteur dans son tableau de bord et Facturations.
     const emitterBanner = document.getElementById('pub-emitter-banner');
     if (emitterBanner) {
-      const emName = doc.createdByName || '';
-      const emEmail = doc.createdByEmail || '';
-      if (isAuth && (emName || emEmail)) {
-        const emRoleRaw = String(doc.createdByRole || '').toLowerCase();
-        const emRoleLabel = emRoleRaw === 'owner'
-          ? 'Propriétaire'
-          : (emRoleRaw === 'directeur' ? 'Directeur' : (emRoleRaw ? 'Collaborateur' : ''));
-        emitterBanner.innerHTML = `
-          <div style="display:inline-flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            <strong style="color:var(--text-primary,#0F172A);">Émis par :</strong>
-            <span style="font-weight:700;color:#4F46E5;">${escapeHtml(emName || emEmail)}</span>
-            ${emEmail && emName ? `<span style="color:var(--text-muted,#64748B);">(${escapeHtml(emEmail)})</span>` : ''}
-            ${emRoleLabel ? `<span style="font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#EEF2FF;color:#4338CA;">${escapeHtml(emRoleLabel)}</span>` : ''}
-          </div>
-        `;
-        emitterBanner.style.display = 'flex';
-      } else {
-        emitterBanner.style.display = 'none';
-        emitterBanner.innerHTML = '';
-      }
+      emitterBanner.style.display = 'none';
+      emitterBanner.innerHTML = '';
     }
 
     // ── Simple flèche "←" claire et grande positionnée à gauche du logo KIVO → liste des documents
@@ -8081,13 +8193,13 @@ window.KivoApp = {
 
     if (topActions) {
       topActions.innerHTML = `
-        ${(isAuth && doc.type === 'invoice' && !isDocPaid && doc.status !== 'refunded') ? `
+        ${(isOwnerDoc && doc.type === 'invoice' && !isDocPaid && doc.status !== 'refunded') ? `
           <button class="btn btn-success btn-sm" onclick="KivoApp.markInvoiceAsPaid('${doc.id}')" style="display: inline-flex; align-items: center; gap: 5px; font-weight: 600;" title="Marquer comme payée">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             <span>Marquer payée</span>
           </button>
         ` : ''}
-        ${isAuth ? `
+        ${isOwnerDoc ? `
           <button class="btn btn-secondary btn-sm" onclick="KivoApp.editDocument('${doc.id}')" style="display: inline-flex; align-items: center; gap: 5px;" title="Modifier le document">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             <span>Modifier</span>
@@ -8102,9 +8214,9 @@ window.KivoApp = {
 
     const currencyStr = doc.currency || biz.currency || 'FCFA';
 
-    // Increment document view count asynchronously in the cloud
+    // Increment document view count asynchronously in the cloud (uniquement pour les visiteurs/clients externes)
     // NOTE: Supabase v2 builders are NOT Promises until awaited — must use async IIFE, no .catch() on builder
-    if (this.supabaseConnected && (!window.KivoAuth || !window.KivoAuth.user || window.KivoAuth.user.id !== doc.userId)) {
+    if (this.supabaseConnected && !isOwnerDoc) {
       const newViews = (doc.viewsCount || 0) + 1;
       const newStatus = doc.status === 'sent' ? 'viewed' : doc.status;
       
@@ -8135,8 +8247,30 @@ window.KivoApp = {
     if (pubArea && renderedHtml) {
       pubArea.innerHTML = renderedHtml;
       pubArea.style.padding = '0';
-      pubArea.style.overflow = 'hidden';
+      pubArea.style.overflowX = 'hidden';
+      pubArea.style.overflowY = 'visible';
+      pubArea.style.height = 'auto';
       pubArea.style.background = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
+      pubArea.querySelectorAll('img').forEach(img => {
+        if (!img.complete) {
+          img.addEventListener('load', () => this._fitPublicPaper(), { once: true });
+        }
+      });
+      requestAnimationFrame(() => this._fitPublicPaper());
+      setTimeout(() => this._fitPublicPaper(), 140);
+    }
+
+    const pubBarLabel = document.getElementById('pub-bar-label');
+    if (pubBarLabel) {
+      if (doc.type === 'quote') {
+        pubBarLabel.textContent = 'Montant du devis';
+      } else if (isDocPaid) {
+        pubBarLabel.textContent = 'Montant payé';
+      } else if (rawPubStatus === 'refunded') {
+        pubBarLabel.textContent = 'Montant remboursé';
+      } else {
+        pubBarLabel.textContent = 'Montant à régler';
+      }
     }
 
     const pubBarTotal = document.getElementById('pub-bar-total');
@@ -8145,21 +8279,10 @@ window.KivoApp = {
     }
 
     const btnContainer = document.getElementById('pub-bar-buttons-container');
-    
-    if (doc.type === 'quote' && (doc.status === 'sent' || doc.status === 'viewed')) {
+
+    if (isOwnerDoc) {
       btnContainer.innerHTML = `
-        <button class="btn btn-success" onclick="KivoApp.clientAcceptQuote('${doc.id}')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="display:inline-block; vertical-align:middle; margin-right:5px;"><polyline points="20 6 9 17 4 12"/></svg>
-          Accepter le devis
-        </button>
-        <button class="btn btn-secondary" onclick="KivoApp.downloadPdf('${doc.id}')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:5px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Télécharger PDF
-        </button>
-      `;
-    } else if (doc.type === 'invoice' && !isDocPaid && doc.status !== 'refunded') {
-      btnContainer.innerHTML = `
-        ${isAuth ? `
+        ${(doc.type === 'invoice' && !isDocPaid && doc.status !== 'refunded') ? `
           <button class="btn btn-success" onclick="KivoApp.markInvoiceAsPaid('${doc.id}')" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             Marquer comme payée
@@ -8187,10 +8310,6 @@ window.KivoApp = {
         <button class="btn btn-secondary" onclick="KivoApp.printPdf()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:5px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Imprimer
-        </button>
-        <button class="btn btn-whatsapp" onclick="KivoApp.shareOnWhatsApp('${doc.id}')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display:inline-block; vertical-align:middle; margin-right:5px;"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          WhatsApp
         </button>
       `;
     }
@@ -16115,6 +16234,9 @@ window.KivoApp = {
       html, body {
         margin: 0 !important;
         padding: 0 !important;
+        height: auto !important;
+        min-height: 1123px !important;
+        overflow: visible !important;
         background: ${bgColor} !important;
         color: ${bgColor === '#181A20' ? '#F1F5F9' : '#0F172A'};
         font-family: Inter, sans-serif;
@@ -16125,11 +16247,30 @@ window.KivoApp = {
         width: 794px !important;
         min-width: 794px !important;
       }
+      .kivo-invoice-sheet {
+        width: 794px !important;
+        min-width: 794px !important;
+        max-width: 794px !important;
+        height: auto !important;
+        min-height: 1123px !important;
+        max-height: none !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+      }
+      .kivo-a4-page-guide, .no-print {
+        display: none !important;
+      }
       @page {
         size: A4 portrait;
         margin: 0;
       }
-      tr {
+      table {
+        page-break-inside: auto !important;
+      }
+      thead {
+        display: table-header-group !important;
+      }
+      tr, tfoot {
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
@@ -16139,6 +16280,10 @@ window.KivoApp = {
     iframeDoc.body.innerHTML = renderedHtml;
     if (iframeDoc.body.firstElementChild) {
       iframeDoc.body.firstElementChild.style.width = '794px';
+      iframeDoc.body.firstElementChild.style.height = 'auto';
+      iframeDoc.body.firstElementChild.style.minHeight = '1123px';
+      iframeDoc.body.firstElementChild.style.maxHeight = 'none';
+      iframeDoc.body.firstElementChild.style.overflow = 'visible';
       iframeDoc.body.firstElementChild.style.boxSizing = 'border-box';
     }
 
@@ -16159,10 +16304,17 @@ window.KivoApp = {
     });
     await Promise.race([Promise.all(imgPromises), new Promise(r => setTimeout(r, 2000))]);
 
-    // Délai pour s'assurer que le rendu CSS et le layout sont calculés
+    // Délai pour s'assurer que le rendu CSS et le layout multi-pages sont calculés
     await new Promise(r => setTimeout(r, 100));
 
-    return { iframe, iframeDoc, bgColor };
+    const fullHeight = Math.max(
+      1123,
+      iframeDoc.body.scrollHeight || 0,
+      (iframeDoc.body.firstElementChild && iframeDoc.body.firstElementChild.scrollHeight) || 0
+    );
+    iframe.style.height = fullHeight + 'px';
+
+    return { iframe, iframeDoc, bgColor, fullHeight };
   },
 
   /**
@@ -16207,15 +16359,18 @@ window.KivoApp = {
       iframe = prep.iframe;
       const iframeDoc = prep.iframeDoc;
       const bgColor = prep.bgColor;
+      const captureHeight = prep.fullHeight || 1123;
 
-      // 4. Capture html2canvas
+      // 4. Capture html2canvas (inclut toutes les pages A4)
       const canvas = await html2canvas(iframeDoc.body, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
         backgroundColor: bgColor,
         width: 794,
+        height: captureHeight,
         windowWidth: 794,
+        windowHeight: captureHeight,
         scrollX: 0,
         scrollY: 0
       });

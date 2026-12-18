@@ -3562,7 +3562,8 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .public-action-bar {
   position: sticky;
   bottom: 1.5rem;
-  background: rgba(15, 23, 42, 0.9);
+  z-index: 100;
+  background: rgba(15, 23, 42, 0.92);
   backdrop-filter: blur(12px);
   color: #FFF;
   padding: 1rem 1.5rem;
@@ -3570,10 +3571,12 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: calc(100% - 2rem);
   max-width: 800px;
-  margin: 0 auto;
+  margin: 1rem auto 0;
   box-shadow: var(--shadow-xl);
   gap: 1rem;
+  box-sizing: border-box;
 }
 
 
@@ -7150,7 +7153,7 @@ html, body {
   top: 3px;
   left: 50%;
   width: var(--paper-w, 100%);
-  height: var(--paper-h, 500px);
+  height: min(var(--paper-h, 500px), 980px);
   transform: translateX(-50%) rotate(-1.15deg);
   background: #F8FAFC;
   border: 1px solid #CBD5E1;
@@ -9432,19 +9435,45 @@ body.full-width-view .main-content {
 }
 
 #live-paper-preview-container > .kivo-invoice-sheet,
-#live-paper-preview-container > div {
+#live-paper-preview-container > div:not(.kivo-a4-page-guide) {
   width: 794px !important;
   min-width: 794px !important;
   max-width: 794px !important;
-  height: 1123px !important;
+  height: auto !important;
   min-height: 1123px !important;
-  max-height: 1123px !important;
+  max-height: none !important;
   box-sizing: border-box !important;
   transform-origin: top left !important;
   transform: scale(var(--paper-scale, 1)) !important;
   position: absolute !important;
   top: 0 !important;
   left: 0 !important;
+}
+
+/* Repères visuels de saut de page A4 (jamais imprimés) */
+.kivo-a4-page-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px dashed rgba(99, 102, 241, 0.45);
+  pointer-events: none;
+  z-index: 18;
+}
+
+.kivo-a4-page-guide > span {
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.9);
+  color: #FFFFFF;
+  font-family: Inter, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 @media print {
@@ -9684,18 +9713,24 @@ body.full-width-view .main-content {
   max-width: 826px; /* 794 px de feuille + 2 × 16 px de marge interne */
   margin: 0 auto;
   padding: 1.75rem 1rem 8rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .pub-a4-scaler {
   position: relative;
   width: calc(794px * var(--pub-scale, 1));
-  height: calc(1123px * var(--pub-scale, 1));
+  height: calc(var(--pub-h, 1123px) * var(--pub-scale, 1));
+  min-height: calc(1123px * var(--pub-scale, 1));
   margin: 0 auto;
 }
 
 #public-doc-printable-area.public-doc-wrapper {
   width: 794px;
-  height: 1123px;
+  min-height: 1123px;
+  height: auto;
   min-width: 794px;
   max-width: none;
   margin: 0;
@@ -9707,7 +9742,8 @@ body.full-width-view .main-content {
     0 1px 2px rgba(15, 23, 42, 0.06),
     0 14px 28px -14px rgba(15, 23, 42, 0.18),
     0 46px 90px -34px rgba(15, 23, 42, 0.3);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: visible;
   position: relative;
   transform: scale(var(--pub-scale, 1));
   transform-origin: top left;
@@ -9717,9 +9753,10 @@ body.full-width-view .main-content {
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100% !important;
-  height: 100% !important;
-  min-height: 100% !important;
-  max-height: 100% !important;
+  height: auto !important;
+  min-height: 1123px !important;
+  max-height: none !important;
+  overflow: visible !important;
   box-sizing: border-box !important;
 }
 
@@ -9778,4 +9815,15 @@ body.full-width-view .main-content {
     min-height: 280mm !important;
     max-height: none !important;
   }
+
+  .kivo-a4-page-guide {
+    display: none !important;
+  }
+}
+
+/* Visibilité stricte de la colonne ÉMIS PAR : propriétaire uniquement */
+body.kivo-team-member .col-th-emitter,
+body.kivo-team-member .col-doc-emitter,
+body.kivo-team-member .mobile-only-emitter {
+  display: none !important;
 }
