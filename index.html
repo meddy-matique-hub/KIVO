@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.29">
+  <link rel="stylesheet" href="styles.css?v=3.30">
 </head>
 
 <body>
@@ -387,6 +387,15 @@
         <!-- ==================== LANDING PAGE VIEW (2026 FINTECH ART DIRECTION) ==================== -->
         <section id="view-landing" class="view-section" style="display: none;">
           <div class="kivo-landing-wrap">
+            <!-- Fond stylé : halos doux, grille en perspective, étiquettes flottantes -->
+            <div class="kivo-stage-bg kivo-stage-bg-landing" aria-hidden="true">
+              <div class="kivo-stage-grid"></div>
+              <div class="kivo-stage-glow kivo-stage-glow-a"></div>
+              <div class="kivo-stage-glow kivo-stage-glow-b"></div>
+              <div class="kivo-stage-pill kivo-stage-pill-a">PDF A4</div>
+              <div class="kivo-stage-pill kivo-stage-pill-b">Mobile Money</div>
+              <div class="kivo-stage-pill kivo-stage-pill-c">Devis &amp; Factures</div>
+            </div>
             <div class="kivo-landing-container">
 
               <!-- 1. Top Navbar -->
@@ -3415,12 +3424,22 @@
 
 
         <!-- ==================== PUBLIC CLIENT VIEW PAGE ==================== -->
-        <section id="view-public-doc" class="view-section"
-          style="display: none; background: var(--bg-page, #F8FAFC); min-height: 100vh;">
+        <section id="view-public-doc" class="view-section kivo-stage-page"
+          style="display: none; min-height: 100vh;">
+
+          <!-- Fond stylé (même univers que l'accueil) -->
+          <div class="kivo-stage-bg" aria-hidden="true">
+            <div class="kivo-stage-grid"></div>
+            <div class="kivo-stage-glow kivo-stage-glow-a"></div>
+            <div class="kivo-stage-glow kivo-stage-glow-b"></div>
+            <div class="kivo-stage-pill kivo-stage-pill-a">PDF A4</div>
+            <div class="kivo-stage-pill kivo-stage-pill-b">Mobile Money</div>
+            <div class="kivo-stage-pill kivo-stage-pill-c">Devis &amp; Factures</div>
+          </div>
 
           <!-- KIVO Public Topbar: branding only, NO account chrome -->
           <div id="pub-kivo-topbar" class="no-print"
-            style="background: var(--bg-card); border-bottom: 1px solid var(--border-color); padding: 0.75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,0.06);">
+            style="background: rgba(255,255,255,0.82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(226,232,240,0.75); padding: 0.75rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 120;">
             <!-- Left: Back Button + Brand Badge -->
             <div style="display: flex; align-items: center; gap: 0.6rem;">
               <!-- Back button injected here by app.js (authenticated owner only, BEFORE the logo) -->
@@ -3443,9 +3462,10 @@
             <div id="pub-top-actions" style="display: flex; gap: 0.5rem; align-items: center;"></div>
           </div>
 
-          <!-- Document content -->
-          <div style="max-width: 800px; margin: 1.5rem auto; padding: 0 1rem;">
+          <!-- Document content : vraie feuille A4 (794×1123) centrée sur fond stylé -->
+          <div class="pub-stage-content">
             <div id="pub-emitter-banner" style="display: none; margin-bottom: 0.85rem; padding: 0.7rem 1rem; border-radius: 10px; background: var(--bg-card, #FFFFFF); border: 1px solid var(--border-color, #E2E8F0); font-size: 0.82rem; color: var(--text-secondary, #475569); align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;"></div>
+            <div class="pub-a4-scaler" id="pub-a4-scaler">
             <div class="public-doc-wrapper" id="public-doc-printable-area">
 
               <div class="public-doc-header">
@@ -3539,6 +3559,7 @@
                     confiance.</span></p>
               </div>
             </div>
+            </div><!-- /pub-a4-scaler -->
 
             <!-- ═══ MARKETING CTA BANNER (visible pour visiteurs non connectés) ═══ -->
             <div id="pub-kivo-marketing-cta" class="no-print"
@@ -7568,7 +7589,7 @@
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
     <script defer src="js/doc-templates.js?v=4.1"></script>
-    <script defer src="app.js?v=3.63"></script>
+    <script defer src="app.js?v=3.64"></script>
 </body>
 
 </html>

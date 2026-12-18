@@ -9460,3 +9460,322 @@ body.full-width-view .main-content {
     max-height: none !important;
   }
 }
+
+/* ==========================================================================
+   FOND STYLÉ — Accueil & aperçu public (halos, grille, étiquettes flottantes)
+   ========================================================================== */
+.kivo-stage-page {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  background:
+    radial-gradient(1200px 600px at 12% -5%, rgba(99, 102, 241, 0.10), transparent 60%),
+    radial-gradient(1000px 520px at 92% 8%, rgba(14, 165, 233, 0.10), transparent 62%),
+    linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 46%, #F5F3FF 100%);
+}
+
+.kivo-landing-wrap {
+  isolation: isolate;
+  background:
+    radial-gradient(1100px 560px at 10% -8%, rgba(99, 102, 241, 0.09), transparent 60%),
+    radial-gradient(950px 500px at 96% 4%, rgba(14, 165, 233, 0.09), transparent 62%),
+    linear-gradient(180deg, #F8FAFF 0%, #FFFFFF 48%, #F7F7FF 100%);
+}
+
+.kivo-landing-container {
+  position: relative;
+  z-index: 1;
+}
+
+.kivo-stage-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Grille fine en perspective, fondue dans les halos */
+.kivo-stage-grid {
+  position: absolute;
+  inset: -10% -15% -12% -15%;
+  background-image:
+    linear-gradient(to right, rgba(79, 70, 229, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 70, 229, 0.12) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 62% at 50% 34%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 48%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 62% at 50% 34%, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.35) 48%, transparent 78%);
+  opacity: 0.75;
+  transform: perspective(900px) rotateX(24deg) scale(1.08);
+  transform-origin: top center;
+}
+
+/* Halos colorés flous */
+.kivo-stage-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(18px);
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.kivo-stage-glow-a {
+  top: -170px;
+  left: -140px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle at 38% 38%, rgba(99, 102, 241, 0.26), rgba(99, 102, 241, 0.08) 46%, transparent 72%);
+  animation: kivoStageDriftA 16s ease-in-out infinite;
+}
+
+.kivo-stage-glow-b {
+  top: 12%;
+  right: -180px;
+  width: 580px;
+  height: 580px;
+  background: radial-gradient(circle at 55% 45%, rgba(14, 165, 233, 0.22), rgba(139, 92, 246, 0.10) 48%, transparent 72%);
+  animation: kivoStageDriftB 19s ease-in-out infinite;
+}
+
+/* Étiquettes flottantes en verre */
+.kivo-stage-pill {
+  --stage-pill-dot: #6366F1;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow:
+    0 18px 36px -18px rgba(15, 23, 42, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: kivoStageFloat 9s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+.kivo-stage-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--stage-pill-dot);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
+  flex-shrink: 0;
+}
+
+.kivo-stage-pill-a {
+  top: 15%;
+  left: 4.5%;
+  --stage-pill-dot: #6366F1;
+}
+
+.kivo-stage-pill-b {
+  top: 24%;
+  right: 4%;
+  --stage-pill-dot: #10B981;
+  animation-delay: -3s;
+}
+
+.kivo-stage-pill-b::before {
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);
+}
+
+.kivo-stage-pill-c {
+  top: 64%;
+  left: 3.5%;
+  --stage-pill-dot: #0EA5E9;
+  animation-delay: -6s;
+}
+
+.kivo-stage-pill-c::before {
+  box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.14);
+}
+
+/* Petites cartes en verre pour la profondeur (3D douce) */
+.kivo-stage-bg::before,
+.kivo-stage-bg::after {
+  content: "";
+  position: absolute;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(238, 242, 255, 0.35));
+  box-shadow: 0 24px 48px -28px rgba(30, 41, 59, 0.28);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0.65;
+  animation: kivoStageFloat 12s ease-in-out infinite;
+}
+
+.kivo-stage-bg::before {
+  width: 110px;
+  height: 140px;
+  top: 40%;
+  right: 2.5%;
+  --stage-rot: 9deg;
+  animation-delay: -2s;
+}
+
+.kivo-stage-bg::after {
+  width: 90px;
+  height: 90px;
+  top: 76%;
+  right: 9%;
+  border-radius: 22px;
+  --stage-rot: -8deg;
+  animation-delay: -7s;
+}
+
+@keyframes kivoStageFloat {
+  0%, 100% { transform: translateY(0) rotate(var(--stage-rot, 0deg)); }
+  50% { transform: translateY(-10px) rotate(calc(var(--stage-rot, 0deg) - 1.2deg)); }
+}
+
+@keyframes kivoStageDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(44px, 26px, 0) scale(1.07); }
+}
+
+@keyframes kivoStageDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-38px, -22px, 0) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kivo-stage-glow,
+  .kivo-stage-pill,
+  .kivo-stage-bg::before,
+  .kivo-stage-bg::after {
+    animation: none !important;
+  }
+}
+
+/* Accueil : les décorations latérales sont masquées (la composition 3D du hero occupe déjà l'espace) */
+.kivo-stage-bg-landing .kivo-stage-pill,
+.kivo-stage-bg-landing::before,
+.kivo-stage-bg-landing::after {
+  display: none;
+}
+
+/* Sur écrans étroits : on garde le fond (halos + grille) mais on retire les décorations latérales */
+@media (max-width: 1080px) {
+  .kivo-stage-bg .kivo-stage-pill,
+  .kivo-stage-bg::before,
+  .kivo-stage-bg::after {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   APERÇU PUBLIC — vraie feuille A4 (794×1123 px) réduite proportionnellement
+   ========================================================================== */
+.pub-stage-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 826px; /* 794 px de feuille + 2 × 16 px de marge interne */
+  margin: 0 auto;
+  padding: 1.75rem 1rem 8rem;
+}
+
+.pub-a4-scaler {
+  position: relative;
+  width: calc(794px * var(--pub-scale, 1));
+  height: calc(1123px * var(--pub-scale, 1));
+  margin: 0 auto;
+}
+
+#public-doc-printable-area.public-doc-wrapper {
+  width: 794px;
+  height: 1123px;
+  min-width: 794px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: #FFFFFF;
+  border: 1px solid #DDE3EC;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 14px 28px -14px rgba(15, 23, 42, 0.18),
+    0 46px 90px -34px rgba(15, 23, 42, 0.3);
+  overflow: hidden;
+  position: relative;
+  transform: scale(var(--pub-scale, 1));
+  transform-origin: top left;
+}
+
+#public-doc-printable-area > .kivo-invoice-sheet {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 768px) {
+  .pub-stage-content {
+    padding: 1rem 0.75rem 7.25rem;
+  }
+}
+
+@media print {
+  .kivo-stage-bg,
+  #pub-kivo-topbar {
+    display: none !important;
+  }
+
+  .kivo-stage-page {
+    background: #FFFFFF !important;
+  }
+
+  .pub-stage-content {
+    position: static !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .pub-a4-scaler {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+  }
+
+  #public-doc-printable-area.public-doc-wrapper {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 210mm !important;
+    height: auto !important;
+    min-height: 280mm !important;
+    max-height: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    background: white !important;
+  }
+
+  #public-doc-printable-area > .kivo-invoice-sheet {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 280mm !important;
+    max-height: none !important;
+  }
+}

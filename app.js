@@ -3076,6 +3076,34 @@ window.KivoApp = {
         resizeTimer = setTimeout(() => this._resizeLivePreviewSheet(), 90);
       });
     }
+
+    if (!window._kivoPublicPaperResizeBound) {
+      window._kivoPublicPaperResizeBound = true;
+      let pubResizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (this.activeView !== 'public-doc') return;
+        clearTimeout(pubResizeTimer);
+        pubResizeTimer = setTimeout(() => this._fitPublicPaper(), 90);
+      });
+    }
+
+    // Un collaborateur qui revient sur l'onglet KIVO récupère aussitôt ses
+    // permissions à jour (cocher/décocher côté Directeur, sans reconnexion).
+    if (!window._kivoMemberRefreshBound) {
+      window._kivoMemberRefreshBound = true;
+      let lastMemberRefresh = 0;
+      const tryRefreshMember = () => {
+        const now = Date.now();
+        if (now - lastMemberRefresh < 8000) return;
+        if (!this.isTeamMember()) return;
+        lastMemberRefresh = now;
+        this._refreshMemberWorkspace();
+      };
+      window.addEventListener('focus', tryRefreshMember);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') tryRefreshMember();
+      });
+    }
   },
 
   /**
@@ -5611,6 +5639,23 @@ window.KivoApp = {
     }
   },
 
+  /**
+   * Ajuste l'aperçu public (vraie feuille A4 794×1123) à la largeur disponible.
+   */
+  _fitPublicPaper: function () {
+    const scaler = document.getElementById('pub-a4-scaler');
+    const area = document.getElementById('public-doc-printable-area');
+    if (!scaler || !area) return;
+    const parent = scaler.parentElement;
+    if (!parent) return;
+    const cs = window.getComputedStyle(parent);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const available = Math.max(240, (parent.clientWidth || 0) - padL - padR);
+    const scale = Math.max(0.25, Math.min(1, available / 794));
+    scaler.style.setProperty('--pub-scale', scale.toFixed(4));
+  },
+
   updateLiveInvoicePreview: function () {
     const biz = this.state.business || {};
     const tSelect = document.getElementById('builder-visual-template');
@@ -7837,7 +7882,7 @@ window.KivoApp = {
     if (pubArea && renderedHtml) {
       pubArea.innerHTML = renderedHtml;
       pubArea.style.padding = '0';
-      pubArea.style.overflow = (window.innerWidth <= 1024) ? 'visible' : 'hidden';
+      pubArea.style.overflow = 'hidden';
       pubArea.style.background = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
     }
 
@@ -7899,6 +7944,7 @@ window.KivoApp = {
 
     // Apply the configured template and colors
     this.updateDocumentPreviewVisuals();
+    this._fitPublicPaper();
   },
 
   /**
@@ -16130,6 +16176,47 @@ window.KivoApp = {
     } catch (err) {
       console.warn('[KivoApp] resolveWorkspaceRole injoignable :', err && err.message);
       return null;
+    }
+  },
+
+  /**
+   * Recharge discrètement les permissions du collaborateur (espace entreprise)
+   * et met l'interface à jour si le Directeur a coché/décoché un accès.
+   */
+  _refreshMemberWorkspace: async function () {
+    if (!this.isTeamMember()) return;
+    if (!this._workspace || this._workspace.workspace !== 'company') return;
+    if (this._memberRefreshInFlight) return;
+    this._memberRefreshInFlight = true;
+    try {
+      const token = await this._getAuthAccessToken();
+      if (!token) return;
+      const res = await fetch('/api/team/me?workspace=company', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data || data.role !== 'member') return;
+
+      const prev = this._workspace || {};
+      const prevPerms = JSON.stringify(prev.permissions || null);
+      const nextPerms = JSON.stringify(data.permissions || null);
+      const prevActive = prev.active !== false;
+      const nextActive = data.active !== false;
+      if (prevPerms === nextPerms && prevActive === nextActive) return;
+
+      this._workspace = data;
+      this._company = data.company || this._company;
+      this._memberInactive = !nextActive;
+      if (window.KivoDb) {
+        window.KivoDb.workspaceOwnerId = (!this._memberInactive && data.ownerId) ? data.ownerId : null;
+      }
+      this.applyWorkspaceUi();
+      this.handleRoute();
+    } catch (_) {
+      // Réseau indisponible : on conserve les permissions affichées.
+    } finally {
+      this._memberRefreshInFlight = false;
     }
   },
 
