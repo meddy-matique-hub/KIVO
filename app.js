@@ -313,12 +313,12 @@ window.KivoApp = {
         if (reqTier === 'business') {
           return {
             title: 'Modèle réservé au forfait Business',
-            desc: `Le modèle « ${meta || 'sélectionné'} » est inclus dans le forfait Business (37 modèles complets). Gratuit : 7 modèles · Pro : 27 modèles.`
+            desc: `Le modèle « ${meta || 'sélectionné'} » est inclus dans le forfait Business (52 modèles complets). Gratuit : 7 modèles · Pro : 27 modèles.`
           };
         }
         return {
           title: 'Modèle réservé Pro & Business',
-          desc: `Le modèle « ${meta || 'sélectionné'} » nécessite Pro (27 modèles) ou Business (37 modèles). Le forfait Gratuit inclut 7 modèles.`
+          desc: `Le modèle « ${meta || 'sélectionné'} » nécessite Pro (27 modèles) ou Business (52 modèles). Le forfait Gratuit inclut 7 modèles.`
         };
       })(),
       customizer: {
@@ -5314,7 +5314,7 @@ window.KivoApp = {
     const rawTemplateVal = doc.templateId || doc.visualTemplate || meta.templateId || biz.visualTemplate || 'minimalist';
     const validTemplates = (window.KivoTemplates && Array.isArray(window.KivoTemplates.builtIn))
       ? window.KivoTemplates.builtIn.map(t => t.id)
-      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber', 'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc', 'skysplit', 'indigoedge', 'studiosplit', 'amberdots', 'flamecorner', 'cobaltbanner', 'execnotch', 'monoslate', 'crimsoncard', 'greenwave'];
+      : ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium', 'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber', 'terracotta', 'olive', 'ocean', 'amberline', 'emeraldframe', 'skyblue', 'noirslant', 'azurearrow', 'tealcurve', 'cobaltarc', 'skysplit', 'indigoedge', 'studiosplit', 'amberdots', 'flamecorner', 'cobaltbanner', 'execnotch', 'monoslate', 'crimsoncard', 'greenwave', 'monoeditorial', 'tealrounded', 'peachblur', 'forestcard', 'geoarchitect', 'royalarch', 'plumsplit', 'bauhausblue', 'embernoir', 'sandcoral', 'vintagesepia', 'aquagrid', 'jadewedge', 'flamecard', 'champagneslate'];
     const templateVal = validTemplates.includes(rawTemplateVal) ? rawTemplateVal : 'minimalist';
     setVal('builder-visual-template', templateVal);
     const docTplPal = this.getTemplatePalette(templateVal);
@@ -8931,7 +8931,22 @@ window.KivoApp = {
       execnotch:    { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
       monoslate:    { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
       crimsoncard:  { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
-      greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' }
+      greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' },
+      monoeditorial:  { primary: '#1C1E21', secondary: '#475569', bg: '#F3F4F6' },
+      tealrounded:    { primary: '#0B435B', secondary: '#E67E22', bg: '#F8FAFC' },
+      peachblur:      { primary: '#1F2937', secondary: '#F59E6C', bg: '#FDFCFB' },
+      forestcard:     { primary: '#214732', secondary: '#5BB381', bg: '#FFFFFF' },
+      geoarchitect:   { primary: '#1E2229', secondary: '#C9AE82', bg: '#F8F8F7' },
+      royalarch:      { primary: '#3E2873', secondary: '#E5C687', bg: '#FFFFFF' },
+      plumsplit:      { primary: '#6D529D', secondary: '#2E3036', bg: '#F4F4F6' },
+      bauhausblue:    { primary: '#3B4677', secondary: '#64748B', bg: '#F8F9FA' },
+      embernoir:      { primary: '#E57330', secondary: '#0B0B0D', bg: '#F9FAFB' },
+      sandcoral:      { primary: '#EB7856', secondary: '#141519', bg: '#F9F4DF' },
+      vintagesepia:   { primary: '#2B2825', secondary: '#8C6D46', bg: '#DFC7A7' },
+      aquagrid:       { primary: '#0881A3', secondary: '#00A8CC', bg: '#FFFFFF' },
+      jadewedge:      { primary: '#047857', secondary: '#10B981', bg: '#FFFFFF' },
+      flamecard:      { primary: '#C61D23', secondary: '#FBBF24', bg: '#FFFFFF' },
+      champagneslate: { primary: '#C29B61', secondary: '#2D2E32', bg: '#FFFFFF' }
     };
     return map[templateId] || map.minimalist;
   },

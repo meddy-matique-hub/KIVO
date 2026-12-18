@@ -6,7 +6,7 @@
 
 window.KivoTemplates = {
 
-  // ── Template Registry (27 models — 7 core + 20 Pro studio designs) ───
+  // ── Template Registry (52 models — 7 Gratuit + 20 Pro + 25 Business) ───
   builtIn: [
     { id: 'minimalist',   name: 'Minimalist',      desc: 'Clair et concis, design épuré officiel KIVO.' },
     { id: 'corporate',    name: 'Corporate',       desc: 'Formel, bandeau bleu marine et structure nette.' },
@@ -44,47 +44,77 @@ window.KivoTemplates = {
     { id: 'execnotch',    name: 'Executive Notch', desc: 'En-tête bleu nuit découpé et tableau bleu royal.' },
     { id: 'monoslate',    name: 'Mono Slate',      desc: 'Badge logo vertical ardoise et lignes gris sobre.' },
     { id: 'crimsoncard',  name: 'Crimson Card',    desc: 'Carte verticale rouge pour logo/client et total bicolore.' },
-    { id: 'greenwave',    name: 'Green Wave',      desc: 'Vagues courbées vert émeraude et tableau quadrillé.' }
+    { id: 'greenwave',    name: 'Green Wave',      desc: 'Vagues courbées vert émeraude et tableau quadrillé.' },
+    { id: 'monoeditorial',  name: 'Mono Editorial',  desc: 'Haut clair éditorial avec bloc tableau noir et pilule totale.' },
+    { id: 'tealrounded',    name: 'Teal Rounded',    desc: 'Cartes arrondies bleu pétrole avec pastilles orange ambre.' },
+    { id: 'peachblur',      name: 'Peach Glow',      desc: 'Halo corail doux, bloc sombre arrondi et contraste épuré.' },
+    { id: 'forestcard',     name: 'Forest Mint',     desc: 'En-tête menthe courbé, lignes sable et base vert forêt.' },
+    { id: 'geoarchitect',   name: 'Geo Gold',        desc: 'Motif géométrique or, badge ardoise et tableau champagne.' },
+    { id: 'royalarch',      name: 'Royal Folder',    desc: 'Arche violet royal, tableau en pilules et carte dorée.' },
+    { id: 'plumsplit',      name: 'Plum Editorial',  desc: 'Colonne latérale anthracite/violette et tableau lilas doux.' },
+    { id: 'bauhausblue',    name: 'Bauhaus Navy',    desc: 'Tuiles géométriques bleu marine et pied structuré contrasté.' },
+    { id: 'embernoir',      name: 'Ember Noir',      desc: 'En-tête noir profond et doubles cartes orange vif.' },
+    { id: 'sandcoral',      name: 'Sand Coral',      desc: 'Papier crème, bandeau corail arrondi et cartes duales.' },
+    { id: 'vintagesepia',   name: 'Vintage Kraft',   desc: 'Style papier kraft rétro avec filets sombres classiques.' },
+    { id: 'aquagrid',       name: 'Aqua Grid',       desc: 'Cadre bleu cyan biseauté et grille structurée complète.' },
+    { id: 'jadewedge',      name: 'Jade Wedge',      desc: 'Diagonale verte émeraude et bandeau inférieur coordonné.' },
+    { id: 'flamecard',      name: 'Flame Red',       desc: 'Carte latérale rouge carmin et tableau bicolore or.' },
+    { id: 'champagneslate', name: 'Champagne Slate', desc: 'Luxe or champagne et anthracite à pied biseauté.' }
   ],
 
   defaultPalettes: {
-    minimalist:   { primary: '#0F172A', secondary: '#475569', bg: '#FFFFFF' },
-    corporate:    { primary: '#1E3A5F', secondary: '#2563EB', bg: '#FFFFFF' },
-    elegant:      { primary: '#C9A84C', secondary: '#6B5C2A', bg: '#FFFDF7' },
-    modern:       { primary: '#7C3AED', secondary: '#EC4899', bg: '#FFFFFF' },
-    clean:        { primary: '#0E7490', secondary: '#06B6D4', bg: '#FFFFFF' },
-    editorial:    { primary: '#EF4444', secondary: '#111827', bg: '#FFFFFF' },
-    premium:      { primary: '#D49B7A', secondary: '#B87352', bg: '#181A20' },
-    strategy:     { primary: '#2D3134', secondary: '#64748B', bg: '#FFFFFF' },
-    ribbon:       { primary: '#E11D48', secondary: '#0F2942', bg: '#FFFFFF' },
-    ledger:       { primary: '#0F2942', secondary: '#B4882E', bg: '#FFFFFF' },
-    prism:        { primary: '#0B1340', secondary: '#EAB308', bg: '#FFFFFF' },
-    horizon:      { primary: '#0B4F78', secondary: '#22A6B3', bg: '#FFFFFF' },
-    violet:       { primary: '#5B4FA3', secondary: '#8B5CF6', bg: '#FFFFFF' },
-    cobalt:       { primary: '#36499B', secondary: '#4F67D8', bg: '#F6F7FB' },
-    sage:         { primary: '#255442', secondary: '#6B8F7B', bg: '#F7F6F2' },
-    mint:         { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
-    amber:        { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' },
-    terracotta:   { primary: '#B43B0B', secondary: '#E06C3A', bg: '#FFFFFF' },
-    olive:        { primary: '#715C3A', secondary: '#E2E2E0', bg: '#FFFFFF' },
-    ocean:        { primary: '#3B4CCA', secondary: '#06B6D4', bg: '#EAEEF2' },
-    amberline:    { primary: '#E08E26', secondary: '#475569', bg: '#FFFFFF' },
+    minimalist: { primary: '#0F172A', secondary: '#475569', bg: '#FFFFFF' },
+    corporate: { primary: '#1E3A5F', secondary: '#2563EB', bg: '#FFFFFF' },
+    elegant: { primary: '#C9A84C', secondary: '#6B5C2A', bg: '#FFFDF7' },
+    modern: { primary: '#7C3AED', secondary: '#EC4899', bg: '#FFFFFF' },
+    clean: { primary: '#0E7490', secondary: '#06B6D4', bg: '#FFFFFF' },
+    editorial: { primary: '#EF4444', secondary: '#111827', bg: '#FFFFFF' },
+    premium: { primary: '#D49B7A', secondary: '#B87352', bg: '#181A20' },
+    strategy: { primary: '#2D3134', secondary: '#64748B', bg: '#FFFFFF' },
+    ribbon: { primary: '#E11D48', secondary: '#0F2942', bg: '#FFFFFF' },
+    ledger: { primary: '#0F2942', secondary: '#B4882E', bg: '#FFFFFF' },
+    prism: { primary: '#0B1340', secondary: '#EAB308', bg: '#FFFFFF' },
+    horizon: { primary: '#0B4F78', secondary: '#22A6B3', bg: '#FFFFFF' },
+    violet: { primary: '#5B4FA3', secondary: '#8B5CF6', bg: '#FFFFFF' },
+    cobalt: { primary: '#36499B', secondary: '#4F67D8', bg: '#F6F7FB' },
+    sage: { primary: '#255442', secondary: '#6B8F7B', bg: '#F7F6F2' },
+    mint: { primary: '#4CB963', secondary: '#16A34A', bg: '#FFFFFF' },
+    amber: { primary: '#B91C1C', secondary: '#F59E0B', bg: '#FFFFFF' },
+    terracotta: { primary: '#B43B0B', secondary: '#E06C3A', bg: '#FFFFFF' },
+    olive: { primary: '#715C3A', secondary: '#E2E2E0', bg: '#FFFFFF' },
+    ocean: { primary: '#3B4CCA', secondary: '#06B6D4', bg: '#EAEEF2' },
+    amberline: { primary: '#E08E26', secondary: '#475569', bg: '#FFFFFF' },
     emeraldframe: { primary: '#2EB872', secondary: '#52585E', bg: '#FFFFFF' },
-    skyblue:      { primary: '#2B72C9', secondary: '#1D4ED8', bg: '#FFFFFF' },
-    noirslant:    { primary: '#33373B', secondary: '#64748B', bg: '#FFFFFF' },
-    azurearrow:   { primary: '#1E73FF', secondary: '#475569', bg: '#FFFFFF' },
-    tealcurve:    { primary: '#009E93', secondary: '#171C21', bg: '#FFFFFF' },
-    cobaltarc:    { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' },
-    skysplit:     { primary: '#0284C7', secondary: '#B8DCF2', bg: '#FFFFFF' },
-    indigoedge:   { primary: '#24288E', secondary: '#374151', bg: '#FFFFFF' },
-    studiosplit:  { primary: '#F59E0B', secondary: '#E5E7EB', bg: '#FFFFFF' },
-    amberdots:    { primary: '#F59E0B', secondary: '#1F2937', bg: '#FFFFFF' },
-    flamecorner:  { primary: '#EA580C', secondary: '#1E293B', bg: '#FFFFFF' },
+    skyblue: { primary: '#2B72C9', secondary: '#1D4ED8', bg: '#FFFFFF' },
+    noirslant: { primary: '#33373B', secondary: '#64748B', bg: '#FFFFFF' },
+    azurearrow: { primary: '#1E73FF', secondary: '#475569', bg: '#FFFFFF' },
+    tealcurve: { primary: '#009E93', secondary: '#171C21', bg: '#FFFFFF' },
+    cobaltarc: { primary: '#1C7EC8', secondary: '#0D2C54', bg: '#F8FAFC' },
+    skysplit: { primary: '#0284C7', secondary: '#B8DCF2', bg: '#FFFFFF' },
+    indigoedge: { primary: '#24288E', secondary: '#374151', bg: '#FFFFFF' },
+    studiosplit: { primary: '#F59E0B', secondary: '#E5E7EB', bg: '#FFFFFF' },
+    amberdots: { primary: '#F59E0B', secondary: '#1F2937', bg: '#FFFFFF' },
+    flamecorner: { primary: '#EA580C', secondary: '#1E293B', bg: '#FFFFFF' },
     cobaltbanner: { primary: '#0284C7', secondary: '#3F3F46', bg: '#F1F5F9' },
     execnotch:    { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
     monoslate:    { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
     crimsoncard:  { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
-    greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' }
+    greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' },
+    monoeditorial:  { primary: '#1C1E21', secondary: '#475569', bg: '#F3F4F6' },
+    tealrounded:    { primary: '#0B435B', secondary: '#E67E22', bg: '#F8FAFC' },
+    peachblur:      { primary: '#1F2937', secondary: '#F59E6C', bg: '#FDFCFB' },
+    forestcard:     { primary: '#214732', secondary: '#5BB381', bg: '#FFFFFF' },
+    geoarchitect:   { primary: '#1E2229', secondary: '#C9AE82', bg: '#F8F8F7' },
+    royalarch:      { primary: '#3E2873', secondary: '#E5C687', bg: '#FFFFFF' },
+    plumsplit:      { primary: '#6D529D', secondary: '#2E3036', bg: '#F4F4F6' },
+    bauhausblue:    { primary: '#3B4677', secondary: '#64748B', bg: '#F8F9FA' },
+    embernoir:      { primary: '#E57330', secondary: '#0B0B0D', bg: '#F9FAFB' },
+    sandcoral:      { primary: '#EB7856', secondary: '#141519', bg: '#F9F4DF' },
+    vintagesepia:   { primary: '#2B2825', secondary: '#8C6D46', bg: '#DFC7A7' },
+    aquagrid:       { primary: '#0881A3', secondary: '#00A8CC', bg: '#FFFFFF' },
+    jadewedge:      { primary: '#047857', secondary: '#10B981', bg: '#FFFFFF' },
+    flamecard:      { primary: '#C61D23', secondary: '#FBBF24', bg: '#FFFFFF' },
+    champagneslate: { primary: '#C29B61', secondary: '#2D2E32', bg: '#FFFFFF' }
   },
 
   isFullHtml: function () {
@@ -224,16 +254,11 @@ window.KivoTemplates = {
       const qty = Number(it.quantity || it.qty) || 1;
       const price = Number(it.price || it.unit_price) || 0;
       const taxRate = Number(it.taxRate || it.tax_rate) || 0;
-      const rawDiscount = Number(it.discount) || 0;
-      const invalidDiscount = !isFinite(rawDiscount) || rawDiscount > 100 || rawDiscount < 0;
-      const discount = invalidDiscount ? 0 : rawDiscount;
+      const discount = Number(it.discount) || 0;
       let lineHT = Number(it.totalHT);
-      if (isNaN(lineHT) || (invalidDiscount && !(lineHT > 0) && qty * price > 0)) {
+      if (isNaN(lineHT)) {
         lineHT = qty * price;
         if (discount > 0) lineHT = Math.max(0, lineHT - (lineHT * (discount / 100)));
-      } else if (invalidDiscount && qty * price > 0) {
-        // Remise invalide neutralisée : on repart du prix réel de la ligne
-        lineHT = qty * price;
       }
       const lineTax = lineHT * (taxRate / 100);
       const descText = clean(it.name || it.description) || '';
@@ -613,8 +638,7 @@ window.KivoTemplates = {
 
     return list.map((it, i) => {
       const unitStr = it.unit ? `\u00a0<span style="font-size:11.5px;color:${mutedCol};">${it.unit}</span>` : '';
-      const discNum = Number(it.discount);
-      const discStr = (it.discount && isFinite(discNum) && discNum > 0 && discNum <= 100) ? `<div style="font-size:11.5px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:11.5px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
       const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
       const descHtml = this.cleanDesc(it.name || it.description || '');
       const bg = i % 2 === 0 ? evenBg : oddBg;
@@ -971,8 +995,7 @@ window.KivoTemplates = {
     }
     return filtered.map((it, i) => {
       const unitStr = it.unit ? `\u00a0<span style="font-size:12px;color:${isDark ? '#94A3B8' : '#64748B'};">${it.unit}</span>` : '';
-      const discNum = Number(it.discount);
-      const discStr = (it.discount && isFinite(discNum) && discNum > 0 && discNum <= 100) ? `<div style="font-size:12px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
+      const discStr = (it.discount && Number(it.discount) > 0) ? `<div style="font-size:12px;color:#EF4444;font-weight:600;white-space:nowrap;">-${it.discount}%</div>` : '';
       const taxStr = showVat ? ((it.taxRate !== undefined && it.taxRate !== '') ? it.taxRate + '\u00a0%' : '-') : '-';
       const rawDesc = it.name || it.description || '';
       const descHtml = this.cleanDesc(rawDesc);
@@ -1011,21 +1034,21 @@ window.KivoTemplates = {
         liveLogoUrl = biz.logoUrl;
       }
     }
-    
+
     // Logo size & position
     const sizeInput = document.getElementById('builder-logo-size');
     const posSelect = document.getElementById('builder-logo-position');
     const liveLogoSize = sizeInput ? parseInt(sizeInput.value) : (biz.logoSize || 70);
-    const liveLogoPos  = posSelect ? posSelect.value : (biz.logoPosition || 'right');
+    const liveLogoPos = posSelect ? posSelect.value : (biz.logoPosition || 'right');
 
     const activeBiz = Object.assign({}, biz, {
-      name:         get('builder-biz-name')    || biz.name    || biz.owner || '',
-      address:      get('builder-biz-address') || biz.address || '',
-      phone:        get('builder-biz-phone')   || biz.phone   || '',
-      email:        get('builder-biz-email')   || biz.email   || '',
-      legal:        get('builder-biz-legal')   || '',
-      logoUrl:      liveLogoUrl,
-      logoSize:     liveLogoSize,
+      name: get('builder-biz-name') || biz.name || biz.owner || '',
+      address: get('builder-biz-address') || biz.address || '',
+      phone: get('builder-biz-phone') || biz.phone || '',
+      email: get('builder-biz-email') || biz.email || '',
+      legal: get('builder-biz-legal') || '',
+      logoUrl: liveLogoUrl,
+      logoSize: liveLogoSize,
       logoPosition: liveLogoPos
     });
 
@@ -1041,15 +1064,15 @@ window.KivoTemplates = {
     const itemRows = document.querySelectorAll('#builder-items-tbody .builder-item-card, #builder-items-tbody tr');
     itemRows.forEach(tr => {
       const nameInput = tr.querySelector('.item-name');
-      const qtyInput  = tr.querySelector('.item-qty');
+      const qtyInput = tr.querySelector('.item-qty');
       const unitInput = tr.querySelector('.item-unit');
-      const priceInput= tr.querySelector('.item-price');
-      const taxInput  = tr.querySelector('.item-tax');
+      const priceInput = tr.querySelector('.item-price');
+      const taxInput = tr.querySelector('.item-tax');
       const discInput = tr.querySelector('.item-discount');
 
-      const name  = nameInput ? nameInput.value.trim() : '';
-      const qty   = qtyInput ? (parseFloat(qtyInput.value) || 1) : 1;
-      const unit  = unitInput ? unitInput.value.trim() : '';
+      const name = nameInput ? nameInput.value.trim() : '';
+      const qty = qtyInput ? (parseFloat(qtyInput.value) || 1) : 1;
+      const unit = unitInput ? unitInput.value.trim() : '';
       const price = priceInput ? (parseFloat(priceInput.value) || 0) : 0;
       const taxRate = (showVat && taxInput) ? (parseFloat(taxInput.value) || 0) : 0;
       const rowDiscount = discInput ? (parseFloat(discInput.value) || 0) : 0;
@@ -1079,7 +1102,7 @@ window.KivoTemplates = {
 
     // Discount calculations
     const showDiscount = getChecked('builder-toggle-discount');
-    const discountVal  = parseFloat(get('builder-discount-value')) || 0;
+    const discountVal = parseFloat(get('builder-discount-value')) || 0;
     const discountType = get('builder-discount-type') || 'amount';
     let discount = 0;
     if (showDiscount && discountVal > 0) {
@@ -1095,62 +1118,62 @@ window.KivoTemplates = {
     const showDeposit = getChecked('builder-toggle-deposit');
     const deposit = showDeposit ? (parseFloat(get('builder-deposit-amount')) || 0) : 0;
 
-    const taxable    = Math.max(0, subtotal - discount);
+    const taxable = Math.max(0, subtotal - discount);
     const grandTotal = Math.max(0, taxable + (showVat ? totalTaxAmount : 0));
     const balanceDue = Math.max(0, grandTotal - deposit);
-    const currency   = get('builder-doc-currency') || biz.currency || 'FCFA';
+    const currency = get('builder-doc-currency') || biz.currency || 'FCFA';
 
     return {
       biz: activeBiz,
-      docTitleText:   get('builder-doc-title-text')  || '',
-      docType:        get('builder-doc-type')        || 'invoice',
-      docNum:         get('builder-doc-number')      || '',
-      issueDate:      get('builder-issue-date')      || new Date().toISOString().split('T')[0],
-      dueDate:        get('builder-due-date')        || '',
-      status:         get('builder-doc-status')      || 'draft',
-      subject:        get('builder-doc-subject')     || '',
-      showSubject:    getChecked('builder-toggle-subject'),
-      showLogo:       showLogo,
+      docTitleText: get('builder-doc-title-text') || '',
+      docType: get('builder-doc-type') || 'invoice',
+      docNum: get('builder-doc-number') || '',
+      issueDate: get('builder-issue-date') || new Date().toISOString().split('T')[0],
+      dueDate: get('builder-due-date') || '',
+      status: get('builder-doc-status') || 'draft',
+      subject: get('builder-doc-subject') || '',
+      showSubject: getChecked('builder-toggle-subject'),
+      showLogo: showLogo,
       client: {
-        name:    get('builder-client-name')    || clientFound.name    || clientFound.company || '',
-        company: clientFound.company           || '',
-        phone:   get('builder-client-phone')   || clientFound.phone   || '',
-        email:   get('builder-client-email')   || clientFound.email   || '',
+        name: get('builder-client-name') || clientFound.name || clientFound.company || '',
+        company: clientFound.company || '',
+        phone: get('builder-client-phone') || clientFound.phone || '',
+        email: get('builder-client-email') || clientFound.email || '',
         address: get('builder-client-address') || clientFound.address || '',
-        taxId:   get('builder-client-taxid')   || clientFound.taxId   || '',
+        taxId: get('builder-client-taxid') || clientFound.taxId || '',
         legalFieldName: clientFound.legalFieldName || ''
       },
-      colDesc:     get('builder-col-desc')     || 'Description',
-      colQty:      get('builder-col-qty')      || 'Quantité',
-      colUnit:     get('builder-col-unit')     || 'Unité',
-      colPrice:    get('builder-col-price')    || 'Prix Unitaire',
-      colTax:      get('builder-col-tax')      || 'TVA',
+      colDesc: get('builder-col-desc') || 'Description',
+      colQty: get('builder-col-qty') || 'Quantité',
+      colUnit: get('builder-col-unit') || 'Unité',
+      colPrice: get('builder-col-price') || 'Prix Unitaire',
+      colTax: get('builder-col-tax') || 'TVA',
       colDiscount: get('builder-col-discount') || 'Remise',
-      colTotal:    get('builder-col-total')    || 'Total HT',
+      colTotal: get('builder-col-total') || 'Total HT',
       lblSubtotal: get('builder-lbl-subtotal') || 'Sous-total HT',
-      lblTax:      get('builder-lbl-tax')      || 'TVA',
-      lblTotal:    get('builder-lbl-total')    || 'Total TTC',
-      lblDeposit:  get('builder-lbl-deposit')  || 'Acompte déjà versé',
-      lblBalance:  get('builder-lbl-balance')  || 'Solde net à payer',
+      lblTax: get('builder-lbl-tax') || 'TVA',
+      lblTotal: get('builder-lbl-total') || 'Total TTC',
+      lblDeposit: get('builder-lbl-deposit') || 'Acompte déjà versé',
+      lblBalance: get('builder-lbl-balance') || 'Solde net à payer',
       items, subtotal, discount, showDiscount, showVat,
       taxAmount: showVat ? totalTaxAmount : 0,
       grandTotal, deposit, showDeposit, balanceDue, currency,
-      terms:               get('builder-terms')                  || '',
-      paymentMethod:       get('builder-payment-method')         || '',
-      paymentDetails:      get('builder-payment-details')        || '',
-      showPaymentMethods:  getChecked('builder-toggle-payment-methods'),
+      terms: get('builder-terms') || '',
+      paymentMethod: get('builder-payment-method') || '',
+      paymentDetails: get('builder-payment-details') || '',
+      showPaymentMethods: getChecked('builder-toggle-payment-methods'),
       selectedPaymentMethods: (window.KivoApp && typeof window.KivoApp.getSelectedPaymentMethodsFromBuilder === 'function')
         ? window.KivoApp.getSelectedPaymentMethodsFromBuilder()
         : [],
       paymentConfig: (window.KivoApp && typeof window.KivoApp.getPaymentConfig === 'function')
         ? window.KivoApp.getPaymentConfig()
         : (biz.paymentConfig || null),
-      notes:               get('builder-notes')                  || '',
-      showNotes:           getChecked('builder-toggle-notes'),
-      thankYouText:        get('builder-thankyou')               || '',
-      showThankYou:        getChecked('builder-toggle-thankyou'),
-      legalNotices:        get('builder-legal-notices')          || '',
-      showLegalNotices:    getChecked('builder-toggle-legal'),
+      notes: get('builder-notes') || '',
+      showNotes: getChecked('builder-toggle-notes'),
+      thankYouText: get('builder-thankyou') || '',
+      showThankYou: getChecked('builder-toggle-thankyou'),
+      legalNotices: get('builder-legal-notices') || '',
+      showLegalNotices: getChecked('builder-toggle-legal'),
       primaryColor: (() => {
         const c = (document.getElementById('builder-color-primary') || {}).value || biz.primaryColor;
         return (!c || c === '#000000' || c === '#000') ? '#4F46E5' : c;
@@ -1590,12 +1613,12 @@ window.KivoTemplates = {
           <div>${[(d.biz && d.biz.name) || (d.biz && d.biz.owner) || '', d.biz && d.biz.address, d.biz && d.biz.phone, d.biz && d.biz.email].filter(Boolean).join(' · ')}</div>
           ${d.legalNotices ? `<div style="margin-top:4px;font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};">${d.legalNotices}</div>` : ''}
           ${(() => {
-            const legals = [];
-            if (d.biz && d.biz.rccm) legals.push(`RCCM : <strong>${d.biz.rccm}</strong>`);
-            if (d.biz && d.biz.niu) legals.push(`NIU : <strong>${d.biz.niu}</strong>`);
-            if (legals.length === 0 && d.biz && d.biz.taxId) legals.push(`${this.getLegalLabel(d.biz)} : <strong>${d.biz.taxId}</strong>`);
-            return legals.length > 0 ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
-          })()}
+          const legals = [];
+          if (d.biz && d.biz.rccm) legals.push(`RCCM : <strong>${d.biz.rccm}</strong>`);
+          if (d.biz && d.biz.niu) legals.push(`NIU : <strong>${d.biz.niu}</strong>`);
+          if (legals.length === 0 && d.biz && d.biz.taxId) legals.push(`${this.getLegalLabel(d.biz)} : <strong>${d.biz.taxId}</strong>`);
+          return legals.length > 0 ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
+        })()}
           ${(d.client && d.client.taxId) ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>` : ''}
         </div>` : ''}
       </div>
@@ -1993,10 +2016,10 @@ window.KivoTemplates = {
 
         <div style="margin-top:auto;padding:0 38px 24px 38px;">
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            boxBg: panelBg,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '250px', lineColor: ac })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: panelBg,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '250px', lineColor: ac })
+    })}
         </div>
       </div>`;
   },
@@ -2042,9 +2065,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol, boxBg: rowRose,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowRose, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol, boxBg: rowRose,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowRose, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:6px;background:linear-gradient(125deg,${ac} 0%,${ac} 12%,#FFFFFF 12%,#FFFFFF 13.5%,${ac} 13.5%,${ac} 100%);"></div>
           <div style="height:14px;background:linear-gradient(125deg,${sec} 0%,${sec} 11%,${ac} 11%,${ac} 12.5%,#FFFFFF 12.5%,#FFFFFF 14.5%,${sec} 14.5%,${sec} 100%);"></div>
@@ -2100,9 +2123,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 36px 12px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '278px', rowBg: isDarkBg ? '#1E222B' : '#F8FAFC', totalBg: ac, totalTxt: this.isHexDark(ac) ? sec : '#0F172A' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '278px', rowBg: isDarkBg ? '#1E222B' : '#F8FAFC', totalBg: ac, totalTxt: this.isHexDark(ac) ? sec : '#0F172A' })
+    })}
           </div>
           <div style="background:${ac};height:10px;border-top:2.5px solid ${sec};"></div>
         </div>
@@ -2157,9 +2180,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 40px 14px 40px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: isDarkBg ? '#222631' : '#F3F4F6', rowLabelColor: sec, totalBg: ac, totalTxt: sec })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: isDarkBg ? '#222631' : '#F3F4F6', rowLabelColor: sec, totalBg: ac, totalTxt: sec })
+    })}
           </div>
           <div style="position:relative;background:${ac};height:24px;clip-path:polygon(0 0,100% 35%,100% 100%,0 100%);"></div>
         </div>
@@ -2199,9 +2222,9 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'mintStack', ac, sec, isDark: isDarkBg, width: '265px' })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'mintStack', ac, sec, isDark: isDarkBg, width: '265px' })
+    })}
       </div>`;
   },
 
@@ -2238,10 +2261,10 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          borderCol: ac,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      borderCol: ac,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
       </div>`;
   },
 
@@ -2282,10 +2305,10 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          boxBg: pillBg, borderCol: ac,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '310px' })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: pillBg, borderCol: ac,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '310px' })
+    })}
       </div>`;
   },
 
@@ -2321,10 +2344,10 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          borderCol: ac,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'doubleRule', doubleRule: true, ac, sec, isDark: isDarkBg, width: '255px', totalColor: headCol })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      borderCol: ac,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'doubleRule', doubleRule: true, ac, sec, isDark: isDarkBg, width: '255px', totalColor: headCol })
+    })}
       </div>`;
   },
 
@@ -2363,9 +2386,9 @@ window.KivoTemplates = {
 
         <div style="margin-top:auto;position:relative;padding:0 40px 20px 40px;">
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '250px', lineColor: ac, totalColor: headCol })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '250px', lineColor: ac, totalColor: headCol })
+    })}
           <div style="position:absolute;left:0;bottom:14px;width:22px;height:36px;background:${ac};border-radius:0 14px 14px 0;"></div>
         </div>
       </div>`;
@@ -2414,9 +2437,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '278px' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '278px' })
+    })}
           </div>
           <div style="display:grid;grid-template-columns:4fr 5fr 1fr;height:18px;">
             <div style="background:${ac};"></div>
@@ -2467,9 +2490,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol, boxBg: rowTint,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowTint, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol, boxBg: rowTint,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowTint, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:26px;background:${ac};clip-path:polygon(0 0,14% 58%,100% 58%,100% 100%,0 100%);"></div>
         </div>
@@ -2523,9 +2546,9 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'doubleRule', doubleRule: true, ac, sec, isDark: isDarkBg, width: '270px', totalColor: headCol })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'doubleRule', doubleRule: true, ac, sec, isDark: isDarkBg, width: '270px', totalColor: headCol })
+    })}
       </div>`;
   },
 
@@ -2573,10 +2596,10 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;">
           <div style="padding:0 40px 26px 40px;position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac: sec, sec: ac, isDark: isDarkBg, headCol, mutedCol, textCol,
-              boxBg: stripBg,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac: sec, sec: ac, isDark: isDarkBg, width: '265px', rowBg: bg, totalBg: sec, totalTxt: '#FFFFFF' })
-            })}
+      ac: sec, sec: ac, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: stripBg,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac: sec, sec: ac, isDark: isDarkBg, width: '265px', rowBg: bg, totalBg: sec, totalTxt: '#FFFFFF' })
+    })}
           </div>
           <svg viewBox="0 0 800 50" preserveAspectRatio="none" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:46px;opacity:0.25;pointer-events:none;z-index:1;">
             <path d="M0,20 C200,55 400,-5 800,32 L800,50 L0,50 Z" fill="${sec}"/>
@@ -2638,9 +2661,9 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
       </div>`;
   },
 
@@ -2679,9 +2702,9 @@ window.KivoTemplates = {
           </div>
 
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#222631' : '#F8FAFC', totalBg: ac, totalTxt: acTxt })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#222631' : '#F8FAFC', totalBg: ac, totalTxt: acTxt })
+    })}
         </div>
       </div>`;
   },
@@ -2721,9 +2744,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;">
           <div style="padding:0 40px 36px 40px;position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: ac, rowLabelColor: acTxt, valueColor: acTxt, totalBg: sec, totalTxt: '#FFFFFF' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: ac, rowLabelColor: acTxt, valueColor: acTxt, totalBg: sec, totalTxt: '#FFFFFF' })
+    })}
           </div>
           <svg viewBox="0 0 800 54" preserveAspectRatio="none" style="position:absolute;right:0;bottom:0;width:62%;height:48px;pointer-events:none;z-index:1;">
             <path d="M80,54 C140,8 280,26 420,14 C560,2 690,8 800,0 L800,54 Z" fill="${ac}"/>
@@ -2773,9 +2796,9 @@ window.KivoTemplates = {
 
         <div style="margin-top:auto;padding:0 38px 24px 38px;border-left:10px solid ${ac};">
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '260px', lineColor: ac })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '260px', lineColor: ac })
+    })}
         </div>
       </div>`;
   },
@@ -2825,9 +2848,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="background:${topBand};height:18px;display:flex;">
             <div style="width:52%;background:${ac};clip-path:polygon(0 0,94% 0,100% 50%,94% 100%,0 100%);"></div>
@@ -2884,9 +2907,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;">
           <div style="padding:0 38px 34px 38px;position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '255px', lineColor: ac })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '255px', lineColor: ac })
+    })}
           </div>
           <svg viewBox="0 0 800 44" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:65%;height:40px;pointer-events:none;z-index:1;">
             <path d="M0,12 C220,0 420,16 580,44 L0,44 Z" fill="${ac}"/>
@@ -2935,9 +2958,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;">
           <div style="padding:0 40px 20px 40px;position:relative;z-index:1;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: ac, rowLabelColor: acTxt, valueColor: acTxt, totalBg: sec, totalTxt: '#FFFFFF' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: ac, rowLabelColor: acTxt, valueColor: acTxt, totalBg: sec, totalTxt: '#FFFFFF' })
+    })}
           </div>
           <div style="height:16px;background:${sec};"></div>
         </div>
@@ -2983,10 +3006,10 @@ window.KivoTemplates = {
             <div style="font-size:26px;font-weight:900;color:${ac};">${this.fmt(d.grandTotal, d.currency)}</div>
           </div>
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: this.isHexDark(botBg), headCol: botTxt, mutedCol: this.isHexDark(botBg) ? '#CBD5E1' : '#334155', textCol: botTxt,
-            boxBg: this.isHexDark(botBg) ? '#15202E' : 'rgba(255,255,255,0.65)', borderCol: this.hexToRgba(ac, 0.25),
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: this.isHexDark(botBg), width: '260px', lineColor: ac })
-          })}
+      ac, sec, isDark: this.isHexDark(botBg), headCol: botTxt, mutedCol: this.isHexDark(botBg) ? '#CBD5E1' : '#334155', textCol: botTxt,
+      boxBg: this.isHexDark(botBg) ? '#15202E' : 'rgba(255,255,255,0.65)', borderCol: this.hexToRgba(ac, 0.25),
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: this.isHexDark(botBg), width: '260px', lineColor: ac })
+    })}
         </div>
       </div>`;
   },
@@ -3031,9 +3054,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;padding:0 40px 28px 40px;">
           <div style="position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="position:absolute;bottom:0;left:0;width:190px;height:44px;background:${ac};border-radius:0 28px 0 0;opacity:0.92;z-index:1;"></div>
         </div>
@@ -3075,9 +3098,9 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: 'transparent', totalBg: ac, totalTxt: acTxt })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: 'transparent', totalBg: ac, totalTxt: acTxt })
+    })}
       </div>`;
   },
 
@@ -3119,9 +3142,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;padding:0 40px 28px 40px;">
           <div style="position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '255px', lineColor: ac, totalColor: headCol })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '255px', lineColor: ac, totalColor: headCol })
+    })}
           </div>
           <div style="position:absolute;bottom:-35px;right:-24px;width:130px;height:130px;border-radius:50%;background:${ac};opacity:0.9;z-index:1;"></div>
         </div>
@@ -3167,9 +3190,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 40px 18px 40px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:26px;background:${ac};clip-path:polygon(0 0,34% 0,42% 100%,0 100%);"></div>
         </div>
@@ -3218,9 +3241,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="background:${sec};color:${secTxt};height:16px;"></div>
         </div>
@@ -3270,9 +3293,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:24px;background:${sec};clip-path:polygon(45% 0,100% 0,100% 100%,0 100%,0 66%,38% 66%);"></div>
         </div>
@@ -3318,9 +3341,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 40px 16px 40px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:22px;background:${ac};"></div>
         </div>
@@ -3365,9 +3388,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '275px' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac, sec, isDark: isDarkBg, width: '275px' })
+    })}
           </div>
           <div style="height:22px;background:${ac};clip-path:polygon(52% 0,100% 0,100% 100%,44% 100%);"></div>
         </div>
@@ -3416,14 +3439,932 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;">
           <div style="padding:0 40px 44px 40px;position:relative;z-index:2;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: bg, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <svg viewBox="0 0 800 66" preserveAspectRatio="none" style="position:absolute;left:0;bottom:0;width:62%;height:58px;pointer-events:none;z-index:1;">
             <path d="M0,14 C180,-8 360,24 560,66 L0,66 Z" fill="${ac}" opacity="0.88"/>
             <path d="M0,32 C150,12 310,36 470,66 L0,66 Z" fill="${sec}" opacity="0.65"/>
           </svg>
+        </div>
+      </div>`;
+  },
+
+  // 38. MONO EDITORIAL (Haut clair éditorial + bloc inférieur sombre avec tableau et pilule totale)
+  renderMonoeditorial: function (d) {
+    const ac = d.primaryColor || '#1C1E21';
+    const sec = d.secondaryColor || '#475569';
+    const bg = d.bgColor || '#F3F4F6';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#111827';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const lineCol = isDarkBg ? '#334155' : '#94A3B8';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || '';
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const logo = (d.showLogo !== false) ? this.logoHtml(d.biz, 48, 'square', isDarkBg) : '';
+    const pos = (d.biz && d.biz.logoPosition) || 'right';
+    const docLbl = this.docTitleLabel(d);
+    const issueStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:28px 38px 18px 38px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-top:1px solid ${lineCol};border-bottom:1px solid ${lineCol};padding:14px 0;margin-bottom:16px;gap:16px;">
+            <div style="flex:1;">
+              ${this.renderClientClean(d, headCol, mutedCol, ac)}
+            </div>
+            <div style="text-align:right;font-size:12.5px;color:${mutedCol};line-height:1.55;">
+              ${d.docNum ? `<div><strong style="color:${headCol};">N° :</strong> ${d.docNum}</div>` : ''}
+              ${issueStr ? `<div><strong style="color:${headCol};">Date :</strong> ${issueStr}</div>` : ''}
+              ${dueStr ? `<div><strong style="color:${headCol};">Échéance :</strong> ${dueStr}</div>` : ''}
+              ${this.docStatusBadge(d)}
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap;">
+            ${pos === 'left' && logo ? `<div>${logo}</div>` : ''}
+            <div>
+              <div style="font-size:38px;font-weight:900;letter-spacing:-0.03em;color:${headCol};line-height:1;">${docLbl}</div>
+              ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="font-size:13px;font-weight:600;color:${mutedCol};margin-top:6px;">${d.subject.trim()}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:${pos === 'center' ? 'center' : 'flex-end'};gap:8px;">
+              ${pos !== 'left' && logo ? `<div>${logo}</div>` : ''}
+              ${bizName ? `<div style="background:${ac};color:${acTxt};padding:8px 18px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;">${bizName}</div>` : ''}
+            </div>
+          </div>
+
+          ${(d.biz && (d.biz.address || bizPhone || d.biz.email || d.biz.legal)) ? `
+            <div style="display:inline-block;border:1px solid ${lineCol};padding:10px 14px;font-size:11.5px;color:${mutedCol};line-height:1.55;margin-top:4px;">
+              <strong style="color:${headCol};display:block;margin-bottom:3px;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Émetteur</strong>
+              ${d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+              ${(bizPhone || d.biz.email) ? `<div>${[bizPhone, d.biz.email].filter(Boolean).join(' · ')}</div>` : ''}
+              ${d.biz.legal ? `<div>${d.biz.legal}</div>` : ''}
+            </div>` : ''}
+        </div>
+
+        <div style="margin-top:auto;background:${ac};color:${acTxt};padding:22px 38px 24px 38px;">
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;margin-bottom:16px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="border-bottom:1.5px solid ${acDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.25)'};color:${acTxt};">
+                <th style="padding:9px 8px;text-align:left;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colDesc || 'Description'}</th>
+                <th style="padding:9px 6px;text-align:center;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colQty || 'Qté'}</th>
+                <th style="padding:9px 8px;text-align:right;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colPrice || 'Prix Unit.'}</th>
+                <th style="padding:9px 6px;text-align:center;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colTax || 'TVA'}</th>
+                <th style="padding:9px 8px;text-align:right;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: acDark, rowEvenBg: ac, rowOddBg: ac, borderCss: `1px solid ${acDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)'}`, textColor: acTxt, mutedColor: acDark ? '#CBD5E1' : '#475569', totalColor: acTxt, pad: '9px 8px' })}</tbody>
+          </table>
+
+          ${this.renderAnchoredFooter(d, {
+            ac: acDark ? '#FFFFFF' : ac,
+            sec,
+            isDark: acDark,
+            headCol: acTxt,
+            mutedCol: acDark ? '#CBD5E1' : '#475569',
+            textCol: acTxt,
+            boxBg: acDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+            borderCol: acDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.15)',
+            thankCol: acTxt,
+            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '280px', valueColor: acTxt })
+          })}
+        </div>
+      </div>`;
+  },
+
+  // 39. TEAL ROUNDED (Cartes arrondies bleu pétrole + pastille client orange ambre)
+  renderTealrounded: function (d) {
+    const ac = d.primaryColor || '#0B435B';
+    const sec = d.secondaryColor || '#E67E22';
+    const bg = d.bgColor || '#F8FAFC';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : ac;
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const cardBg = isDarkBg ? '#1E222B' : '#FFFFFF';
+    const c = d.client || {};
+    const cPhone = c.phone ? (this.formatPhoneNumber(c.phone) || c.phone) : '';
+    const hasCli = this.hasClientData(d);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:28px 36px;color:${textCol};position:relative;">
+        <div>
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+
+          ${hasCli ? `
+            <div style="background:${ac};color:${acTxt};border-radius:16px;padding:14px 18px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.06em;opacity:0.8;margin-bottom:5px;">FACTURÉ À</div>
+                ${c.name ? `<span style="display:inline-block;background:${sec};color:${secTxt};padding:4px 14px;border-radius:999px;font-size:14px;font-weight:800;">${c.name}</span>` : ''}
+                ${c.company ? `<div style="font-size:12.5px;font-weight:600;margin-top:5px;">${c.company}</div>` : ''}
+              </div>
+              <div style="text-align:right;font-size:12px;line-height:1.5;opacity:0.95;">
+                ${c.address ? `<div>${c.address}</div>` : ''}
+                ${cPhone ? `<div>${cPhone}</div>` : ''}
+                ${c.email ? `<div>${c.email}</div>` : ''}
+                ${c.taxId ? `<div>${c.legalFieldName || 'N° Fiscal'} : ${c.taxId}</div>` : ''}
+              </div>
+            </div>` : ''}
+
+          <div style="background:${cardBg};border-radius:16px;overflow:hidden;border:1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'};box-shadow:0 4px 16px rgba(15,23,42,0.05);">
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:38px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:11px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="padding:11px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:11px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:11px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:11px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:11px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: cardBg, rowOddBg: isDarkBg ? '#222631' : '#F8FAFC', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#F1F5F9'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        ${this.renderAnchoredFooter(d, {
+          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+          boxBg: cardBg,
+          totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
+        })}
+      </div>`;
+  },
+
+  // 40. PEACH GLOW (Halo corail doux + bloc sombre arrondi en bas)
+  renderPeachblur: function (d) {
+    const ac = d.primaryColor || '#1F2937';
+    const sec = d.secondaryColor || '#F59E6C';
+    const bg = d.bgColor || '#FDFCFB';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : ac;
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const glowTop = this.hexToRgba(sec, 0.38);
+    const glowBot = this.hexToRgba(sec, 0.32);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:32px 38px;color:${textCol};position:relative;overflow:hidden;">
+        <div style="position:absolute;top:-55px;right:-35px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,${glowTop} 0%,transparent 72%);pointer-events:none;"></div>
+        <div style="position:absolute;bottom:-60px;left:-45px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,${glowBot} 0%,transparent 72%);pointer-events:none;"></div>
+
+        <div style="position:relative;z-index:2;">
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '32px' })}
+          ${this.renderClientClean(d, headCol, mutedCol, sec)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr style="border-top:1.5px solid ${headCol};border-bottom:1.5px solid ${headCol};color:${headCol};">
+                <th style="padding:10px 8px;text-align:left;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colDesc || 'Description'}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colQty || 'Qté'}</th>
+                <th style="padding:10px 8px;text-align:right;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colPrice || 'Prix Unit.'}</th>
+                <th style="padding:10px 6px;text-align:center;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colTax || 'TVA'}</th>
+                <th style="padding:10px 8px;text-align:right;font-weight:800;font-size:11px;text-transform:uppercase;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: isDarkBg ? '#1E222B' : '#EAECEF', rowOddBg: 'transparent', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;position:relative;z-index:2;">
+          <div style="border-left:5px solid ${ac};background:${isDarkBg ? '#1E222B' : '#FFFFFF'};border-radius:0 18px 18px 0;padding:10px 16px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: isDarkBg ? '#252A36' : '#F8FAFC', totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 41. FOREST MINT (En-tête menthe courbé + lignes sable + base vert forêt)
+  renderForestcard: function (d) {
+    const ac = d.primaryColor || '#214732';
+    const sec = d.secondaryColor || '#5BB381';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const sandBg = isDarkBg ? '#26231F' : '#EDE0CE';
+    const docLbl = this.docTitleLabel(d).toUpperCase();
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div style="background:${sec};color:${secTxt};padding:18px 42px 18px 36px;border-radius:0 0 48px 0;font-size:28px;font-weight:900;letter-spacing:0.04em;">${docLbl}</div>
+            <div style="background:${ac};color:${acTxt};width:78px;height:58px;border-radius:0 0 0 38px;display:flex;align-items:center;justify-content:center;font-size:18px;letter-spacing:4px;opacity:0.95;">&#8226;&#8226;</div>
+          </div>
+
+          <div style="padding:18px 36px 14px 36px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, docLbl: '', titleFontSize: '18px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <div style="border-radius:14px;overflow:hidden;border:1px solid ${isDarkBg ? '#2D323F' : '#DFD3C3'};">
+              <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+                <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+                <thead>
+                  <tr style="background:${sec};color:${secTxt};">
+                    <th style="padding:10px 6px;text-align:center;font-weight:800;">N°</th>
+                    <th style="padding:10px 10px;text-align:left;font-weight:800;">${d.colDesc || 'Description'}</th>
+                    <th style="padding:10px 6px;text-align:center;font-weight:800;">${d.colQty || 'Qté'}</th>
+                    <th style="padding:10px 8px;text-align:right;font-weight:800;">${d.colPrice || 'Prix'}</th>
+                    <th style="padding:10px 6px;text-align:center;font-weight:800;">${d.colTax || 'TVA'}</th>
+                    <th style="padding:10px 10px;text-align:right;font-weight:800;">${d.colTotal || 'Total'}</th>
+                  </tr>
+                </thead>
+                <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: sandBg, rowOddBg: sandBg, borderCss: `1px solid ${isDarkBg ? '#334155' : 'rgba(255,255,255,0.65)'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;background:${ac};color:${acTxt};padding:18px 36px 20px 36px;">
+          ${this.renderAnchoredFooter(d, {
+            ac: acDark ? '#FFFFFF' : ac,
+            sec,
+            isDark: acDark,
+            headCol: acTxt,
+            mutedCol: acDark ? '#D1FAE5' : '#475569',
+            textCol: acTxt,
+            boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#F8FAFC',
+            borderCol: acDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1',
+            thankCol: acTxt,
+            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '275px', valueColor: acTxt })
+          })}
+        </div>
+      </div>`;
+  },
+
+  // 42. GEO GOLD (Motif géométrique or + badge ardoise + tableau champagne)
+  renderGeoarchitect: function (d) {
+    const ac = d.primaryColor || '#1E2229';
+    const sec = d.secondaryColor || '#C9AE82';
+    const bg = d.bgColor || '#F8F8F7';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#0F172A';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const tintRow = isDarkBg ? '#26231C' : this.hexToRgba(sec, 0.2);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="height:56px;background:repeating-linear-gradient(60deg,${this.hexToRgba(sec, 0.24)} 0 2px,transparent 2px 14px),repeating-linear-gradient(-60deg,${this.hexToRgba(sec, 0.24)} 0 2px,transparent 2px 14px);border-bottom:3px solid ${sec};display:flex;justify-content:space-between;align-items:flex-end;padding:0 36px;">
+            <div style="background:${ac};color:${acTxt};padding:10px 20px;font-weight:800;font-size:13px;letter-spacing:0.04em;transform:translateY(10px);">${(d.biz && (d.biz.name || d.biz.owner)) || this.docTitleLabel(d)}</div>
+            <div style="background:${sec};color:${secTxt};padding:7px 22px;font-weight:900;font-size:17px;letter-spacing:0.08em;transform:translateY(12px);">${this.docTitleLabel(d).toUpperCase()}</div>
+          </div>
+
+          <div style="padding:26px 36px 14px 36px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, docLbl: '', titleFontSize: '18px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, sec)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: tintRow, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#334155' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 36px 14px 36px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac: sec, sec: ac, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: sec, totalTxt: secTxt })
+            })}
+          </div>
+          <div style="height:10px;background:linear-gradient(90deg,${ac} 0%,${ac} 65%,${sec} 65%,${sec} 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 43. ROYAL FOLDER (Arche violet royal + tableau en pilules + carte dorée)
+  renderRoyalarch: function (d) {
+    const ac = d.primaryColor || '#3E2873';
+    const sec = d.secondaryColor || '#E5C687';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : ac;
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const panelBg = isDarkBg ? '#222631' : '#EAECEF';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="height:26px;background:${ac};border-radius:0 0 24px 24px;"></div>
+          <div style="padding:20px 36px 14px 36px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
+              <div style="flex:1;">
+                ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+              </div>
+              <div style="background:${sec};color:${secTxt};border-radius:14px;padding:10px 16px;text-align:right;min-width:145px;">
+                <div style="font-size:10px;font-weight:800;text-transform:uppercase;opacity:0.8;">${d.lblTotal || 'Total TTC'}</div>
+                <div style="font-size:18px;font-weight:900;margin-top:2px;">${this.fmt(d.grandTotal, d.currency)}</div>
+              </div>
+            </div>
+
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <div style="background:${panelBg};border-radius:16px;padding:14px;">
+              <table style="width:100%;border-collapse:separate;border-spacing:0 7px;table-layout:fixed;font-size:12.5px;">
+                <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:108px;"><col style="width:52px;"><col style="width:114px;"></colgroup>
+                <thead>
+                  <tr>
+                    <th style="background:${ac};color:${acTxt};padding:9px 6px;text-align:center;font-weight:700;border-radius:999px 0 0 999px;">N°</th>
+                    <th style="background:${ac};color:${acTxt};padding:9px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                    <th style="background:${ac};color:${acTxt};padding:9px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                    <th style="background:${ac};color:${acTxt};padding:9px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                    <th style="background:${ac};color:${acTxt};padding:9px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                    <th style="background:${ac};color:${acTxt};padding:9px 10px;text-align:right;font-weight:700;border-radius:0 999px 999px 0;">${d.colTotal || 'Total'}</th>
+                  </tr>
+                </thead>
+                <tbody>${this.renderRowsCustom(d, { showIndex: true, pill: true, isDark: isDarkBg, rowEvenBg: isDarkBg ? '#181B24' : '#FFFFFF', rowOddBg: isDarkBg ? '#181B24' : '#FFFFFF', borderCss: 'none', textColor: textCol, mutedColor: mutedCol, totalColor: headCol, pad: '8px 8px' })}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 36px 16px 36px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              boxBg: this.hexToRgba(sec, 0.25),
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: this.hexToRgba(sec, 0.28), totalBg: sec, totalTxt: secTxt })
+            })}
+          </div>
+          <div style="height:20px;background:${ac};border-radius:20px 20px 0 0;"></div>
+        </div>
+      </div>`;
+  },
+
+  // 44. PLUM EDITORIAL (Colonne gauche anthracite/violette + tableau lilas)
+  renderPlumsplit: function (d) {
+    const ac = d.primaryColor || '#6D529D';
+    const sec = d.secondaryColor || '#2E3036';
+    const bg = d.bgColor || '#F4F4F6';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secDark = this.isHexDark(sec);
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#1E293B';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const lilacBg = isDarkBg ? '#262135' : this.hexToRgba(ac, 0.14);
+    const logo = (d.showLogo !== false) ? this.logoHtml(d.biz, 60, 'square', secDark) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || '';
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:grid;grid-template-columns:185px 1fr;color:${textCol};position:relative;">
+        <div style="background:linear-gradient(180deg,${sec} 0%,${sec} 62%,${ac} 62%,${ac} 100%);color:#FFFFFF;padding:28px 18px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            ${logo ? `<div style="margin-bottom:18px;">${logo}</div>` : ''}
+            ${bizName ? `<div style="font-size:15px;font-weight:800;line-height:1.25;margin-bottom:8px;">${bizName}</div>` : ''}
+            <div style="font-size:11.5px;opacity:0.86;line-height:1.55;">
+              ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+              ${bizPhone ? `<div>${bizPhone}</div>` : ''}
+              ${d.biz && d.biz.email ? `<div style="word-break:break-all;">${d.biz.email}</div>` : ''}
+            </div>
+          </div>
+          ${(d.biz && d.biz.legal) ? `<div style="font-size:10.5px;opacity:0.85;border-top:1px solid rgba(255,255,255,0.22);padding-top:10px;">${d.biz.legal}</div>` : ''}
+        </div>
+
+        <div style="padding:28px 32px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;">
+              <div>
+                <div style="font-size:34px;font-weight:900;color:${headCol};letter-spacing:-0.02em;line-height:1;">${this.docTitleLabel(d)}.</div>
+                ${(d.showSubject !== false && d.subject && d.subject.trim()) ? `<div style="font-size:12.5px;color:${mutedCol};margin-top:4px;">${d.subject.trim()}</div>` : ''}
+              </div>
+              <div style="text-align:right;font-size:12px;color:${mutedCol};">
+                ${d.docNum ? `<div style="font-weight:800;color:${headCol};font-size:14px;">${d.docNum}</div>` : ''}
+                ${d.issueDate ? `<div>Date : ${this.formatDocDate(d.issueDate)}</div>` : ''}
+                ${d.dueDate ? `<div>Échéance : ${this.formatDocDate(d.dueDate)}</div>` : ''}
+                ${this.docStatusBadge(d)}
+              </div>
+            </div>
+
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;">
+              ${this.tableColgroup()}
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:9px 8px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                  <th style="padding:9px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                  <th style="padding:9px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                  <th style="padding:9px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                  <th style="padding:9px 8px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: lilacBg, rowOddBg: lilacBg, borderCss: `1px solid ${isDarkBg ? '#334155' : 'rgba(255,255,255,0.65)'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+
+          ${this.renderAnchoredFooter(d, {
+            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+            boxBg: lilacBg,
+            totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '255px', rowBg: lilacBg, totalBg: ac, totalTxt: acTxt })
+          })}
+        </div>
+      </div>`;
+  },
+
+  // 45. BAUHAUS NAVY (Tuiles géométriques marine + bloc bas plein)
+  renderBauhausblue: function (d) {
+    const ac = d.primaryColor || '#3B4677';
+    const sec = d.secondaryColor || '#64748B';
+    const bg = d.bgColor || '#F8F9FA';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#111827';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const c = d.client || {};
+    const cPhone = c.phone ? (this.formatPhoneNumber(c.phone) || c.phone) : '';
+    const hasCli = this.hasClientData(d);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;overflow:hidden;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div style="display:grid;grid-template-columns:28px 28px;grid-template-rows:28px 28px;">
+              <div style="background:${ac};"></div>
+              <div style="background:${this.hexToRgba(ac, 0.45)};border-radius:0 0 28px 0;"></div>
+              <div style="background:${this.hexToRgba(ac, 0.7)};border-radius:28px 0 0 0;"></div>
+              <div style="background:${ac};"></div>
+            </div>
+            <div style="flex:1;padding:24px 36px 8px 20px;">
+              ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '34px' })}
+            </div>
+          </div>
+
+          <div style="padding:4px 36px 14px 36px;">
+            ${hasCli ? `
+              <div style="margin-bottom:16px;">
+                <div style="font-size:11px;font-weight:700;color:${mutedCol};text-transform:uppercase;margin-bottom:4px;">FACTURÉ À</div>
+                ${c.name ? `<div style="display:inline-block;background:${ac};color:${acTxt};padding:5px 16px;font-size:15px;font-weight:800;margin-bottom:5px;">${c.name}</div>` : ''}
+                <div style="font-size:12.5px;color:${mutedCol};line-height:1.45;">
+                  ${[c.company, c.address, cPhone, c.email, c.taxId].filter(Boolean).join(' · ')}
+                </div>
+              </div>` : ''}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              ${this.tableColgroup()}
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#222631' : '#EAECEF', borderCss: `1px solid ${isDarkBg ? '#334155' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 36px 14px 36px;display:flex;justify-content:flex-end;">
+            ${this.renderTotalsCustom(d, { variant: 'flat', ac, sec, isDark: isDarkBg, width: '265px', totalColor: headCol })}
+          </div>
+          <div style="background:${ac};color:${acTxt};padding:18px 36px 20px 36px;">
+            ${this.renderAnchoredFooter(d, {
+              ac: acDark ? '#FFFFFF' : ac,
+              sec,
+              isDark: acDark,
+              headCol: acTxt,
+              mutedCol: acDark ? '#E2E8F0' : '#475569',
+              textCol: acTxt,
+              boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+              borderCol: acDark ? 'rgba(255,255,255,0.22)' : '#CBD5E1',
+              thankCol: acTxt,
+              totalsHtml: '<div></div>'
+            })}
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // 46. EMBER NOIR (En-tête noir profond + cartes orange vif)
+  renderEmbernoir: function (d) {
+    const ac = d.primaryColor || '#E57330';
+    const sec = d.secondaryColor || '#0B0B0D';
+    const bg = d.bgColor || '#F9FAFB';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secDark = this.isHexDark(sec);
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#111827';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="background:${sec};color:${secTxt};padding:26px 38px 24px 38px;border-bottom:6px solid ${ac};">
+            ${this.renderCornerHeader(d, { ac, titleColor: secTxt, docTitleColor: ac, mutedColor: secDark ? '#CBD5E1' : '#475569', darkLogo: secDark, titleFontSize: '34px' })}
+          </div>
+
+          <div style="padding:18px 38px 14px 38px;">
+            ${this.renderClientClean(d, headCol, mutedCol, ac, isDarkBg ? '#261D17' : this.hexToRgba(ac, 0.1))}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              ${this.tableColgroup()}
+              <thead>
+                <tr>
+                  <th style="background:${sec};color:${secTxt};padding:10px 12px;text-align:left;font-weight:700;border-radius:999px 0 0 999px;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:10px 12px;text-align:right;font-weight:700;border-radius:0 999px 999px 0;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#222631' : '#EAECEF', borderCss: `1px solid ${isDarkBg ? '#334155' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 38px 14px 38px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
+            })}
+          </div>
+          <div style="height:24px;background:linear-gradient(125deg,${ac} 0%,${ac} 22%,${sec} 22%,${sec} 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 47. SAND CORAL (Papier crème + bandeau corail arrondi + cartes duales)
+  renderSandcoral: function (d) {
+    const ac = d.primaryColor || '#EB7856';
+    const sec = d.secondaryColor || '#141519';
+    const bg = d.bgColor || '#F9F4DF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secDark = this.isHexDark(sec);
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#111827';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#475569';
+    const c = d.client || {};
+    const cPhone = c.phone ? (this.formatPhoneNumber(c.phone) || c.phone) : '';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="background:${sec};color:${secTxt};padding:24px 36px 34px 36px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: secTxt, docTitleColor: secTxt, mutedColor: secDark ? '#CBD5E1' : '#475569', darkLogo: secDark, titleFontSize: '32px' })}
+          </div>
+
+          <div style="margin:-18px 36px 16px 36px;background:${ac};color:${acTxt};border-radius:16px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;box-shadow:0 6px 16px rgba(15,23,42,0.08);">
+            <div>
+              ${this.hasClientData(d) ? `
+                <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;opacity:0.85;">FACTURÉ À</div>
+                ${c.name ? `<div style="font-size:16px;font-weight:800;">${c.name}</div>` : ''}
+                <div style="font-size:12px;opacity:0.9;">${[c.company, c.address, cPhone, c.email].filter(Boolean).join(' · ')}</div>` : `<div style="font-weight:800;font-size:15px;">${this.docTitleLabel(d)}</div>`}
+            </div>
+            <div style="background:#F6D354;color:#111827;padding:7px 16px;border-radius:999px;font-size:16px;font-weight:900;">${this.fmt(d.grandTotal, d.currency)}</div>
+          </div>
+
+          <div style="padding:0 36px 12px 36px;">
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              ${this.tableColgroup()}
+              <thead>
+                <tr>
+                  <th style="background:${sec};color:${secTxt};padding:9px 12px;text-align:left;font-weight:700;border-radius:999px 0 0 999px;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:9px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:9px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:9px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="background:${sec};color:${secTxt};padding:9px 12px;text-align:right;font-weight:700;border-radius:0 999px 999px 0;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#26241E' : '#EFE7C8', borderCss: `1px solid ${isDarkBg ? '#334155' : 'rgba(15,23,42,0.08)'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="padding:0 36px 24px 36px;">
+          ${this.renderAnchoredFooter(d, {
+            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+            boxBg: this.hexToRgba(ac, 0.16),
+            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: sec, sec: ac, isDark: isDarkBg, width: '270px' })
+          })}
+        </div>
+      </div>`;
+  },
+
+  // 48. VINTAGE KRAFT (Style papier kraft rétro + bandeaux sombres classiques)
+  renderVintagesepia: function (d) {
+    const ac = d.primaryColor || '#2B2825';
+    const sec = d.secondaryColor || '#8C6D46';
+    const bg = d.bgColor || '#DFC7A7';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#F5EDE0' : ac;
+    const textCol = isDarkBg ? '#E2D7C5' : '#2B2825';
+    const mutedCol = isDarkBg ? '#C2B39B' : '#574C3D';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Georgia,'Times New Roman',serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:30px 38px;color:${textCol};position:relative;">
+        <div>
+          <div style="border-top:2px solid ${ac};border-bottom:1px solid ${ac};padding:14px 0 4px 0;margin-bottom:14px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          </div>
+
+          ${this.renderClientClean(d, headCol, mutedCol, sec, isDarkBg ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)', ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr style="background:${ac};color:${acTxt};">
+                <th style="padding:9px 6px;text-align:center;font-weight:700;">N°</th>
+                <th style="padding:9px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="padding:9px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="padding:9px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix Unit.'}</th>
+                <th style="padding:9px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="padding:9px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: 'transparent', rowOddBg: isDarkBg ? 'rgba(255,255,255,0.04)' : 'rgba(43,40,37,0.05)', borderCss: `1px solid ${this.hexToRgba(ac, 0.3)}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        ${this.renderAnchoredFooter(d, {
+          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+          boxBg: isDarkBg ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)',
+          borderCol: ac,
+          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#2B2825' : 'rgba(255,255,255,0.45)', totalBg: ac, totalTxt: acTxt })
+        })}
+      </div>`;
+  },
+
+  // 49. AQUA GRID (Cadre bleu cyan biseauté + grille complète structurée)
+  renderAquagrid: function (d) {
+    const ac = d.primaryColor || '#0881A3';
+    const sec = d.secondaryColor || '#00A8CC';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : ac;
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#475569';
+    const gridBdr = isDarkBg ? '#334155' : this.hexToRgba(ac, 0.35);
+    const cellTint = isDarkBg ? '#1D2935' : this.hexToRgba(sec, 0.1);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="height:24px;background:linear-gradient(90deg,${ac} 0%,${sec} 100%);clip-path:polygon(0 0,100% 0,100% 100%,88% 45%,12% 45%,0 100%);margin-bottom:8px;"></div>
+          <div style="padding:8px 36px 14px 36px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: ac, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+            ${this.renderClientClean(d, headCol, mutedCol, ac, cellTint, gridBdr)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:9px 6px;text-align:center;border:1px solid ${ac};font-weight:700;">N°</th>
+                  <th style="padding:9px 10px;text-align:left;border:1px solid ${ac};font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:9px 6px;text-align:center;border:1px solid ${ac};font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:9px 8px;text-align:right;border:1px solid ${ac};font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:9px 6px;text-align:center;border:1px solid ${ac};font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:9px 10px;text-align:right;border:1px solid ${ac};font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, gridBorder: true, isDark: isDarkBg, rowEvenBg: cellTint, rowOddBg: bg, borderCss: `1px solid ${gridBdr}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 36px 14px 36px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              boxBg: cellTint, borderCol: gridBdr,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: cellTint, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="height:22px;background:linear-gradient(90deg,${sec} 0%,${ac} 100%);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 50. JADE WEDGE (Diagonale verte émeraude + bandeau bas plein)
+  renderJadewedge: function (d) {
+    const ac = d.primaryColor || '#047857';
+    const sec = d.secondaryColor || '#10B981';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : ac;
+    const textCol = isDarkBg ? '#E2E8F0' : '#1E293B';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const rowTint = isDarkBg ? '#182A24' : this.hexToRgba(sec, 0.12);
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div>
+          <div style="background:linear-gradient(115deg,${ac} 0%,${ac} 36%,${sec} 36%,${sec} 100%);color:${secTxt};padding:22px 38px;">
+            ${this.renderCornerHeader(d, { ac, titleColor: secTxt, docTitleColor: secTxt, mutedColor: this.isHexDark(sec) ? 'rgba(255,255,255,0.85)' : '#1E293B', darkLogo: this.isHexDark(sec), titleFontSize: '30px' })}
+          </div>
+
+          <div style="padding:18px 38px 14px 38px;">
+            ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+              <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:66px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+              <thead>
+                <tr style="background:${ac};color:${acTxt};">
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                  <th style="padding:10px 10px;text-align:left;font-weight:700;">${(d.colDesc || 'Description').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colQty || 'Qté').toUpperCase()}</th>
+                  <th style="padding:10px 8px;text-align:right;font-weight:700;">${(d.colPrice || 'Prix').toUpperCase()}</th>
+                  <th style="padding:10px 6px;text-align:center;font-weight:700;">${(d.colTax || 'TVA').toUpperCase()}</th>
+                  <th style="padding:10px 10px;text-align:right;font-weight:700;">${(d.colTotal || 'Total').toUpperCase()}</th>
+                </tr>
+              </thead>
+              <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: rowTint, rowOddBg: bg, borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 38px 14px 38px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowTint, totalBg: ac, totalTxt: acTxt })
+            })}
+          </div>
+          <div style="height:22px;background:${ac};"></div>
+        </div>
+      </div>`;
+  },
+
+  // 51. FLAME RED (Carte rouge latérale + tableau bicolore rouge/or)
+  renderFlamecard: function (d) {
+    const ac = d.primaryColor || '#C61D23';
+    const sec = d.secondaryColor || '#FBBF24';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acDark = this.isHexDark(ac);
+    const acTxt = acDark ? '#FFFFFF' : '#0F172A';
+    const secTxt = this.isHexDark(sec) ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : '#111827';
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+    const logo = (d.showLogo !== false) ? this.logoHtml(d.biz, 56, 'square', acDark) : '';
+    const bizName = (d.biz && (d.biz.name || d.biz.owner)) || '';
+    const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
+    const c = d.client || {};
+    const cPhone = c.phone ? (this.formatPhoneNumber(c.phone) || c.phone) : '';
+    const issueStr = d.issueDateFormatted || this.formatDocDate(d.issueDate);
+    const dueStr = d.dueDateFormatted || (d.dueDate ? this.formatDocDate(d.dueDate) : '');
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:0 36px 14px 36px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:18px;">
+            <div style="background:${ac};color:${acTxt};padding:22px 20px;border-radius:0 0 16px 16px;min-width:225px;max-width:270px;">
+              ${logo ? `<div style="margin-bottom:10px;">${logo}</div>` : ''}
+              ${bizName ? `<div style="font-size:15px;font-weight:800;margin-bottom:6px;">${bizName}</div>` : ''}
+              <div style="font-size:11.5px;opacity:0.9;line-height:1.45;margin-bottom:${this.hasClientData(d) ? '12px' : '0'};">
+                ${d.biz && d.biz.address ? `<div>${d.biz.address}</div>` : ''}
+                ${bizPhone ? `<div>${bizPhone}</div>` : ''}
+                ${d.biz && d.biz.email ? `<div>${d.biz.email}</div>` : ''}
+              </div>
+              ${this.hasClientData(d) ? `
+                <div style="border-top:1px solid rgba(255,255,255,0.28);padding-top:10px;">
+                  <div style="font-size:10px;text-transform:uppercase;opacity:0.85;">FACTURÉ À</div>
+                  ${c.name ? `<div style="font-size:14px;font-weight:800;margin-top:2px;">${c.name}</div>` : ''}
+                  <div style="font-size:11.5px;opacity:0.9;">${[c.company, c.address, cPhone, c.email].filter(Boolean).join(' · ')}</div>
+                </div>` : ''}
+            </div>
+
+            <div style="flex:1;padding-top:24px;text-align:right;">
+              <div style="font-size:32px;font-weight:900;color:${ac};letter-spacing:0.04em;line-height:1;">${this.docTitleLabel(d).toUpperCase()}</div>
+              <div style="margin-top:10px;font-size:12.5px;color:${mutedCol};line-height:1.6;">
+                ${d.docNum ? `<div><strong style="color:${headCol};">${d.docNum}</strong></div>` : ''}
+                ${issueStr ? `<div>Date : <strong style="color:${headCol};">${issueStr}</strong></div>` : ''}
+                ${dueStr ? `<div>Échéance : <strong style="color:${headCol};">${dueStr}</strong></div>` : ''}
+              </div>
+              ${this.docStatusBadge(d)}
+              <div style="margin-top:14px;display:inline-block;border-bottom:2px solid ${ac};padding-bottom:4px;">
+                <div style="font-size:10.5px;color:${mutedCol};font-weight:700;text-transform:uppercase;">${d.lblTotal || 'Total TTC'}</div>
+                <div style="font-size:21px;font-weight:900;color:${headCol};">${this.fmt(d.grandTotal, d.currency)}</div>
+              </div>
+            </div>
+          </div>
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            ${this.tableColgroup()}
+            <thead>
+              <tr>
+                <th style="background:${ac};color:${acTxt};padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#222631' : '#F3F4F6', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 36px 14px 36px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
+            })}
+          </div>
+          <div style="height:22px;background:linear-gradient(120deg,transparent 0%,transparent 48%,${sec} 48%,${sec} 51%,${ac} 51%,${ac} 100%);"></div>
+        </div>
+      </div>`;
+  },
+
+  // 52. CHAMPAGNE SLATE (Luxe or champagne & anthracite à pied biseauté)
+  renderChampagneslate: function (d) {
+    const ac = d.primaryColor || '#C29B61';
+    const sec = d.secondaryColor || '#2D2E32';
+    const bg = d.bgColor || '#FFFFFF';
+    const isDarkBg = this.isHexDark(bg);
+    const acTxt = this.isHexDark(ac) ? '#FFFFFF' : '#0F172A';
+    const secDark = this.isHexDark(sec);
+    const secTxt = secDark ? '#FFFFFF' : '#0F172A';
+    const headCol = isDarkBg ? '#FFFFFF' : sec;
+    const textCol = isDarkBg ? '#E2E8F0' : '#334155';
+    const mutedCol = isDarkBg ? '#94A3B8' : '#64748B';
+
+    return `
+      <div class="kivo-invoice-sheet" style="background:${bg};font-family:Inter,Arial,sans-serif;height:100%;min-height:100%;width:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:${textCol};position:relative;">
+        <div style="padding:32px 40px 14px 40px;">
+          ${this.renderCornerHeader(d, { ac, titleColor: headCol, docTitleColor: headCol, mutedColor: mutedCol, darkLogo: isDarkBg, titleFontSize: '30px' })}
+          <div style="width:68px;height:3px;background:${ac};margin:-10px 0 18px 0;"></div>
+          ${this.renderClientClean(d, headCol, mutedCol, ac)}
+
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;">
+            <colgroup><col style="width:36px;"><col style="width:auto;"><col style="width:68px;"><col style="width:110px;"><col style="width:54px;"><col style="width:116px;"></colgroup>
+            <thead>
+              <tr>
+                <th style="background:${ac};color:${acTxt};padding:10px 6px;text-align:center;font-weight:700;">N°</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:left;font-weight:700;">${d.colDesc || 'Description'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colQty || 'Qté'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 8px;text-align:right;font-weight:700;">${d.colPrice || 'Prix'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 6px;text-align:center;font-weight:700;">${d.colTax || 'TVA'}</th>
+                <th style="background:${sec};color:${secTxt};padding:10px 10px;text-align:right;font-weight:700;">${d.colTotal || 'Total'}</th>
+              </tr>
+            </thead>
+            <tbody>${this.renderRowsCustom(d, { showIndex: true, isDark: isDarkBg, rowEvenBg: bg, rowOddBg: isDarkBg ? '#222631' : '#F3F4F6', borderCss: `1px solid ${isDarkBg ? '#2D323F' : '#E2E8F0'}`, textColor: textCol, mutedColor: mutedCol, totalColor: headCol })}</tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:auto;">
+          <div style="padding:0 40px 16px 40px;">
+            ${this.renderAnchoredFooter(d, {
+              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
+            })}
+          </div>
+          <div style="height:26px;background:linear-gradient(125deg,${sec} 0%,${sec} 66%,${ac} 66%,${ac} 100%);"></div>
         </div>
       </div>`;
   },
@@ -3436,43 +4377,58 @@ window.KivoTemplates = {
       : rawData;
     let html = '';
     switch (templateId) {
-      case 'minimalist':   html = this.renderMinimalist(d); break;
-      case 'corporate':    html = this.renderCorporate(d); break;
-      case 'elegant':      html = this.renderElegant(d); break;
-      case 'modern':       html = this.renderModern(d); break;
-      case 'clean':        html = this.renderClean(d); break;
-      case 'editorial':    html = this.renderEditorial(d); break;
-      case 'premium':      html = this.renderPremium(d); break;
-      case 'strategy':     html = this.renderStrategy(d); break;
-      case 'ribbon':       html = this.renderRibbon(d); break;
-      case 'ledger':       html = this.renderLedger(d); break;
-      case 'prism':        html = this.renderPrism(d); break;
-      case 'horizon':      html = this.renderHorizon(d); break;
-      case 'violet':       html = this.renderViolet(d); break;
-      case 'cobalt':       html = this.renderCobalt(d); break;
-      case 'sage':         html = this.renderSage(d); break;
-      case 'mint':         html = this.renderMint(d); break;
-      case 'amber':        html = this.renderAmber(d); break;
-      case 'terracotta':   html = this.renderTerracotta(d); break;
-      case 'olive':        html = this.renderOlive(d); break;
-      case 'ocean':        html = this.renderOcean(d); break;
-      case 'amberline':    html = this.renderAmberline(d); break;
+      case 'minimalist': html = this.renderMinimalist(d); break;
+      case 'corporate': html = this.renderCorporate(d); break;
+      case 'elegant': html = this.renderElegant(d); break;
+      case 'modern': html = this.renderModern(d); break;
+      case 'clean': html = this.renderClean(d); break;
+      case 'editorial': html = this.renderEditorial(d); break;
+      case 'premium': html = this.renderPremium(d); break;
+      case 'strategy': html = this.renderStrategy(d); break;
+      case 'ribbon': html = this.renderRibbon(d); break;
+      case 'ledger': html = this.renderLedger(d); break;
+      case 'prism': html = this.renderPrism(d); break;
+      case 'horizon': html = this.renderHorizon(d); break;
+      case 'violet': html = this.renderViolet(d); break;
+      case 'cobalt': html = this.renderCobalt(d); break;
+      case 'sage': html = this.renderSage(d); break;
+      case 'mint': html = this.renderMint(d); break;
+      case 'amber': html = this.renderAmber(d); break;
+      case 'terracotta': html = this.renderTerracotta(d); break;
+      case 'olive': html = this.renderOlive(d); break;
+      case 'ocean': html = this.renderOcean(d); break;
+      case 'amberline': html = this.renderAmberline(d); break;
       case 'emeraldframe': html = this.renderEmeraldframe(d); break;
-      case 'skyblue':      html = this.renderSkyblue(d); break;
-      case 'noirslant':    html = this.renderNoirslant(d); break;
-      case 'azurearrow':   html = this.renderAzurearrow(d); break;
-      case 'tealcurve':    html = this.renderTealcurve(d); break;
-      case 'cobaltarc':    html = this.renderCobaltarc(d); break;
-      case 'skysplit':     html = this.renderSkysplit(d); break;
-      case 'indigoedge':   html = this.renderIndigoedge(d); break;
-      case 'studiosplit':  html = this.renderStudiosplit(d); break;
-      case 'amberdots':    html = this.renderAmberdots(d); break;
-      case 'flamecorner':  html = this.renderFlamecorner(d); break;
+      case 'skyblue': html = this.renderSkyblue(d); break;
+      case 'noirslant': html = this.renderNoirslant(d); break;
+      case 'azurearrow': html = this.renderAzurearrow(d); break;
+      case 'tealcurve': html = this.renderTealcurve(d); break;
+      case 'cobaltarc': html = this.renderCobaltarc(d); break;
+      case 'skysplit': html = this.renderSkysplit(d); break;
+      case 'indigoedge': html = this.renderIndigoedge(d); break;
+      case 'studiosplit': html = this.renderStudiosplit(d); break;
+      case 'amberdots': html = this.renderAmberdots(d); break;
+      case 'flamecorner': html = this.renderFlamecorner(d); break;
       case 'cobaltbanner': html = this.renderCobaltbanner(d); break;
       case 'execnotch':    html = this.renderExecnotch(d); break;
       case 'monoslate':    html = this.renderMonoslate(d); break;
       case 'crimsoncard':  html = this.renderCrimsoncard(d); break;
       case 'greenwave':    html = this.renderGreenwave(d); break;
+      case 'monoeditorial':  html = this.renderMonoeditorial(d); break;
+      case 'tealrounded':    html = this.renderTealrounded(d); break;
+      case 'peachblur':      html = this.renderPeachblur(d); break;
+      case 'forestcard':     html = this.renderForestcard(d); break;
+      case 'geoarchitect':   html = this.renderGeoarchitect(d); break;
+      case 'royalarch':      html = this.renderRoyalarch(d); break;
+      case 'plumsplit':      html = this.renderPlumsplit(d); break;
+      case 'bauhausblue':    html = this.renderBauhausblue(d); break;
+      case 'embernoir':      html = this.renderEmbernoir(d); break;
+      case 'sandcoral':      html = this.renderSandcoral(d); break;
+      case 'vintagesepia':   html = this.renderVintagesepia(d); break;
+      case 'aquagrid':       html = this.renderAquagrid(d); break;
+      case 'jadewedge':      html = this.renderJadewedge(d); break;
+      case 'flamecard':      html = this.renderFlamecard(d); break;
+      case 'champagneslate': html = this.renderChampagneslate(d); break;
       default:             html = this.renderMinimalist(d); break;
     }
 

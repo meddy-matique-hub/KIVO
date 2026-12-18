@@ -94,7 +94,7 @@
       name: 'Business',
       code: 'BUSINESS',
       tagline: 'Pour les entreprises qui veulent automatiser leur facturation',
-      description: 'Tout le forfait Pro + tous les modèles (37 inclus), 5 sièges inclus, gestion d’équipe, rôles et collaboration multi-utilisateurs.',
+      description: 'Tout le forfait Pro + tous les modèles (52 inclus), 5 sièges inclus, gestion d’équipe, rôles et collaboration multi-utilisateurs.',
       pricing: {
         currency: 'FCFA',
         monthly: 9990,
