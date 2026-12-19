@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.30">
+  <link rel="stylesheet" href="styles.css?v=3.31">
 </head>
 
 <body>
@@ -3423,6 +3423,12 @@
                   </svg>
                   <span>Enregistrer</span>
                 </button>
+              </div>
+
+              <!-- Multi-page A4 controls (shown automatically when document exceeds 1 A4 page) -->
+              <div id="builder-page-controls" class="builder-page-controls" style="display: none;">
+                <div id="builder-page-controls-tabs" class="builder-page-controls-tabs"></div>
+                <div id="builder-page-controls-status" class="builder-page-controls-status"></div>
               </div>
 
               <!-- Professional A4 Paper Container (Stacked Studio Sheet + Live A4) -->
@@ -6860,6 +6866,31 @@
     };
     </script>
 
+    <!-- Modal 5b: Page A4 pleine — Proposition de passage à la page suivante -->
+    <div class="modal-overlay" id="modal-page-overflow" style="z-index: 10060;">
+      <div class="modal-card modal-confirm-card" style="max-width: 440px;">
+        <div class="modal-confirm-icon" style="background: #EEF2FF; color: #4F46E5;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="28" height="28"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="12" y1="18" x2="12" y2="12" />
+            <line x1="9" y1="15" x2="15" y2="15" />
+          </svg>
+        </div>
+        <h2 id="page-overflow-modal-title" style="margin-bottom: 0.5rem;">Page 1 pleine</h2>
+        <p id="page-overflow-modal-message" style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 1.5rem; line-height: 1.5;">
+          Votre première page A4 est entièrement remplie. Voulez-vous passer sur la page 2 pour continuer ?
+        </p>
+        <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" id="page-overflow-stay-btn"
+            onclick="KivoApp.respondPageOverflow(false)">Rester sur la page 1</button>
+          <button type="button" class="btn btn-primary" id="page-overflow-go-btn"
+            onclick="KivoApp.respondPageOverflow(true)">Oui, passer à la page 2</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal 5: Confirmation Modal for Destructive Actions -->
     <div class="modal-overlay" id="modal-confirm-delete">
       <div class="modal-card modal-confirm-card">
@@ -7619,7 +7650,7 @@
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
     <script defer src="js/doc-templates.js?v=4.2"></script>
-    <script defer src="app.js?v=3.66"></script>
+    <script defer src="app.js?v=3.67"></script>
 </body>
 
 </html>

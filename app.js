@@ -2173,6 +2173,19 @@ window.KivoApp = {
       }
     }
 
+    // Flush immédiat d'un brouillon en cours lorsqu'on quitte l'éditeur (Pro & Business uniquement)
+    if (this.activeView === 'document-builder' && viewName !== 'document-builder' && !this._isDraftFinalizing && this.canUse('autosave')) {
+      if (this._draftTimer) {
+        clearTimeout(this._draftTimer);
+        this._draftTimer = null;
+      }
+      try {
+        this.executeBuilderDraftSave(true);
+      } catch (e) {
+        console.warn('[KivoApp] Leave builder draft flush error:', e);
+      }
+    }
+
     this.activeView = viewName;
     this.applyWorkspaceUi();
 
@@ -4454,8 +4467,12 @@ window.KivoApp = {
     const isRecentlyUpdated = this._recentlyUpdatedDocId && (this._recentlyUpdatedDocId === doc.id);
     const recentClass = isRecentlyUpdated ? ' doc-row-just-updated' : '';
 
+    const rowClickAction = isDraft
+      ? `KivoApp.editDocument('${doc.id}')`
+      : `KivoApp.viewPublicDoc('${doc.id}')`;
+
     return `
-      <tr class="doc-table-row${recentClass}" onclick="KivoApp.viewPublicDoc('${doc.id}')">
+      <tr class="doc-table-row${recentClass}" onclick="${rowClickAction}">
         <td class="col-doc-num">
           <strong style="color: var(--text-primary); font-size: 0.88rem; font-weight: 600;">${doc.number || '-'}</strong>
           <div class="mobile-only-doc-status" style="margin-top: 4px; display: none;">${statusBadgeHtml}</div>
@@ -4521,7 +4538,7 @@ window.KivoApp = {
       </div>
       <div class="action-menu-item" onclick="KivoApp.editDocument('${doc.id}')">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        <span>Modifier</span>
+        <span>${(rawSt === 'draft' || rawSt === 'brouillon') ? 'Continuer le brouillon' : 'Modifier'}</span>
       </div>
       ${(!isDocPaid && doc.type === 'invoice' && doc.status !== 'refunded') ? `
         <div class="action-menu-item" style="color: #059669; font-weight: 600;" onclick="KivoApp.markInvoiceAsPaid('${doc.id}')">
@@ -5142,8 +5159,11 @@ window.KivoApp = {
     setChk('builder-toggle-legal', true);
     setVal('builder-legal-notices', biz.legalNotices || biz.legal || '');
 
-    // Reset lock state (Draft is always unlocked)
+    // Reset lock & multi-page A4 state (Draft is always unlocked)
     this.setBuilderLockState(false);
+    this._confirmedBuilderPages = 1;
+    this._builderPreviewPage = 1;
+    this._suppressPageOverflowPrompt = false;
 
     // Items - Clean state: 1 blank row ready for input
     const tbody = document.getElementById('builder-items-tbody');
@@ -5360,8 +5380,12 @@ window.KivoApp = {
 
     this.populateBuilderCatalogDropdown();
     this.renderBuilderPaymentMethodsSelection(doc.selectedPaymentMethods || (meta && meta.selectedPaymentMethods), doc.paymentConfig || (meta && meta.paymentConfig));
+    this._builderPreviewPage = 1;
+    this._suppressPageOverflowPrompt = true;
     this.recalculateBuilderTotals();
     this.updateLiveInvoicePreview();
+    this._confirmedBuilderPages = Math.max(1, (this._lastBuilderPages && this._lastBuilderPages.length) || 1);
+    this._suppressPageOverflowPrompt = false;
     this.navigate('document-builder');
     this.checkForBuilderDraft(true);
   },
@@ -5836,23 +5860,347 @@ window.KivoApp = {
   },
 
   /**
-   * Updates Live Paper Invoice Preview in Real-Time
+   * Découpe fidèlement n'importe quel document en vraies pages A4 (794×1123 px)
+   * afin de ne jamais étirer la feuille ni couper/perdre les totaux et le pied de page.
    */
-  _renderA4PageGuides: function (containerEl, unscaledHeight, scale) {
-    if (!containerEl) return;
-    containerEl.querySelectorAll('.kivo-a4-page-guide').forEach(node => node.remove());
-    const pageH = 1123;
-    if (!unscaledHeight || unscaledHeight <= pageH + 16) return;
-    const totalPages = Math.max(1, Math.ceil(unscaledHeight / pageH));
-    for (let p = 1; p < totalPages; p++) {
-      const guide = document.createElement('div');
-      guide.className = 'kivo-a4-page-guide no-print';
-      guide.style.top = Math.round(p * pageH * scale) + 'px';
-      const label = document.createElement('span');
-      label.textContent = `Page ${p + 1} / ${totalPages}`;
-      guide.appendChild(label);
-      containerEl.appendChild(guide);
+  _paginateRenderedHtml: function (renderedHtml, templateId, bgColor, docData) {
+    if (!renderedHtml) return [];
+    const A4_W = 794;
+    const A4_H = 1123;
+    const MAX_FILL_H = 1104;
+
+    const sandbox = document.createElement('div');
+    sandbox.style.cssText = `position:fixed;left:-14000px;top:0;width:${A4_W}px;visibility:hidden;pointer-events:none;z-index:-1;background:${bgColor || '#FFFFFF'};`;
+    document.body.appendChild(sandbox);
+
+    try {
+      sandbox.innerHTML = renderedHtml;
+      const origSheet = sandbox.querySelector('.kivo-invoice-sheet') || sandbox.firstElementChild;
+      if (!origSheet) return [{ html: renderedHtml, pageNum: 1, totalPages: 1 }];
+
+      origSheet.style.width = `${A4_W}px`;
+      origSheet.style.minWidth = `${A4_W}px`;
+      origSheet.style.maxWidth = `${A4_W}px`;
+      origSheet.style.height = 'auto';
+      origSheet.style.minHeight = `${A4_H}px`;
+      origSheet.style.maxHeight = 'none';
+      origSheet.style.overflow = 'visible';
+      origSheet.style.boxSizing = 'border-box';
+
+      const naturalH = origSheet.scrollHeight || A4_H;
+      if (naturalH <= A4_H + 12) {
+        origSheet.style.height = `${A4_H}px`;
+        origSheet.style.minHeight = `${A4_H}px`;
+        origSheet.style.maxHeight = `${A4_H}px`;
+        origSheet.style.overflow = 'hidden';
+        return [{ html: origSheet.outerHTML, pageNum: 1, totalPages: 1 }];
+      }
+
+      // Identifier le tableau d'articles (le tbody avec le plus de lignes) et le bloc totaux/pied de page
+      const tbodies = Array.from(origSheet.querySelectorAll('tbody'));
+      let mainTbody = null;
+      let maxRowsCount = 0;
+      tbodies.forEach(tb => {
+        const cnt = tb.querySelectorAll(':scope > tr').length;
+        if (cnt > maxRowsCount) {
+          maxRowsCount = cnt;
+          mainTbody = tb;
+        }
+      });
+
+      const allRowNodes = mainTbody ? Array.from(mainTbody.querySelectorAll(':scope > tr')) : [];
+      const mainTable = mainTbody ? mainTbody.closest('table') : null;
+      const directChildren = Array.from(origSheet.children || []);
+      let footerTemplateEl = null;
+      for (let i = directChildren.length - 1; i >= 0; i--) {
+        const ch = directChildren[i];
+        if (!mainTbody || !ch.contains(mainTbody)) {
+          footerTemplateEl = ch;
+          break;
+        }
+      }
+      if (!footerTemplateEl && mainTable && mainTable.parentElement) {
+        let sib = mainTable.nextElementSibling;
+        if (sib) footerTemplateEl = sib;
+      }
+
+      // Fallback propre si aucune ligne de tableau séparable (ex: texte très long)
+      if (!mainTbody || allRowNodes.length < 2) {
+        const totalSlices = Math.max(2, Math.ceil(naturalH / A4_H));
+        const slicedPages = [];
+        for (let p = 0; p < totalSlices; p++) {
+          const wrap = document.createElement('div');
+          wrap.className = 'kivo-invoice-sheet';
+          wrap.style.cssText = `width:${A4_W}px;height:${A4_H}px;min-height:${A4_H}px;max-height:${A4_H}px;overflow:hidden;position:relative;background:${bgColor || '#FFFFFF'};box-sizing:border-box;`;
+          const inner = origSheet.cloneNode(true);
+          inner.style.position = 'absolute';
+          inner.style.left = '0';
+          inner.style.top = `${-p * A4_H}px`;
+          wrap.appendChild(inner);
+          slicedPages.push({ html: wrap.outerHTML, pageNum: p + 1, totalPages: totalSlices });
+        }
+        return slicedPages;
+      }
+
+      const sheetBg = (docData && docData.bgColor) || bgColor || (templateId === 'premium' ? '#181A20' : '#FFFFFF');
+      const isDarkSheet = window.KivoTemplates && typeof window.KivoTemplates.isHexDark === 'function'
+        ? window.KivoTemplates.isHexDark(sheetBg)
+        : (templateId === 'premium' || sheetBg === '#181A20');
+      const textColor = isDarkSheet ? '#F1F5F9' : '#1E293B';
+      const mutedColor = isDarkSheet ? '#94A3B8' : '#64748B';
+      const primaryColor = (docData && docData.primaryColor) || '#1E3A5F';
+      const docTitleLabel = (docData && docData.docTitleText) || ((docData && docData.docType === 'quote') ? 'DEVIS' : 'FACTURE');
+      const docNumberLabel = (docData && (docData.docNum || docData.number)) || '';
+
+      const makePageContinueFooter = () => {
+        const note = document.createElement('div');
+        note.style.cssText = `padding:10px 40px 18px 40px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:${mutedColor};border-top:1px dashed ${isDarkSheet ? '#334155' : '#CBD5E1'};margin-top:auto;`;
+        note.innerHTML = `<span>${docTitleLabel}${docNumberLabel ? ' · ' + docNumberLabel : ''}</span><strong style="color:${primaryColor};">Suite sur la page suivante →</strong>`;
+        return note;
+      };
+
+      // 1. Calculer combien de lignes tiennent proprement sur la Page 1 (sans footer si multi-pages)
+      const p1Sheet = origSheet.cloneNode(true);
+      p1Sheet.style.height = 'auto';
+      p1Sheet.style.minHeight = '0px';
+      p1Sheet.style.maxHeight = 'none';
+      const p1Tbodies = Array.from(p1Sheet.querySelectorAll('tbody'));
+      const p1Tbody = p1Tbodies.find(tb => tb.querySelectorAll(':scope > tr').length === allRowNodes.length) || p1Tbodies[0];
+      const p1Children = Array.from(p1Sheet.children || []);
+      let p1Footer = null;
+      for (let i = p1Children.length - 1; i >= 0; i--) {
+        if (!p1Tbody || !p1Children[i].contains(p1Tbody)) {
+          p1Footer = p1Children[i];
+          break;
+        }
+      }
+      if (p1Footer) p1Footer.remove();
+      p1Sheet.appendChild(makePageContinueFooter());
+
+      sandbox.innerHTML = '';
+      sandbox.appendChild(p1Sheet);
+
+      const fillRows = (tb, start, end) => {
+        tb.innerHTML = '';
+        for (let i = start; i < end; i++) {
+          tb.appendChild(allRowNodes[i].cloneNode(true));
+        }
+      };
+
+      let lo = 1;
+      let hi = allRowNodes.length;
+      let p1End = 1;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        fillRows(p1Tbody, 0, mid);
+        if ((p1Sheet.scrollHeight || 0) <= MAX_FILL_H) {
+          p1End = mid;
+          lo = mid + 1;
+        } else {
+          hi = mid - 1;
+        }
+      }
+
+      // Si TOUTES les lignes tiennent sans footer mais que la page 1 avec footer déborde,
+      // on réserve la dernière ligne pour accompagner le bloc totaux sur la page 2 (pour éviter des totaux isolés)
+      if (p1End >= allRowNodes.length && allRowNodes.length >= 2) {
+        p1End = allRowNodes.length - 1;
+      }
+
+      fillRows(p1Tbody, 0, p1End);
+      p1Sheet.style.height = `${A4_H}px`;
+      p1Sheet.style.minHeight = `${A4_H}px`;
+      p1Sheet.style.maxHeight = `${A4_H}px`;
+      p1Sheet.style.overflow = 'hidden';
+
+      const pages = [{ html: p1Sheet.outerHTML, pageNum: 1 }];
+
+      // 2. Construire les pages suivantes (Page 2, Page 3...) avec en-tête de tableau + totaux sur la dernière page
+      const buildContinuationSheet = (startIdx, endIdx, includeFooter, pageNum) => {
+        const cont = document.createElement('div');
+        cont.className = 'kivo-invoice-sheet kivo-invoice-sheet-cont';
+        cont.style.cssText = `width:${A4_W}px;min-width:${A4_W}px;max-width:${A4_W}px;height:auto;min-height:0px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;background:${sheetBg};color:${textColor};font-family:Inter,Arial,sans-serif;position:relative;`;
+
+        const topWrap = document.createElement('div');
+        const contHead = document.createElement('div');
+        contHead.style.cssText = `display:flex;justify-content:space-between;align-items:center;padding:18px 40px 12px 40px;border-bottom:2px solid ${primaryColor};margin-bottom:18px;`;
+        contHead.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <strong style="font-size:14px;color:${primaryColor};letter-spacing:0.03em;">${docTitleLabel}${docNumberLabel ? ' · ' + docNumberLabel : ''}</strong>
+            <span style="font-size:12px;color:${mutedColor};">— Suite</span>
+          </div>
+          <span class="kivo-cont-page-label" style="font-size:12px;font-weight:700;color:${mutedColor};">Page ${pageNum}</span>
+        `;
+        topWrap.appendChild(contHead);
+
+        const bodyPad = document.createElement('div');
+        bodyPad.style.cssText = 'padding:0 40px;';
+        const clonedTable = mainTable.cloneNode(true);
+        const clonedTbody = clonedTable.querySelector('tbody');
+        fillRows(clonedTbody, startIdx, endIdx);
+        bodyPad.appendChild(clonedTable);
+        topWrap.appendChild(bodyPad);
+        cont.appendChild(topWrap);
+
+        if (includeFooter && footerTemplateEl) {
+          const footerClone = footerTemplateEl.cloneNode(true);
+          footerClone.style.marginTop = 'auto';
+          if (!footerClone.style.padding && !footerClone.style.paddingLeft) {
+            footerClone.style.padding = '0 40px 28px 40px';
+          }
+          cont.appendChild(footerClone);
+        } else if (!includeFooter) {
+          cont.appendChild(makePageContinueFooter());
+        }
+        return cont;
+      };
+
+      let cursor = p1End;
+      let pageNum = 2;
+      while (cursor < allRowNodes.length && pageNum <= 25) {
+        // Tester si toutes les lignes restantes + le footer tiennent sur cette page finale
+        const finalCandidate = buildContinuationSheet(cursor, allRowNodes.length, true, pageNum);
+        sandbox.innerHTML = '';
+        sandbox.appendChild(finalCandidate);
+
+        if ((finalCandidate.scrollHeight || 0) <= MAX_FILL_H) {
+          finalCandidate.style.height = `${A4_H}px`;
+          finalCandidate.style.minHeight = `${A4_H}px`;
+          finalCandidate.style.maxHeight = `${A4_H}px`;
+          finalCandidate.style.overflow = 'hidden';
+          pages.push({ html: finalCandidate.outerHTML, pageNum });
+          cursor = allRowNodes.length;
+          break;
+        }
+
+        // Sinon, déterminer combien de lignes tiennent sur cette page sans footer
+        const interCandidate = buildContinuationSheet(cursor, allRowNodes.length, false, pageNum);
+        sandbox.innerHTML = '';
+        sandbox.appendChild(interCandidate);
+        const interTbody = interCandidate.querySelector('tbody');
+
+        let cLo = 1;
+        let cHi = allRowNodes.length - cursor;
+        let fitCount = 1;
+        while (cLo <= cHi) {
+          const mid = Math.floor((cLo + cHi) / 2);
+          fillRows(interTbody, cursor, cursor + mid);
+          if ((interCandidate.scrollHeight || 0) <= MAX_FILL_H) {
+            fitCount = mid;
+            cLo = mid + 1;
+          } else {
+            cHi = mid - 1;
+          }
+        }
+        if (cursor + fitCount >= allRowNodes.length && (allRowNodes.length - cursor) >= 2) {
+          fitCount = (allRowNodes.length - cursor) - 1;
+        }
+        fillRows(interTbody, cursor, cursor + fitCount);
+        interCandidate.style.height = `${A4_H}px`;
+        interCandidate.style.minHeight = `${A4_H}px`;
+        interCandidate.style.maxHeight = `${A4_H}px`;
+        interCandidate.style.overflow = 'hidden';
+        pages.push({ html: interCandidate.outerHTML, pageNum });
+        cursor += fitCount;
+        pageNum++;
+      }
+
+      const totalPages = pages.length;
+      return pages.map((pg, idx) => {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = pg.html;
+        const lbl = tmp.querySelector('.kivo-cont-page-label');
+        if (lbl) lbl.textContent = `Page ${idx + 1} / ${totalPages}`;
+        return { html: tmp.innerHTML, pageNum: idx + 1, totalPages };
+      });
+    } finally {
+      if (sandbox.parentNode) sandbox.parentNode.removeChild(sandbox);
     }
+  },
+
+  _renderBuilderPageControls: function (totalPages) {
+    const controls = document.getElementById('builder-page-controls');
+    const tabsEl = document.getElementById('builder-page-controls-tabs');
+    const statusEl = document.getElementById('builder-page-controls-status');
+    if (!controls || !tabsEl || !statusEl) return;
+
+    if (!totalPages || totalPages <= 1) {
+      controls.style.display = 'none';
+      tabsEl.innerHTML = '';
+      statusEl.innerHTML = '';
+      return;
+    }
+
+    const activePage = this._builderPreviewPage || 1;
+    let tabsHtml = '';
+    for (let i = 1; i <= totalPages; i++) {
+      const isAct = activePage === i;
+      tabsHtml += `<button type="button" class="builder-page-tab${isAct ? ' active' : ''}" onclick="KivoApp.selectBuilderPreviewPage(${i})">Page ${i}</button>`;
+    }
+    tabsHtml += `<button type="button" class="builder-page-tab${activePage === 'all' ? ' active' : ''}" onclick="KivoApp.selectBuilderPreviewPage('all')">Toutes (${totalPages})</button>`;
+    tabsEl.innerHTML = tabsHtml;
+
+    if (activePage !== 'all' && activePage < totalPages) {
+      statusEl.innerHTML = `<span>Page ${activePage} pleine</span><button type="button" class="builder-page-tab active" onclick="KivoApp.selectBuilderPreviewPage(${activePage + 1})">Aller page ${activePage + 1} →</button>`;
+    } else {
+      statusEl.innerHTML = `<span>${totalPages} pages A4</span>`;
+    }
+    controls.style.display = 'flex';
+  },
+
+  selectBuilderPreviewPage: function (pageChoice) {
+    const pages = this._lastBuilderPages || [];
+    if (pages.length === 0) return;
+    if (pageChoice === 'all') {
+      this._builderPreviewPage = 'all';
+    } else {
+      const num = Math.max(1, Math.min(pages.length, parseInt(pageChoice, 10) || 1));
+      this._builderPreviewPage = num;
+      this._confirmedBuilderPages = Math.max(this._confirmedBuilderPages || 1, num);
+    }
+    this._renderBuilderPaginatedPreview();
+  },
+
+  respondPageOverflow: function (goToNextPage) {
+    this.closeModal('modal-page-overflow');
+    const pages = this._lastBuilderPages || [];
+    const targetPage = Math.max(2, pages.length || 2);
+    this._confirmedBuilderPages = Math.max(this._confirmedBuilderPages || 1, targetPage);
+    if (goToNextPage) {
+      this._builderPreviewPage = targetPage;
+      this._renderBuilderPaginatedPreview();
+      this.showToast(`Page ${targetPage} activée dans l'aperçu.`, 'info', 3000);
+    } else {
+      this._builderPreviewPage = Math.max(1, targetPage - 1);
+      this._renderBuilderPaginatedPreview();
+    }
+  },
+
+  _renderBuilderPaginatedPreview: function () {
+    const previewContainer = document.getElementById('live-paper-preview-container');
+    const pages = this._lastBuilderPages || [];
+    if (!previewContainer || pages.length === 0) return;
+
+    this._renderBuilderPageControls(pages.length);
+
+    if (pages.length === 1) {
+      previewContainer.innerHTML = pages[0].html;
+    } else if (this._builderPreviewPage === 'all') {
+      previewContainer.innerHTML = `<div class="kivo-paginated-pages-stack">${pages.map(pg => `
+        <div class="kivo-paginated-page">
+          <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
+          ${pg.html}
+        </div>`).join('')}</div>`;
+    } else {
+      const idx = Math.max(0, Math.min(pages.length - 1, (parseInt(this._builderPreviewPage, 10) || 1) - 1));
+      const pg = pages[idx];
+      previewContainer.innerHTML = `
+        <div class="kivo-paginated-page" style="box-shadow:none;">
+          <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
+          ${pg.html}
+        </div>`;
+    }
+    this._resizeLivePreviewSheet(previewContainer);
   },
 
   _resizeLivePreviewSheet: function (previewContainer) {
@@ -5862,14 +6210,13 @@ window.KivoApp = {
     const availW = (stackWrap && stackWrap.clientWidth) || el.clientWidth || window.innerWidth;
     if (!availW || availW <= 0) return;
 
-    const sheetEl = Array.from(el.children || []).find(ch => !ch.classList.contains('kivo-a4-page-guide')) || null;
-    if (sheetEl) {
-      sheetEl.style.height = 'auto';
-      sheetEl.style.minHeight = '1123px';
-      sheetEl.style.maxHeight = 'none';
-      sheetEl.style.overflow = 'visible';
-    }
-    const sheetH = sheetEl ? Math.max(1123, sheetEl.scrollHeight || 1123) : 1123;
+    const firstChild = el.firstElementChild;
+    const isStack = !!(firstChild && firstChild.classList && firstChild.classList.contains('kivo-paginated-pages-stack'));
+    const pagesCount = isStack ? firstChild.querySelectorAll('.kivo-paginated-page').length : 1;
+    const sheetH = isStack
+      ? (pagesCount * 1123 + Math.max(0, pagesCount - 1) * 22)
+      : 1123;
+
     const targetW = Math.max(240, availW - 8);
     const scale = targetW >= 794 ? 1 : Math.max(0.3, targetW / 794);
 
@@ -5882,11 +6229,10 @@ window.KivoApp = {
       stackWrap.style.setProperty('--paper-w', scaledW + 'px');
       stackWrap.style.setProperty('--paper-h', scaledH + 'px');
     }
-    this._renderA4PageGuides(el, sheetH, scale);
   },
 
   /**
-   * Ajuste l'aperçu public (vraie feuille A4 794×1123+, multi-pages) à la largeur disponible.
+   * Ajuste l'aperçu public (vraies feuilles A4 794×1123 séparées) à la largeur disponible.
    */
   _fitPublicPaper: function () {
     const scaler = document.getElementById('pub-a4-scaler');
@@ -5900,23 +6246,19 @@ window.KivoApp = {
     const available = Math.max(240, (parent.clientWidth || 0) - padL - padR);
     const scale = Math.max(0.25, Math.min(1, available / 794));
 
-    const sheetEl = area.firstElementChild;
-    if (sheetEl) {
-      sheetEl.style.height = 'auto';
-      sheetEl.style.minHeight = '1123px';
-      sheetEl.style.maxHeight = 'none';
-      sheetEl.style.overflow = 'visible';
+    const stackEl = area.querySelector('.kivo-paginated-pages-stack');
+    let sheetH = 1123;
+    if (stackEl) {
+      const n = stackEl.querySelectorAll('.kivo-paginated-page').length || 1;
+      sheetH = n * 1123 + Math.max(0, n - 1) * 22;
+    } else {
+      const sheetEl = area.firstElementChild;
+      sheetH = Math.max(1123, (sheetEl && sheetEl.scrollHeight) || 0, area.scrollHeight || 0);
     }
-    const sheetH = Math.max(
-      1123,
-      (sheetEl && sheetEl.scrollHeight) || 0,
-      area.scrollHeight || 0
-    );
 
     scaler.style.setProperty('--pub-scale', scale.toFixed(4));
     scaler.style.setProperty('--pub-h', sheetH + 'px');
     area.style.height = sheetH + 'px';
-    this._renderA4PageGuides(scaler, sheetH, scale);
   },
 
   updateLiveInvoicePreview: function () {
@@ -5930,20 +6272,48 @@ window.KivoApp = {
       data.templateId = templateId;
       const renderedHtml = window.KivoTemplates.render(templateId, data);
       if (renderedHtml) {
+        const bgCol = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
+        const pages = this._paginateRenderedHtml(renderedHtml, templateId, bgCol, data);
+        this._lastBuilderPages = pages;
+
+        if (pages.length <= 1) {
+          this._builderPreviewPage = 1;
+          this._confirmedBuilderPages = 1;
+        } else {
+          if (this._builderPreviewPage !== 'all' && this._builderPreviewPage > pages.length) {
+            this._builderPreviewPage = pages.length;
+          }
+          if (!this._suppressPageOverflowPrompt && pages.length > (this._confirmedBuilderPages || 1)) {
+            const titleEl = document.getElementById('page-overflow-modal-title');
+            const msgEl = document.getElementById('page-overflow-modal-message');
+            const stayBtn = document.getElementById('page-overflow-stay-btn');
+            const goBtn = document.getElementById('page-overflow-go-btn');
+            const prevPage = pages.length - 1;
+            const nextPage = pages.length;
+            if (titleEl) titleEl.textContent = `Page ${prevPage} pleine`;
+            if (msgEl) msgEl.textContent = `Votre page ${prevPage} A4 est entièrement remplie. Voulez-vous aller sur la page ${nextPage} pour continuer ?`;
+            if (stayBtn) stayBtn.textContent = `Rester sur la page ${prevPage}`;
+            if (goBtn) goBtn.textContent = `Oui, passer à la page ${nextPage}`;
+            this._confirmedBuilderPages = nextPage;
+            this.openModal('modal-page-overflow');
+          }
+        }
+
         const previewContainer = document.getElementById('live-paper-preview-container');
         if (previewContainer) {
-          previewContainer.innerHTML = renderedHtml;
           previewContainer.style.padding = '0';
           previewContainer.style.overflow = 'hidden';
-          previewContainer.style.background = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
-          this._resizeLivePreviewSheet(previewContainer);
+          previewContainer.style.background = pages.length > 1 && this._builderPreviewPage === 'all' ? 'transparent' : bgCol;
+          this._renderBuilderPaginatedPreview();
         }
         const pubArea = document.getElementById('public-doc-printable-area');
         if (pubArea) {
-          pubArea.innerHTML = renderedHtml;
+          pubArea.innerHTML = pages.length > 1
+            ? `<div class="kivo-paginated-pages-stack">${pages.map(pg => `<div class="kivo-paginated-page"><span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>${pg.html}</div>`).join('')}</div>`
+            : pages[0].html;
           pubArea.style.padding = '0';
-          pubArea.style.overflow = 'hidden';
-          pubArea.style.background = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
+          pubArea.style.overflow = 'visible';
+          pubArea.style.background = pages.length > 1 ? 'transparent' : bgCol;
         }
         this.triggerBuilderAutoSave();
         return;
@@ -6575,7 +6945,8 @@ window.KivoApp = {
   },
 
   executeBuilderDraftSave: async function (isSync = false) {
-    if (this.activeView !== 'document-builder' || this._isDraftFinalizing || !this.canUse('autosave')) return;
+    if (this._isDraftFinalizing || !this.canUse('autosave')) return;
+    if (!isSync && this.activeView !== 'document-builder') return;
 
     const getVal = id => (document.getElementById(id) ? document.getElementById(id).value : '');
     const docId = getVal('builder-doc-id') || this._currentDraftDocId || ('draft_' + Date.now());
@@ -6615,16 +6986,14 @@ window.KivoApp = {
       }
     });
 
-    const rawSelectedStatus = (getVal('builder-doc-status') || '').toLowerCase().trim();
     const existingDoc = existingDraftDoc;
-    let resolvedStatus = rawSelectedStatus;
-    if (existingDoc && existingDoc.status && existingDoc.status !== 'draft' && existingDoc.status !== 'brouillon') {
-      resolvedStatus = (rawSelectedStatus && rawSelectedStatus !== 'draft') ? rawSelectedStatus : existingDoc.status;
-    } else if (!resolvedStatus) {
-      resolvedStatus = existingDoc ? existingDoc.status : 'draft';
+    const isFinalizedExisting = !!(existingDoc && existingDoc.status && !['draft', 'brouillon'].includes(String(existingDoc.status).toLowerCase().trim()));
+    if (isFinalizedExisting) {
+      return;
     }
-    if (resolvedStatus === 'payée' || resolvedStatus === 'payee') resolvedStatus = 'paid';
-    if (!resolvedStatus) resolvedStatus = 'draft';
+    // Un brouillon enregistré automatiquement DOIT toujours apparaître avec le statut 'draft' (Brouillon)
+    // dans Facturations (et non 'sent'). Il ne passe à 'sent'/'paid' qu'au clic final sur "Enregistrer".
+    const resolvedStatus = 'draft';
 
     // Remise globale (même calcul que recalculateBuilderTotals / saveDocumentFromBuilder)
     const draftShowDiscount = document.getElementById('builder-toggle-discount') ? document.getElementById('builder-toggle-discount').checked : false;
@@ -6741,13 +7110,11 @@ window.KivoApp = {
       console.warn('[KivoApp] Failed to save local draft:', e);
     }
 
-    // 2. Sauvegarde dans la liste des documents & Supabase en arrière-plan
+    // 2. Sauvegarde dans la liste des documents (statut "Brouillon") & Supabase en arrière-plan
     // Dès qu'un client ou au moins une ligne de produit existe (ex: devis/facture multi-pages)
-    // Ne jamais écraser un document déjà finalisé (sent/paid/overdue) et toujours conserver templateId + couleurs + métadonnées.
-    const isFinalizedExisting = !!(existingDoc && existingDoc.status && !['draft', 'brouillon'].includes(String(existingDoc.status).toLowerCase().trim()));
     const hasValidClientName = !!(draftData.clientName && draftData.clientName.trim() !== '' && draftData.clientName !== 'Client sans nom');
     const hasAnyContent = hasValidClientName || items.length > 0;
-    if (!isFinalizedExisting && hasAnyContent) {
+    if (hasAnyContent) {
       const actor = this.getCurrentActorInfo();
       if (!this._cloudDraftId) {
         this._cloudDraftId = (docId && !docId.startsWith('draft_')) ? docId : this.generateUUID();
@@ -6961,8 +7328,11 @@ window.KivoApp = {
         if (uploadPrompt) uploadPrompt.style.display = 'none';
       }
 
+      this._suppressPageOverflowPrompt = true;
       this.recalculateBuilderTotals();
       this.updateLiveInvoicePreview();
+      this._confirmedBuilderPages = Math.max(1, (this._lastBuilderPages && this._lastBuilderPages.length) || 1);
+      this._suppressPageOverflowPrompt = false;
       this.showToast(this._t('toast_draft_restored'), 'success');
     } catch (e) {
       console.error('[KivoApp] restoreBuilderDraft error:', e);
@@ -8242,15 +8612,30 @@ window.KivoApp = {
     }
 
     // Unify rendering with builder and PDF via KivoTemplates.render
-    const { renderedHtml, templateId, bgColor } = this._getDocForRender(doc);
+    const { renderedHtml, templateId, bgColor, docData } = this._getDocForRender(doc);
     const pubArea = document.getElementById('public-doc-printable-area');
     if (pubArea && renderedHtml) {
-      pubArea.innerHTML = renderedHtml;
+      const resolvedBg = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
+      const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
+      if (pages.length > 1) {
+        pubArea.innerHTML = `<div class="kivo-paginated-pages-stack">${pages.map(pg => `
+          <div class="kivo-paginated-page">
+            <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
+            ${pg.html}
+          </div>`).join('')}</div>`;
+        pubArea.style.background = 'transparent';
+        pubArea.style.border = 'none';
+        pubArea.style.boxShadow = 'none';
+      } else {
+        pubArea.innerHTML = pages.length ? pages[0].html : renderedHtml;
+        pubArea.style.background = resolvedBg;
+        pubArea.style.border = '';
+        pubArea.style.boxShadow = '';
+      }
       pubArea.style.padding = '0';
       pubArea.style.overflowX = 'hidden';
       pubArea.style.overflowY = 'visible';
       pubArea.style.height = 'auto';
-      pubArea.style.background = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
       pubArea.querySelectorAll('img').forEach(img => {
         if (!img.complete) {
           img.addEventListener('load', () => this._fitPublicPaper(), { once: true });
@@ -16257,8 +16642,38 @@ window.KivoApp = {
         overflow: visible !important;
         box-sizing: border-box !important;
       }
-      .kivo-a4-page-guide, .no-print {
+      .kivo-a4-page-guide, .no-print, .kivo-page-chip {
         display: none !important;
+      }
+      .kivo-paginated-pages-stack {
+        width: 794px !important;
+        gap: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .kivo-paginated-page {
+        width: 794px !important;
+        height: 1123px !important;
+        min-height: 1123px !important;
+        max-height: 1123px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        overflow: hidden !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .kivo-paginated-page:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .kivo-paginated-page > .kivo-invoice-sheet {
+        width: 794px !important;
+        height: 1123px !important;
+        min-height: 1123px !important;
+        max-height: 1123px !important;
+        overflow: hidden !important;
       }
       @page {
         size: A4 portrait;
@@ -16347,21 +16762,58 @@ window.KivoApp = {
       `;
       document.body.appendChild(overlay);
 
-      // 2. Extraire données et HTML du document
-      const { renderedHtml, filename, templateId, bgColor: extractedBg } = this._getDocForRender(targetDocOrId);
+      // 2. Extraire données, paginer en vraies feuilles A4 (794×1123) et monter dans l'iframe
+      const { renderedHtml, filename, templateId, docData, bgColor: extractedBg } = this._getDocForRender(targetDocOrId);
       if (!renderedHtml) {
         this.showToast(this._t('toast_doc_no_download'), "error");
         return;
       }
 
-      // 3. Monter dans l'iframe hors écran et attendre les ressources
-      const prep = await this._preparePdfIframe(renderedHtml, templateId, extractedBg);
+      const resolvedBg = extractedBg || (templateId === 'premium' ? '#181A20' : '#FFFFFF');
+      const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
+      const paginatedHtml = pages.length > 1
+        ? `<div class="kivo-paginated-pages-stack" style="gap:0;">${pages.map(pg => `<div class="kivo-paginated-page" style="box-shadow:none;">${pg.html}</div>`).join('')}</div>`
+        : (pages[0] ? pages[0].html : renderedHtml);
+
+      const prep = await this._preparePdfIframe(paginatedHtml, templateId, resolvedBg);
       iframe = prep.iframe;
       const iframeDoc = prep.iframeDoc;
       const bgColor = prep.bgColor;
+
+      const pdf = new JsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+
+      const pageElements = Array.from(iframeDoc.querySelectorAll('.kivo-paginated-page'));
+      if (pageElements.length > 0) {
+        for (let i = 0; i < pageElements.length; i++) {
+          const pageEl = pageElements[i];
+          const pageCanvas = await html2canvas(pageEl, {
+            scale: 2,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: bgColor,
+            width: 794,
+            height: 1123,
+            windowWidth: 794,
+            windowHeight: 1123,
+            scrollX: 0,
+            scrollY: 0
+          });
+          if (i > 0) pdf.addPage('a4', 'portrait');
+          pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297);
+        }
+        pdf.save(filename);
+        this.showToast(this._t('toast_doc_pdf_success'), "success");
+        return;
+      }
+
       const captureHeight = prep.fullHeight || 1123;
 
-      // 4. Capture html2canvas (inclut toutes les pages A4)
+      // Fallback capture sur feuille unique
       const canvas = await html2canvas(iframeDoc.body, {
         scale: 2,
         useCORS: true,
@@ -16375,7 +16827,7 @@ window.KivoApp = {
         scrollY: 0
       });
 
-      // 5. Découpe en pages A4
+      // Découpe en pages A4 si fallback
       const pageHeightPx = Math.round(canvas.width * (297 / 210));
       const bodyRect = iframeDoc.body.getBoundingClientRect();
       const rows = Array.from(iframeDoc.querySelectorAll('tr')).map(tr => {
@@ -16384,13 +16836,6 @@ window.KivoApp = {
           top: (r.top - bodyRect.top) * 2,
           bottom: (r.bottom - bodyRect.top) * 2
         };
-      });
-
-      const pdf = new JsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-        compress: true
       });
 
       let currentY = 0;
@@ -16491,13 +16936,19 @@ window.KivoApp = {
       `;
       document.body.appendChild(overlay);
 
-      const { renderedHtml, templateId, bgColor: extractedBg } = this._getDocForRender(targetDocOrId);
+      const { renderedHtml, templateId, docData, bgColor: extractedBg } = this._getDocForRender(targetDocOrId);
       if (!renderedHtml) {
         this.showToast(this._t('toast_doc_no_print'), "error");
         return;
       }
 
-      const prep = await this._preparePdfIframe(renderedHtml, templateId, extractedBg);
+      const resolvedBg = extractedBg || (templateId === 'premium' ? '#181A20' : '#FFFFFF');
+      const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
+      const paginatedHtml = pages.length > 1
+        ? `<div class="kivo-paginated-pages-stack" style="gap:0;">${pages.map(pg => `<div class="kivo-paginated-page" style="box-shadow:none;">${pg.html}</div>`).join('')}</div>`
+        : (pages[0] ? pages[0].html : renderedHtml);
+
+      const prep = await this._preparePdfIframe(paginatedHtml, templateId, resolvedBg);
       iframe = prep.iframe;
 
       if (overlay && overlay.parentNode) {

@@ -9819,6 +9819,126 @@ body.full-width-view .main-content {
   .kivo-a4-page-guide {
     display: none !important;
   }
+
+  .kivo-paginated-pages-stack {
+    gap: 0 !important;
+    background: #FFFFFF !important;
+  }
+
+  .kivo-paginated-page {
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .kivo-paginated-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .kivo-page-chip {
+    display: none !important;
+  }
+}
+
+/* Contrôles multi-pages A4 dans le builder */
+.builder-page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.builder-page-controls-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.builder-page-tab {
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  border-radius: 7px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.builder-page-tab:hover {
+  border-color: #6366F1;
+  color: #4F46E5;
+}
+
+.builder-page-tab.active {
+  background: #4F46E5;
+  border-color: #4F46E5;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+}
+
+.builder-page-controls-status {
+  font-size: 0.74rem;
+  color: #4F46E5;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Feuilles A4 séparées (794×1123 px chacune) */
+.kivo-paginated-pages-stack {
+  width: 794px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  background: transparent;
+}
+
+.kivo-paginated-page {
+  position: relative;
+  width: 794px;
+  height: 1123px;
+  min-height: 1123px;
+  max-height: 1123px;
+  overflow: hidden;
+  box-sizing: border-box;
+  border-radius: 2px;
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.22);
+}
+
+.kivo-paginated-page > .kivo-invoice-sheet {
+  width: 794px !important;
+  height: 1123px !important;
+  min-height: 1123px !important;
+  max-height: 1123px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+.kivo-page-chip {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 25;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.72);
+  color: #FFFFFF;
+  pointer-events: none;
 }
 
 /* Visibilité stricte de la colonne ÉMIS PAR : propriétaire uniquement */
