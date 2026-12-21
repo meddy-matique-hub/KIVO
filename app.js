@@ -1032,6 +1032,7 @@ window.KivoApp = {
       }
       this.setupRouting();
       this.setupEventListeners();
+      this.initSpatial3DEffects();
 
       // 1. Check if returning from Google OAuth or an expired Supabase auth/confirmation link
       const hasOAuthCallback = window.location.hash.includes('access_token=') || window.location.search.includes('code=');
@@ -1338,15 +1339,44 @@ window.KivoApp = {
       if (_uid) _localOnboarded = localStorage.getItem(`kivo_onboarded_${_uid}`) === 'true';
     } catch (_) {}
 
-    const isCompleted = !!(s && (
-      (this._workspace && this._workspace.role === 'member') ||
+    if (data._loadError) {
+      if (this.state?.isOnboarded || _localOnboarded || ((this.state?.documents?.length || 0) > 0) || ((this.state?.clients?.length || 0) > 0)) {
+        this.state.isOnboarded = true;
+      }
+      console.warn('[KivoApp] syncFromSupabase aborted due to load error; preserving existing onboarding state.');
+      return;
+    }
+
+    const hasExistingWorkspaceData = !!(
+      (Array.isArray(data.documents) && data.documents.length > 0) ||
+      (Array.isArray(data.clients) && data.clients.length > 0) ||
+      (Array.isArray(data.catalog) && data.catalog.length > 0)
+    );
+    const hasPaidPlanInSettings = !!(s && ['pro', 'business'].includes(String(s.current_plan || s.subscription_tier || '').toLowerCase().trim()));
+    const hasProfileInSettings = !!(s && (
       s.onboarding_completed === true ||
       (s.onboarding_answers && Number(s.onboarding_answers.step) >= 12) ||
-      (_localOnboarded && s.owner && s.owner.trim() !== '') ||
-      (s.onboarding_completed === undefined && s.owner && s.owner.trim() !== '' && !s.onboarding_answers?.step)
+      hasPaidPlanInSettings ||
+      (_localOnboarded && (s.owner || s.company_name)) ||
+      (s.company_name && s.company_name.trim() !== '') ||
+      (s.owner && s.owner.trim() !== '' && s.onboarding_completed !== false)
     ));
 
+    const isCompleted = !!(
+      (this._workspace && this._workspace.role === 'member') ||
+      hasExistingWorkspaceData ||
+      hasProfileInSettings ||
+      (_localOnboarded && !!(this.state?.business?.owner || this.state?.business?.name))
+    );
+
     this.state.isOnboarded = isCompleted;
+    if (isCompleted && _uid) {
+      try { localStorage.setItem(`kivo_onboarded_${_uid}`, 'true'); } catch (_) {}
+      // Auto-réparation silencieuse si un utilisateur déjà actif avait onboarding_completed = false/null en base
+      if (s && s.onboarding_completed !== true && !this.isTeamMember() && window.KivoDb) {
+        window.KivoDb.saveSettings({ onboarding_completed: true }).catch(() => {});
+      }
+    }
 
     if (s && s.onboarding_answers && !isCompleted) {
       this._cloudWizardProgress = s.onboarding_answers;
@@ -2101,6 +2131,15 @@ window.KivoApp = {
     }
 
     const isAuthenticated = !!(window.KivoAuth && window.KivoAuth.user);
+    let _uidOnb = false;
+    try {
+      const uid = window.KivoAuth?.user?.id;
+      if (uid) _uidOnb = localStorage.getItem(`kivo_onboarded_${uid}`) === 'true';
+    } catch (_) {}
+    const hasExistingDataOnb = !!((this.state?.documents?.length || 0) > 0 || (this.state?.clients?.length || 0) > 0);
+    if (this.state && !this.state.isOnboarded && isAuthenticated && (hasExistingDataOnb || _uidOnb)) {
+      this.state.isOnboarded = true;
+    }
     const isOnboarded = this.state && this.state.isOnboarded === true;
 
     // Single Central Decision Logic:
@@ -2500,6 +2539,70 @@ window.KivoApp = {
         chevron.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
       }
     }
+  },
+
+  /**
+   * Micro-interactions 3D fluides 2026 (desktop pointer fine uniquement)
+   * + sauvegarde brouillon immédiate avant fermeture/changement d'onglet.
+   */
+  initSpatial3DEffects: function () {
+    if (this._spatial3dBound) return;
+    this._spatial3dBound = true;
+
+    // Flush brouillon si l'utilisateur change d'onglet ou ferme la page (Pro & Business)
+    const flushBuilderDraftOnLeave = () => {
+      if (this.activeView === 'document-builder' && !this._isDraftFinalizing && this.canUse('autosave')) {
+        if (this._draftTimer) {
+          clearTimeout(this._draftTimer);
+          this._draftTimer = null;
+        }
+        try { this.executeBuilderDraftSave(true); } catch (_) {}
+      }
+    };
+    window.addEventListener('pagehide', flushBuilderDraftOnLeave);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushBuilderDraftOnLeave();
+    });
+
+    // Effet tilt 3D léger sur les cartes desktop sans perturber les clics ni la saisie
+    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const TILT_SELECTOR = '.kivo-dash-card, .tmpl-card, .pricing-card, .kivo-feature-card, .kivo-testimonial-card, .kivo-3d-card';
+    let activeEl = null;
+    let rafId = null;
+
+    document.addEventListener('mousemove', (e) => {
+      const card = e.target && e.target.closest ? e.target.closest(TILT_SELECTOR) : null;
+      if (activeEl && activeEl !== card) {
+        activeEl.style.removeProperty('--tilt-rx');
+        activeEl.style.removeProperty('--tilt-ry');
+        activeEl = null;
+      }
+      if (!card) return;
+      activeEl = card;
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = ((e.clientX - rect.left) / rect.width) - 0.5;
+      const py = ((e.clientY - rect.top) / rect.height) - 0.5;
+      const rx = (-py * 5.5).toFixed(2) + 'deg';
+      const ry = (px * 5.5).toFixed(2) + 'deg';
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        if (activeEl) {
+          activeEl.style.setProperty('--tilt-rx', rx);
+          activeEl.style.setProperty('--tilt-ry', ry);
+        }
+      });
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      if (activeEl) {
+        activeEl.style.removeProperty('--tilt-rx');
+        activeEl.style.removeProperty('--tilt-ry');
+        activeEl = null;
+      }
+    }, { passive: true });
   },
 
   /**
@@ -5380,7 +5483,7 @@ window.KivoApp = {
 
     this.populateBuilderCatalogDropdown();
     this.renderBuilderPaymentMethodsSelection(doc.selectedPaymentMethods || (meta && meta.selectedPaymentMethods), doc.paymentConfig || (meta && meta.paymentConfig));
-    this._builderPreviewPage = 1;
+    this._builderPreviewPage = 'all';
     this._suppressPageOverflowPrompt = true;
     this.recalculateBuilderTotals();
     this.updateLiveInvoicePreview();
@@ -5867,7 +5970,8 @@ window.KivoApp = {
     if (!renderedHtml) return [];
     const A4_W = 794;
     const A4_H = 1123;
-    const MAX_FILL_H = 1104;
+    const MAX_SINGLE_H = 1106;
+    const MAX_FILL_H = 1094;
 
     const sandbox = document.createElement('div');
     sandbox.style.cssText = `position:fixed;left:-14000px;top:0;width:${A4_W}px;visibility:hidden;pointer-events:none;z-index:-1;background:${bgColor || '#FFFFFF'};`;
@@ -5878,6 +5982,7 @@ window.KivoApp = {
       const origSheet = sandbox.querySelector('.kivo-invoice-sheet') || sandbox.firstElementChild;
       if (!origSheet) return [{ html: renderedHtml, pageNum: 1, totalPages: 1 }];
 
+      // Débloquer la hauteur sur origSheet ET sur un éventuel cadre unique interne (ex: emeraldframe)
       origSheet.style.width = `${A4_W}px`;
       origSheet.style.minWidth = `${A4_W}px`;
       origSheet.style.maxWidth = `${A4_W}px`;
@@ -5887,16 +5992,18 @@ window.KivoApp = {
       origSheet.style.overflow = 'visible';
       origSheet.style.boxSizing = 'border-box';
 
-      const naturalH = origSheet.scrollHeight || A4_H;
-      if (naturalH <= A4_H + 12) {
-        origSheet.style.height = `${A4_H}px`;
-        origSheet.style.minHeight = `${A4_H}px`;
-        origSheet.style.maxHeight = `${A4_H}px`;
-        origSheet.style.overflow = 'hidden';
-        return [{ html: origSheet.outerHTML, pageNum: 1, totalPages: 1 }];
-      }
+      // Réserver la hauteur réelle des images (logo) même si elles ne sont pas encore décodées dans le sandbox
+      const fallbackLogoH = Number((docData && docData.biz && docData.biz.logoSize) || 70) || 70;
+      origSheet.querySelectorAll('img').forEach(img => {
+        if (!img.complete || !img.naturalHeight) {
+          const styleH = parseInt(img.style.height || img.style.maxHeight || img.getAttribute('height') || '', 10);
+          const reservedH = (styleH && isFinite(styleH)) ? styleH : Math.min(90, Math.max(36, fallbackLogoH));
+          if (!img.style.height || img.style.height === 'auto') {
+            img.style.minHeight = reservedH + 'px';
+          }
+        }
+      });
 
-      // Identifier le tableau d'articles (le tbody avec le plus de lignes) et le bloc totaux/pied de page
       const tbodies = Array.from(origSheet.querySelectorAll('tbody'));
       let mainTbody = null;
       let maxRowsCount = 0;
@@ -5910,18 +6017,49 @@ window.KivoApp = {
 
       const allRowNodes = mainTbody ? Array.from(mainTbody.querySelectorAll(':scope > tr')) : [];
       const mainTable = mainTbody ? mainTbody.closest('table') : null;
-      const directChildren = Array.from(origSheet.children || []);
+
+      // Descendre dans les conteneurs enveloppants uniques (ex: emeraldframe) pour trouver le vrai conteneur flex colonne (table + footer)
+      let layoutRoot = origSheet;
+      while (
+        layoutRoot.children &&
+        layoutRoot.children.length === 1 &&
+        mainTbody &&
+        layoutRoot.firstElementChild.contains(mainTbody)
+      ) {
+        layoutRoot = layoutRoot.firstElementChild;
+        layoutRoot.style.height = 'auto';
+        layoutRoot.style.minHeight = '0px';
+        layoutRoot.style.maxHeight = 'none';
+        layoutRoot.style.overflow = 'visible';
+      }
+
+      const naturalH = origSheet.scrollHeight || A4_H;
+      if (naturalH <= MAX_SINGLE_H) {
+        origSheet.style.height = 'auto';
+        origSheet.style.minHeight = `${A4_H}px`;
+        origSheet.style.maxHeight = 'none';
+        origSheet.style.overflow = 'visible';
+        return [{ html: origSheet.outerHTML, pageNum: 1, totalPages: 1 }];
+      }
+
+      const rootChildren = Array.from(layoutRoot.children || []);
       let footerTemplateEl = null;
-      for (let i = directChildren.length - 1; i >= 0; i--) {
-        const ch = directChildren[i];
+      for (let i = rootChildren.length - 1; i >= 0; i--) {
+        const ch = rootChildren[i];
         if (!mainTbody || !ch.contains(mainTbody)) {
           footerTemplateEl = ch;
           break;
         }
       }
       if (!footerTemplateEl && mainTable && mainTable.parentElement) {
-        let sib = mainTable.nextElementSibling;
-        if (sib) footerTemplateEl = sib;
+        let cur = mainTable;
+        while (cur && cur !== layoutRoot) {
+          if (cur.nextElementSibling) {
+            footerTemplateEl = cur.nextElementSibling;
+            break;
+          }
+          cur = cur.parentElement;
+        }
       }
 
       // Fallback propre si aucune ligne de tableau séparable (ex: texte très long)
@@ -5959,14 +6097,29 @@ window.KivoApp = {
         return note;
       };
 
-      // 1. Calculer combien de lignes tiennent proprement sur la Page 1 (sans footer si multi-pages)
+      // 1. Calculer combien de lignes tiennent proprement sur la Page 1 (sans footer)
       const p1Sheet = origSheet.cloneNode(true);
       p1Sheet.style.height = 'auto';
       p1Sheet.style.minHeight = '0px';
       p1Sheet.style.maxHeight = 'none';
-      const p1Tbodies = Array.from(p1Sheet.querySelectorAll('tbody'));
-      const p1Tbody = p1Tbodies.find(tb => tb.querySelectorAll(':scope > tr').length === allRowNodes.length) || p1Tbodies[0];
-      const p1Children = Array.from(p1Sheet.children || []);
+      p1Sheet.style.overflow = 'visible';
+
+      let p1Root = p1Sheet;
+      const p1AllTbodies = Array.from(p1Sheet.querySelectorAll('tbody'));
+      const p1Tbody = p1AllTbodies.find(tb => tb.querySelectorAll(':scope > tr').length === allRowNodes.length) || p1AllTbodies[0];
+      while (
+        p1Root.children &&
+        p1Root.children.length === 1 &&
+        p1Tbody &&
+        p1Root.firstElementChild.contains(p1Tbody)
+      ) {
+        p1Root = p1Root.firstElementChild;
+        p1Root.style.height = 'auto';
+        p1Root.style.minHeight = '0px';
+        p1Root.style.maxHeight = 'none';
+      }
+
+      const p1Children = Array.from(p1Root.children || []);
       let p1Footer = null;
       for (let i = p1Children.length - 1; i >= 0; i--) {
         if (!p1Tbody || !p1Children[i].contains(p1Tbody)) {
@@ -5974,8 +6127,19 @@ window.KivoApp = {
           break;
         }
       }
+      if (!p1Footer && p1Tbody) {
+        const p1Table = p1Tbody.closest('table');
+        let cur = p1Table;
+        while (cur && cur !== p1Root) {
+          if (cur.nextElementSibling) {
+            p1Footer = cur.nextElementSibling;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+      }
       if (p1Footer) p1Footer.remove();
-      p1Sheet.appendChild(makePageContinueFooter());
+      p1Root.appendChild(makePageContinueFooter());
 
       sandbox.innerHTML = '';
       sandbox.appendChild(p1Sheet);
@@ -6001,8 +6165,7 @@ window.KivoApp = {
         }
       }
 
-      // Si TOUTES les lignes tiennent sans footer mais que la page 1 avec footer déborde,
-      // on réserve la dernière ligne pour accompagner le bloc totaux sur la page 2 (pour éviter des totaux isolés)
+      // Toujours garder au moins 1 ligne avec le bloc totaux sur la page suivante
       if (p1End >= allRowNodes.length && allRowNodes.length >= 2) {
         p1End = allRowNodes.length - 1;
       }
@@ -6941,7 +7104,7 @@ window.KivoApp = {
     if (this._draftTimer) clearTimeout(this._draftTimer);
     this._draftTimer = setTimeout(() => {
       this.executeBuilderDraftSave();
-    }, 6000); // 6 secondes de debounce (conforme : 5-10s)
+    }, 1500); // Sauvegarde fluide après 1,5s
   },
 
   executeBuilderDraftSave: async function (isSync = false) {
@@ -7168,8 +7331,30 @@ window.KivoApp = {
       indicator.style.display = 'inline-flex';
       if (dot) dot.style.background = '#10B981'; // Vert : sauvegardé avec succès
       const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-      if (text) text.textContent = `Brouillon auto-sauvegardé (${timeStr})`;
+      if (text) text.textContent = `Brouillon enregistré (${timeStr})`;
     }
+    if (this.activeView === 'documents') {
+      this.renderDocumentsTable();
+    }
+  },
+
+  /**
+   * Enregistrement manuel immédiat avec le statut Brouillon (dans Facturations).
+   * Gratuit : bloqué (0 sauvegarde brouillon). Pro & Business : autorisé.
+   */
+  saveDraftFromBuilder: async function () {
+    if (!this.canUse('autosave')) {
+      this.showUpgradePrompt('autosave');
+      return;
+    }
+    const statusSel = document.getElementById('builder-doc-status');
+    if (statusSel) statusSel.value = 'draft';
+    if (this._draftTimer) {
+      clearTimeout(this._draftTimer);
+      this._draftTimer = null;
+    }
+    await this.executeBuilderDraftSave(true);
+    this.showToast('Brouillon enregistré dans Facturations (statut Brouillon).', 'success');
   },
 
   checkForBuilderDraft: function (isExistingDoc = false) {
@@ -8616,33 +8801,59 @@ window.KivoApp = {
     const pubArea = document.getElementById('public-doc-printable-area');
     if (pubArea && renderedHtml) {
       const resolvedBg = bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
-      const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
-      if (pages.length > 1) {
-        pubArea.innerHTML = `<div class="kivo-paginated-pages-stack">${pages.map(pg => `
-          <div class="kivo-paginated-page">
-            <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
-            ${pg.html}
-          </div>`).join('')}</div>`;
-        pubArea.style.background = 'transparent';
-        pubArea.style.border = 'none';
-        pubArea.style.boxShadow = 'none';
-      } else {
-        pubArea.innerHTML = pages.length ? pages[0].html : renderedHtml;
-        pubArea.style.background = resolvedBg;
-        pubArea.style.border = '';
-        pubArea.style.boxShadow = '';
-      }
-      pubArea.style.padding = '0';
-      pubArea.style.overflowX = 'hidden';
-      pubArea.style.overflowY = 'visible';
-      pubArea.style.height = 'auto';
+      const applyPublicPagination = () => {
+        const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
+        if (pages.length > 1) {
+          pubArea.innerHTML = `<div class="kivo-paginated-pages-stack">${pages.map(pg => `
+            <div class="kivo-paginated-page">
+              <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
+              ${pg.html}
+            </div>`).join('')}</div>`;
+          pubArea.style.background = 'transparent';
+          pubArea.style.border = 'none';
+          pubArea.style.boxShadow = 'none';
+        } else {
+          pubArea.innerHTML = pages.length ? pages[0].html : renderedHtml;
+          pubArea.style.background = resolvedBg;
+          pubArea.style.border = '';
+          pubArea.style.boxShadow = '';
+        }
+        pubArea.style.padding = '0';
+        pubArea.style.overflowX = 'hidden';
+        pubArea.style.overflowY = 'visible';
+        pubArea.style.height = 'auto';
+        this._fitPublicPaper();
+      };
+
+      applyPublicPagination();
       pubArea.querySelectorAll('img').forEach(img => {
         if (!img.complete) {
-          img.addEventListener('load', () => this._fitPublicPaper(), { once: true });
+          img.addEventListener('load', () => {
+            applyPublicPagination();
+          }, { once: true });
         }
       });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          const singleSheet = pubArea.querySelector('.kivo-invoice-sheet');
+          const hasSinglePageOnly = !pubArea.querySelector('.kivo-paginated-pages-stack');
+          if (hasSinglePageOnly && singleSheet && singleSheet.scrollHeight > 1120) {
+            applyPublicPagination();
+          } else {
+            this._fitPublicPaper();
+          }
+        }).catch(() => {});
+      }
       requestAnimationFrame(() => this._fitPublicPaper());
-      setTimeout(() => this._fitPublicPaper(), 140);
+      setTimeout(() => {
+        const singleSheet = pubArea.querySelector('.kivo-invoice-sheet');
+        const hasSinglePageOnly = !pubArea.querySelector('.kivo-paginated-pages-stack');
+        if (hasSinglePageOnly && singleSheet && singleSheet.scrollHeight > 1120) {
+          applyPublicPagination();
+        } else {
+          this._fitPublicPaper();
+        }
+      }, 160);
     }
 
     const pubBarLabel = document.getElementById('pub-bar-label');
@@ -12640,6 +12851,14 @@ window.KivoApp = {
   _wizardPersistProgress: async function () {
     const w = this._wizard;
     if (!w || w.step >= 12) return;
+    // Sécurité absolue : ne jamais rétrograder un utilisateur déjà inscrit ou ayant des données
+    if (
+      this.state?.isOnboarded === true ||
+      (Array.isArray(this.state?.documents) && this.state.documents.length > 0) ||
+      (Array.isArray(this.state?.clients) && this.state.clients.length > 0)
+    ) {
+      return;
+    }
     const progressData = {
       step: w.step,
       data: JSON.parse(JSON.stringify(w.data)),

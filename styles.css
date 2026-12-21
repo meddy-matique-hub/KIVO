@@ -1530,7 +1530,7 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 
 .doc-master-table {
   width: 100%;
-  min-width: 880px;
+  min-width: 1040px;
   table-layout: fixed;
   border-collapse: separate !important;
   border-spacing: 0 10px !important;
@@ -1555,12 +1555,12 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   background: transparent !important;
   border: none !important;
   border-bottom: none !important;
-  padding: 0.5rem 1.15rem !important;
+  padding: 0.5rem 0.85rem !important;
   font-size: 0.72rem !important;
   font-weight: 700 !important;
   color: #64748B !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.04em !important;
   white-space: nowrap;
 }
 
@@ -1612,9 +1612,9 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
    Replaces permanent status tinting so rows stay crisp & elegant
    ======================================================== */
 .doc-master-table tbody tr td {
-  padding: 0.95rem 1.15rem !important;
+  padding: 0.9rem 0.85rem !important;
   vertical-align: middle !important;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   color: #1E293B;
   background-color: #FFFFFF !important;
   border-top: 1px solid #E2E8F0 !important;
@@ -2437,8 +2437,9 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
+  background-color: rgba(15, 23, 42, 0.52);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
   z-index: 99999;
   display: none;
   align-items: center;
@@ -2446,6 +2447,7 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   padding: 1.5rem;
   opacity: 0;
   pointer-events: none;
+  perspective: 1200px;
 }
 
 .modal-overlay.active {
@@ -2456,24 +2458,27 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 }
 
 .modal-card {
-  background-color: var(--bg-card);
+  background-color: rgba(255, 255, 255, 0.95);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   border-radius: var(--radius-xl);
   width: 100%;
   max-width: 580px;
   max-height: 90vh;
   overflow-y: auto;
   padding: 2rem;
-  box-shadow: var(--shadow-xl);
+  box-shadow: 0 28px 60px -15px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(99, 102, 241, 0.08);
   transform: translateY(0);
 }
 
 .modal-overlay.active .modal-card {
-  animation: modalPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes modalPopIn {
-  from { opacity: 0; transform: scale(0.96) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: perspective(1100px) rotateX(6deg) scale(0.95) translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: perspective(1100px) rotateX(0deg) scale(1) translate3d(0, 0, 0); }
 }
 
 /* Auth Modal Card & Mobile Overlay */
@@ -9946,4 +9951,223 @@ body.kivo-team-member .col-th-emitter,
 body.kivo-team-member .col-doc-emitter,
 body.kivo-team-member .mobile-only-emitter {
   display: none !important;
+}
+
+/* ==========================================================================
+   KIVO 2026 SPATIAL 3D, FROSTED BACKDROP & SMOOTH MICRO-ANIMATIONS
+   Préserve à 100 % la structure existante tout en ajoutant profondeur 3D et flou d'ambiance
+   ========================================================================== */
+body:not(.full-width-view) .main-content {
+  position: relative;
+}
+
+body:not(.full-width-view) .main-content::before {
+  content: "";
+  position: fixed;
+  top: -120px;
+  right: -120px;
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.05) 45%, transparent 72%);
+  filter: blur(42px);
+  pointer-events: none;
+  z-index: 0;
+  animation: kivoAmbientOrbitA 18s ease-in-out infinite alternate;
+}
+
+body:not(.full-width-view) .main-content::after {
+  content: "";
+  position: fixed;
+  bottom: -140px;
+  left: 16%;
+  width: 480px;
+  height: 480px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(14, 165, 233, 0.10) 0%, rgba(99, 102, 241, 0.04) 48%, transparent 72%);
+  filter: blur(44px);
+  pointer-events: none;
+  z-index: 0;
+  animation: kivoAmbientOrbitB 22s ease-in-out infinite alternate;
+}
+
+body:not(.full-width-view) .main-content > .view-section {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes kivoAmbientOrbitA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-48px, 34px, 0) scale(1.08); }
+}
+
+@keyframes kivoAmbientOrbitB {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(52px, -30px, 0) scale(1.1); }
+}
+
+/* Transition 3D douce entre pages */
+.view-section {
+  animation: kivo-view-3d-enter 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes kivo-view-3d-enter {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(0, 12px, 0) rotateX(1.2deg);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+/* Profondeur 3D & verre dépoli sur cartes, KPIs, filtres, modèles et lignes */
+.kivo-dash-card,
+.doc-filter-bar,
+.kivo-dash-table-wrapper,
+.tmpl-card,
+.pricing-card,
+.kivo-feature-card,
+.kivo-testimonial-card,
+.builder-item-card {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.24s ease;
+}
+
+.kivo-dash-card,
+.doc-filter-bar,
+.kivo-dash-table-wrapper {
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow:
+    0 10px 26px -14px rgba(15, 23, 42, 0.14),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="dark"] .kivo-dash-card,
+[data-theme="dark"] .doc-filter-bar,
+[data-theme="dark"] .kivo-dash-table-wrapper {
+  background: rgba(30, 41, 59, 0.78);
+  box-shadow:
+    0 14px 32px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kivo-dash-card:hover,
+  .tmpl-card:hover,
+  .pricing-card:hover,
+  .kivo-feature-card:hover,
+  .kivo-testimonial-card:hover {
+    transform: perspective(1000px) rotateX(var(--tilt-rx, 1.5deg)) rotateY(var(--tilt-ry, -1.5deg)) translate3d(0, -6px, 0) scale(1.012);
+    box-shadow:
+      0 22px 44px -14px rgba(79, 70, 229, 0.18),
+      0 8px 18px -6px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    border-color: rgba(99, 102, 241, 0.35);
+  }
+
+  .builder-item-card:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow: 0 12px 24px -10px rgba(79, 70, 229, 0.14);
+    border-color: rgba(99, 102, 241, 0.3);
+  }
+
+  .doc-master-table tbody tr:hover {
+    transform: perspective(900px) translate3d(0, -2px, 6px) scale(1.003);
+    box-shadow: 0 14px 28px -12px rgba(79, 70, 229, 0.16);
+  }
+}
+
+/* Landing 3D Hero Mockup & Showcase Glass Depth */
+.kivo-hero-visual,
+.kivo-3d-showcase-wrap {
+  perspective: 1400px;
+}
+
+.kivo-landing-wrap .kivo-hero-card,
+.kivo-landing-wrap .hero-mockup-card,
+.kivo-landing-wrap .kivo-hero-mockup {
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+  box-shadow:
+    0 30px 70px -20px rgba(15, 23, 42, 0.24),
+    0 12px 28px -12px rgba(79, 70, 229, 0.18);
+}
+
+.kivo-3d-card {
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow:
+    0 20px 40px -16px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Boutons CTA avec physique 3D & reflet subtil */
+.btn-primary,
+.btn-dash-create-primary,
+.btn-builder-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.btn-primary:hover,
+.btn-dash-create-primary:hover,
+.btn-builder-primary:hover {
+  transform: translate3d(0, -2px, 0) scale(1.015);
+  box-shadow: 0 12px 26px -8px rgba(79, 70, 229, 0.45);
+}
+
+.btn-primary:active,
+.btn-dash-create-primary:active,
+.btn-builder-primary:active {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+/* Flou d'ambiance sur l'aperçu public et la barre d'action flottante */
+.public-action-bar {
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+#builder-paper-stack {
+  perspective: 1400px;
+}
+
+#live-paper-preview-container.clean-paper-sheet-front {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+}
+
+.pub-a4-scaler {
+  perspective: 1600px;
+}
+
+.kivo-paginated-page {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not(.full-width-view) .main-content::before,
+  body:not(.full-width-view) .main-content::after,
+  .view-section,
+  .modal-overlay.active .modal-card {
+    animation: none !important;
+  }
+  .kivo-dash-card:hover,
+  .tmpl-card:hover,
+  .pricing-card:hover,
+  .kivo-feature-card:hover,
+  .kivo-testimonial-card:hover,
+  .doc-master-table tbody tr:hover {
+    transform: none !important;
+  }
 }

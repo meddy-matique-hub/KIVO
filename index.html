@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.31">
+  <link rel="stylesheet" href="styles.css?v=3.32">
 </head>
 
 <body>
@@ -2192,15 +2192,15 @@
             <table class="doc-master-table">
               <thead>
                 <tr>
-                  <th class="col-th-num" style="width: 12%; min-width: 115px;">N° DOCUMENT</th>
-                  <th class="col-th-client" style="width: 18%; min-width: 135px;">CLIENT</th>
-                  <th class="col-th-emitter" style="width: 16%; min-width: 145px;">ÉMIS PAR</th>
-                  <th class="col-th-type" style="width: 8%; min-width: 70px;">TYPE</th>
-                  <th class="col-th-issue-date" style="width: 10%; min-width: 95px;">DATE D'ÉMISSION</th>
-                  <th class="col-th-due-date" style="width: 10%; min-width: 95px;">ÉCHÉANCE</th>
-                  <th class="col-th-total" style="width: 12%; min-width: 110px;">MONTANT TOTAL</th>
-                  <th class="col-th-status" style="width: 9%; min-width: 100px;">STATUT</th>
-                  <th class="col-th-action" style="width: 5%; min-width: 54px; text-align: right;">ACTIONS</th>
+                  <th class="col-th-num" style="width: 12%; min-width: 125px;">N° DOCUMENT</th>
+                  <th class="col-th-client" style="width: 16%; min-width: 145px;">CLIENT</th>
+                  <th class="col-th-emitter" style="width: 15%; min-width: 150px;">ÉMIS PAR</th>
+                  <th class="col-th-type" style="width: 8%; min-width: 84px;">TYPE</th>
+                  <th class="col-th-issue-date" style="width: 12%; min-width: 125px;">DATE D'ÉMISSION</th>
+                  <th class="col-th-due-date" style="width: 10%; min-width: 102px;">ÉCHÉANCE</th>
+                  <th class="col-th-total" style="width: 12%; min-width: 125px;">MONTANT TOTAL</th>
+                  <th class="col-th-status" style="width: 10%; min-width: 126px;">STATUT</th>
+                  <th class="col-th-action" style="width: 5%; min-width: 60px; text-align: right;">ACTIONS</th>
                 </tr>
               </thead>
               <tbody id="documents-list-tbody">
@@ -2322,6 +2322,17 @@
                     <rect x="6" y="14" width="12" height="8" />
                   </svg>
                   <span>Imprimer</span>
+                </button>
+
+                <!-- Brouillon rapide (Pro & Business) -->
+                <button type="button" id="builder-save-draft-btn" class="btn-builder-action btn-builder-secondary"
+                  onclick="KivoApp.saveDraftFromBuilder()" title="Enregistrer dans Facturations avec le statut Brouillon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                  <span>Brouillon</span>
                 </button>
 
                 <!-- Enregistrer (CTA Principal) -->
@@ -7650,7 +7661,7 @@
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
     <script defer src="js/doc-templates.js?v=4.2"></script>
-    <script defer src="app.js?v=3.67"></script>
+    <script defer src="app.js?v=3.68"></script>
 </body>
 
 </html>

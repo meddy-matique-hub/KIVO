@@ -172,7 +172,9 @@ if (window.KivoDb) {
         if (catalogRes.error) console.error('[KivoDb] catalog error:', catalogRes.error);
         if (documentsRes.error) console.error('[KivoDb] documents error:', documentsRes.error);
 
+        const hasLoadErr = !!(settingsRes.error && !settingsRes.data);
         return {
+          _loadError: hasLoadErr,
           settings:   settingsRes.data   || [],
           clients:    clientsRes.data    || [],
           catalog:    catalogRes.data    || [],
@@ -182,6 +184,7 @@ if (window.KivoDb) {
       } catch (e) {
         console.error('[KivoDb] loadAll parallel fetch error:', e);
         return {
+          _loadError: true,
           settings:   [],
           clients:    [],
           catalog:    [],
