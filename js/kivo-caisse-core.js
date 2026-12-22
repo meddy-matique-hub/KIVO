@@ -81,6 +81,32 @@
     return m ? m.label : (id || '—');
   }
 
+  // Profils de mentions fiscales par pays : libellés affichés sur le ticket,
+  // entièrement modifiables dans la fiche entreprise (nom du numéro fiscal, RCCM, mentions).
+  const COUNTRIES = [
+    { code: 'CG', name: 'Congo (Brazzaville)', taxLabel: 'N° contribuable (NIF)', regLabel: 'RCCM' },
+    { code: 'CD', name: 'RDC', taxLabel: 'ID national / Impôt', regLabel: 'RCCM' },
+    { code: 'CM', name: 'Cameroun', taxLabel: 'NIU', regLabel: 'RCCM' },
+    { code: 'GA', name: 'Gabon', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'CF', name: 'Centrafrique', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'TD', name: 'Tchad', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'CI', name: 'Côte d’Ivoire', taxLabel: 'N° de compte contribuable', regLabel: 'RCCM' },
+    { code: 'SN', name: 'Sénégal', taxLabel: 'NINEA', regLabel: 'RCCM' },
+    { code: 'BJ', name: 'Bénin', taxLabel: 'IFU', regLabel: 'RCCM' },
+    { code: 'TG', name: 'Togo', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'ML', name: 'Mali', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'BF', name: 'Burkina Faso', taxLabel: 'IFU', regLabel: 'RCCM' },
+    { code: 'NE', name: 'Niger', taxLabel: 'NIF', regLabel: 'RCCM' },
+    { code: 'FR', name: 'France', taxLabel: 'SIRET', regLabel: 'RCS' },
+    { code: 'BE', name: 'Belgique', taxLabel: 'N° TVA', regLabel: 'BCE' },
+    { code: 'CA', name: 'Canada', taxLabel: 'NE', regLabel: 'NEQ' },
+    { code: 'OTHER', name: 'Autre pays', taxLabel: 'N° fiscal', regLabel: 'Registre du commerce' }
+  ];
+  function countryProfile(code) {
+    const cc = String(code || 'CG').toUpperCase();
+    return COUNTRIES.find(function (c) { return c.code === cc; }) || COUNTRIES[COUNTRIES.length - 1];
+  }
+
   const DEFAULT_SETTINGS = {
     receiptHeader: '',
     receiptFooter: 'Merci de votre visite !',
@@ -90,6 +116,9 @@
     taxIncluded: true,
     lowStockThreshold: 5,
     autoPrint: false,
+    printerMode: 'browser', // 'browser' (navigateur/PDF) | 'bluetooth' (ESC/POS)
+    printerWidth: '80',     // '58' | '80' mm
+    printerName: '',
     updatedAt: ''
   };
 
@@ -118,6 +147,8 @@
     _fmtDateTime: fmtDateTime,
     _download: downloadFile,
     _csvCell: csvCell,
+    COUNTRIES: COUNTRIES,
+    countryProfile: countryProfile,
     METHODS: METHODS,
     methodLabel: methodLabel,
 
@@ -129,6 +160,10 @@
     _confirmCb: null,
     _prevOverflow: null,
     _cloud: { available: null, reason: '', lastSync: null, syncing: false },
+    _bt: { device: null, characteristic: null, name: '', busy: false },
+    _scannerBound: false,
+    _scanBuf: '',
+    _scanLast: 0,
     ui: {
       tab: 'pos', search: '', category: 'all',
       cart: [], cartDiscountPct: 0,
@@ -161,20 +196,63 @@
     open: function () {
       const root = document.getElementById('kivo-caisse-root');
       if (!root) return;
+      this._bindScanner();
       const scope = this._resolveScope();
       if (this.data && this._scope === scope) {
         this.ensureContext();
         this.render();
+        this._playEnter(root);
         return;
       }
       this._scope = scope;
       this._load();
       this.ensureContext();
       this.render();
+      this._playEnter(root);
       this._afterOpen();
+    },
+    _playEnter: function (root) {
+      root = root || document.getElementById('kivo-caisse-root');
+      if (!root) return;
+      root.classList.remove('kc-enter');
+      void root.offsetWidth;
+      root.classList.add('kc-enter');
+    },
+    _bindScanner: function () {
+      if (this._scannerBound) return;
+      const self = this;
+      document.addEventListener('keydown', function (e) {
+        if (self.ui.tab !== 'pos') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const t = e.target || {};
+        const tag = String(t.tagName || '').toLowerCase();
+        if (t.id === 'kc-pos-search') {
+          if (e.key === 'Enter') { e.preventDefault(); self.scanLookup(t.value); }
+          return;
+        }
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable) return;
+        if (e.key === 'Enter') {
+          if (self._scanBuf && self._scanBuf.length >= 3) {
+            e.preventDefault();
+            const code = self._scanBuf;
+            self._scanBuf = '';
+            self.scanLookup(code);
+          }
+          self._scanBuf = '';
+          return;
+        }
+        if (e.key && e.key.length === 1) {
+          const now = Date.now();
+          if (now - self._scanLast > 220) self._scanBuf = '';
+          self._scanBuf += e.key;
+          self._scanLast = now;
+        }
+      });
+      this._scannerBound = true;
     },
     _afterOpen: function () {
       const self = this;
+      this._bindScanner();
       if (!window.KivoDb || !window.KivoDb.supabase) {
         this._cloud.available = false;
         this._cloud.reason = 'Supabase non chargé';
@@ -238,6 +316,7 @@
         companies: [{
           id: companyId, name: bizName, phone: biz.phone || '', email: biz.email || '',
           address: biz.address || '', taxId: biz.taxId || '', currency: currency,
+          country: 'CG', tradeRegister: '', legalMentions: '',
           createdAt: now, updatedAt: now
         }],
         establishments: [{
@@ -262,6 +341,11 @@
       if (typeof d.counters.return !== 'number') d.counters.return = 1;
       ['companies', 'establishments', 'registers', 'products', 'sessions', 'sales', 'returns', 'movements'].forEach(function (k) {
         if (!Array.isArray(d[k])) d[k] = [];
+      });
+      d.companies.forEach(function (c) {
+        if (!c.country) c.country = 'CG';
+        if (c.tradeRegister == null) c.tradeRegister = '';
+        if (c.legalMentions == null) c.legalMentions = '';
       });
       return d;
     },
@@ -977,6 +1061,7 @@
       const est = this.data.establishments.find(function (e) { return e.id === sale.establishmentId; });
       const reg = this.data.registers.find(function (r) { return r.id === sale.registerId; });
       const s = this.data.settings;
+      const fiscal = countryProfile(co && co.country);
       const header = (s.receiptHeader || (co && co.name) || 'KIVO').trim();
       const pay = (sale.payments && sale.payments[0]) || { method: 'cash', amount: sale.total, received: sale.total, change: 0 };
       const lines = (sale.items || []).map(function (it) {
@@ -1014,7 +1099,8 @@
         '<div class="kc-receipt-center kc-receipt-bold kc-receipt-lg">' + esc(header) + '</div>' +
         (co && co.address ? '<div class="kc-receipt-center kc-receipt-sm">' + esc(co.address) + '</div>' : '') +
         (co && co.phone ? '<div class="kc-receipt-center kc-receipt-sm">Tél : ' + esc(co.phone) + '</div>' : '') +
-        (co && co.taxId ? '<div class="kc-receipt-center kc-receipt-sm">N° contribuable : ' + esc(co.taxId) + '</div>' : '') +
+        (co && co.taxId ? '<div class="kc-receipt-center kc-receipt-sm">' + esc(fiscal.taxLabel) + ' : ' + esc(co.taxId) + '</div>' : '') +
+        (co && co.tradeRegister ? '<div class="kc-receipt-center kc-receipt-sm">' + esc(fiscal.regLabel) + ' : ' + esc(co.tradeRegister) + '</div>' : '') +
         '<hr class="kc-receipt-sep">' +
         '<div><strong>Ticket ' + esc(sale.number) + '</strong></div>' +
         '<div class="kc-receipt-sm">' + esc(fmtDate(sale.date)) + ' à ' + esc(fmtTime(sale.date)) + '</div>' +
@@ -1025,8 +1111,9 @@
         '<table class="kc-receipt-table"><thead><tr><th>Article</th><th class="c">Qté</th><th class="r">P.U.</th><th class="r">Total</th></tr></thead><tbody>' + lines + '</tbody></table>' +
         '<hr class="kc-receipt-sep">' + totals +
         (sale.note ? '<div class="kc-receipt-sm" style="margin-top:6px;">Note : ' + esc(sale.note) + '</div>' : '') +
+        (co && co.legalMentions ? '<div class="kc-receipt-center kc-receipt-sm" style="margin-top:6px;">' + esc(co.legalMentions) + '</div>' : '') +
         '<div class="kc-receipt-footer">' + esc(s.receiptFooter || 'Merci de votre visite !') + '</div>' +
-        '<div class="kc-receipt-center kc-receipt-sm" style="margin-top:6px;">Ticket de caisse — document non fiscal distinct de la facturation.</div>' +
+        '<div class="kc-receipt-center kc-receipt-sm" style="margin-top:6px;">Ticket de caisse — KIVO Caisse</div>' +
       '</div>';
     },
     _amountPlain: function (v) {
@@ -1054,7 +1141,317 @@
     printTicket: function (saleId) {
       const sale = this.findSale(saleId);
       if (!sale) { this.toast('Ticket introuvable.', 'warning'); return; }
+      if (this.data.settings.printerMode === 'bluetooth' && this._bt.characteristic) {
+        const self = this;
+        this._btPrintReceipt(sale).catch(function (e) {
+          self.toast('Impression Bluetooth impossible : ' + ((e && e.message) || 'erreur') + '. Impression navigateur lancée.', 'warning');
+          self.printHtml(self.receiptHtml(sale));
+        });
+        return;
+      }
+      if (this.data.settings.printerMode === 'bluetooth') {
+        this.toast('Imprimante Bluetooth non connectée — impression navigateur.', 'info');
+      }
       this.printHtml(this.receiptHtml(sale));
+    },
+
+    /* -------------------------------------------------------------------
+       Ticket texte + impression Bluetooth ESC/POS + partage mobile
+       ------------------------------------------------------------------- */
+    _plainAmount: function (v) {
+      return Math.round(num(v, 0)).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ') + ' ' + this.currency();
+    },
+    receiptText: function (sale) {
+      const co = this.data.companies.find(function (c) { return c.id === sale.companyId; }) || this.company();
+      const est = this.data.establishments.find(function (e) { return e.id === sale.establishmentId; });
+      const reg = this.data.registers.find(function (r) { return r.id === sale.registerId; });
+      const s = this.data.settings;
+      const fiscal = countryProfile(co && co.country);
+      const header = (s.receiptHeader || (co && co.name) || 'KIVO').trim();
+      const pay = (sale.payments && sale.payments[0]) || { method: 'cash', amount: sale.total, received: sale.total, change: 0 };
+      const L = [];
+      L.push(header);
+      if (co && co.address) L.push(co.address);
+      if (co && co.phone) L.push('Tél : ' + co.phone);
+      if (co && co.taxId) L.push(fiscal.taxLabel + ' : ' + co.taxId);
+      if (co && co.tradeRegister) L.push(fiscal.regLabel + ' : ' + co.tradeRegister);
+      L.push('--------------------------------');
+      L.push('Ticket ' + sale.number);
+      L.push(fmtDate(sale.date) + ' à ' + fmtTime(sale.date));
+      const estLine = [(est && est.name) || '', reg ? reg.name : ''].filter(Boolean).join(' · ');
+      if (estLine) L.push(estLine);
+      L.push('Caissier : ' + (sale.userName || '—'));
+      if (sale.customer && (sale.customer.name || sale.customer.phone)) {
+        L.push('Client : ' + [sale.customer.name, sale.customer.phone].filter(Boolean).join(' · '));
+      }
+      L.push('--------------------------------');
+      (sale.items || []).forEach(function (it) {
+        L.push(String(it.name || '') + (it.returnedQty ? ' (retour ' + it.returnedQty + ')' : ''));
+        L.push('  ' + it.qty + ' x ' + this._plainAmount(it.price) + ' = ' + this._plainAmount(it.lineTotal));
+      }, this);
+      L.push('--------------------------------');
+      if (num(sale.discount, 0) > 0) {
+        L.push('Sous-total : ' + this._plainAmount(sale.subtotal));
+        L.push('Remise' + (sale.discountPct ? ' (' + sale.discountPct + '%)' : '') + ' : -' + this._plainAmount(sale.discount));
+      }
+      if (num(sale.tax, 0) > 0) L.push('dont TVA : ' + this._plainAmount(sale.tax));
+      L.push('TOTAL : ' + this._plainAmount(sale.total));
+      L.push(methodLabel(pay.method) + ' : ' + this._plainAmount(pay.amount != null ? pay.amount : sale.total));
+      if (pay.method === 'cash') {
+        L.push('Reçu : ' + this._plainAmount(pay.received));
+        L.push('Monnaie : ' + this._plainAmount(pay.change != null ? pay.change : sale.change));
+      } else if (pay.reference) L.push('Réf. : ' + pay.reference);
+      if (num(sale.returnedTotal, 0) > 0) L.push('Retours : -' + this._plainAmount(sale.returnedTotal));
+      L.push('--------------------------------');
+      if (sale.note) L.push('Note : ' + sale.note);
+      if (co && co.legalMentions) L.push(co.legalMentions);
+      L.push(s.receiptFooter || 'Merci de votre visite !');
+      L.push('Ticket de caisse — KIVO Caisse');
+      return L.join('\n');
+    },
+    _stripAccents: function (s) {
+      return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x00-\xFF]/g, '?');
+    },
+    _btChars: function (width) { return String(width) === '58' ? 32 : 48; },
+    _escPair: function (left, right, width) {
+      left = String(left == null ? '' : left);
+      right = String(right == null ? '' : right);
+      const sp = Math.max(1, width - left.length - right.length);
+      return (left + new Array(sp + 1).join(' ') + right).slice(0, width);
+    },
+    _escWrap: function (str, width) {
+      const words = this._stripAccents(str).split(/\s+/).filter(Boolean);
+      const out = [];
+      let cur = '';
+      words.forEach(function (w) {
+        if (!cur) cur = w;
+        else if ((cur + ' ' + w).length <= width) cur += ' ' + w;
+        else { out.push(cur); cur = w; }
+      });
+      if (cur) out.push(cur);
+      return out.length ? out : [''];
+    },
+    receiptEscPos: function (sale) {
+      const self = this;
+      const co = this.data.companies.find(function (c) { return c.id === sale.companyId; }) || this.company();
+      const est = this.data.establishments.find(function (e) { return e.id === sale.establishmentId; });
+      const reg = this.data.registers.find(function (r) { return r.id === sale.registerId; });
+      const s = this.data.settings;
+      const fiscal = countryProfile(co && co.country);
+      const header = (s.receiptHeader || (co && co.name) || 'KIVO').trim();
+      const pay = (sale.payments && sale.payments[0]) || { method: 'cash', amount: sale.total, received: sale.total, change: 0 };
+      const width = this._btChars(s.printerWidth);
+      const bytes = [];
+      const cmd = function () { for (let i = 0; i < arguments.length; i++) bytes.push(arguments[i] & 255); };
+      const line = function (str) {
+        const clean = self._stripAccents(str);
+        for (let i = 0; i < clean.length; i++) bytes.push(clean.charCodeAt(i) & 255);
+        bytes.push(10);
+      };
+      const pair = function (l, r) { line(self._escPair(l, r, width)); };
+      const sep = function () { line(new Array(width + 1).join('-')); };
+
+      cmd(0x1B, 0x40); // init
+      cmd(0x1B, 0x61, 0x01); // centré
+      cmd(0x1D, 0x21, 0x11); // double largeur + hauteur
+      cmd(0x1B, 0x45, 0x01);
+      this._escWrap(header, Math.max(10, Math.floor(width / 2))).forEach(line);
+      cmd(0x1D, 0x21, 0x00);
+      cmd(0x1B, 0x45, 0x00);
+      [
+        co && co.address,
+        co && co.phone ? 'Tel : ' + co.phone : '',
+        co && co.taxId ? fiscal.taxLabel + ' : ' + co.taxId : '',
+        co && co.tradeRegister ? fiscal.regLabel + ' : ' + co.tradeRegister : ''
+      ].filter(Boolean).forEach(function (x) { self._escWrap(x, width).forEach(line); });
+      cmd(0x1B, 0x61, 0x00); // aligné à gauche
+      sep();
+      line('Ticket ' + sale.number);
+      line(fmtDate(sale.date) + ' a ' + fmtTime(sale.date));
+      const estLine = [(est && est.name) || '', reg ? reg.name : ''].filter(Boolean).join(' - ');
+      if (estLine) line(estLine);
+      line('Caissier : ' + (sale.userName || '-'));
+      if (sale.customer && (sale.customer.name || sale.customer.phone)) {
+        line('Client : ' + [sale.customer.name, sale.customer.phone].filter(Boolean).join(' - '));
+      }
+      sep();
+      (sale.items || []).forEach(function (it) {
+        self._escWrap(String(it.name || '') + (it.returnedQty ? ' (retour ' + it.returnedQty + ')' : ''), width).forEach(line);
+        pair('  ' + it.qty + ' x ' + self._plainAmount(it.price), self._plainAmount(it.lineTotal));
+      });
+      sep();
+      if (num(sale.discount, 0) > 0) {
+        pair('Sous-total', self._plainAmount(sale.subtotal));
+        pair('Remise' + (sale.discountPct ? ' (' + sale.discountPct + '%)' : ''), '-' + self._plainAmount(sale.discount));
+      }
+      if (num(sale.tax, 0) > 0) pair('dont TVA', self._plainAmount(sale.tax));
+      cmd(0x1B, 0x45, 0x01);
+      cmd(0x1D, 0x21, 0x01);
+      pair('TOTAL', self._plainAmount(sale.total));
+      cmd(0x1D, 0x21, 0x00);
+      cmd(0x1B, 0x45, 0x00);
+      pair(methodLabel(pay.method), self._plainAmount(pay.amount != null ? pay.amount : sale.total));
+      if (pay.method === 'cash') {
+        pair('Recu', self._plainAmount(pay.received));
+        pair('Monnaie', self._plainAmount(pay.change != null ? pay.change : sale.change));
+      } else if (pay.reference) pair('Ref.', pay.reference);
+      if (num(sale.returnedTotal, 0) > 0) pair('Retours', '-' + self._plainAmount(sale.returnedTotal));
+      sep();
+      if (sale.note) this._escWrap('Note : ' + sale.note, width).forEach(line);
+      if (co && co.legalMentions) this._escWrap(co.legalMentions, width).forEach(line);
+      cmd(0x1B, 0x61, 0x01);
+      this._escWrap(s.receiptFooter || 'Merci de votre visite !', width).forEach(line);
+      line('Ticket de caisse - KIVO Caisse');
+      cmd(0x1B, 0x61, 0x00);
+      cmd(0x1B, 0x64, 0x03); // avance papier
+      cmd(0x1D, 0x56, 0x42, 0x00); // coupe
+      return new Uint8Array(bytes);
+    },
+    btSupported: function () {
+      return !!(navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function');
+    },
+    _btUuid: function (s) {
+      const h = String(s || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+      if (h.length === 4) return '0000' + h + '-0000-1000-8000-00805f9b34fb';
+      return s;
+    },
+    btConnect: function () {
+      const self = this;
+      if (!this.btSupported()) {
+        this.toast('Bluetooth Web indisponible ici. Utilisez Chrome/Edge sur Android ou ordinateur ; sur iPhone, utilisez « Partager » ou l’impression navigateur.', 'warning');
+        return Promise.resolve(false);
+      }
+      const optionalServices = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+      return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: optionalServices }).then(function (device) {
+        self._bt.device = device;
+        self._bt.name = device.name || 'Imprimante Bluetooth';
+        if (device.addEventListener) {
+          device.addEventListener('gattserverdisconnected', function () {
+            self._bt.characteristic = null;
+            self._updatePrinterUi();
+          });
+        }
+        return device.gatt.connect();
+      }).then(function (server) {
+        return server.getPrimaryServices();
+      }).then(function (servicesFound) {
+        const scan = function (idx) {
+          if (idx >= servicesFound.length) return Promise.resolve(null);
+          return servicesFound[idx].getCharacteristics().then(function (chars) {
+            const c = chars.find(function (x) { return x.properties && (x.properties.writeWithoutResponse || x.properties.write); });
+            return c || scan(idx + 1);
+          }).catch(function () { return scan(idx + 1); });
+        };
+        return scan(0);
+      }).then(function (ch) {
+        if (!ch) throw new Error('Aucune caractéristique d’écriture trouvée');
+        self._bt.characteristic = ch;
+        self.data.settings.printerMode = 'bluetooth';
+        self.data.settings.printerName = self._bt.name;
+        self.data.settings.updatedAt = nowIso();
+        self.persist(['settings']);
+        self._updatePrinterUi();
+        if (typeof self.render === 'function' && document.getElementById('kivo-caisse-root')) self.render();
+        self.toast('Imprimante connectée : ' + self._bt.name + '. Lancez un ticket test si besoin.', 'success');
+        return true;
+      }).catch(function (e) {
+        self._bt.characteristic = null;
+        if (e && (e.name === 'NotFoundError' || e.name === 'AbortError')) {
+          self.toast('Aucune imprimante sélectionnée.', 'info');
+        } else {
+          self.toast('Connexion imprimante impossible : ' + ((e && e.message) || 'erreur'), 'error');
+        }
+        self._updatePrinterUi();
+        return false;
+      });
+    },
+    btDisconnect: function () {
+      try {
+        if (this._bt.device && this._bt.device.gatt && this._bt.device.gatt.connected) this._bt.device.gatt.disconnect();
+      } catch (_) {}
+      this._bt.device = null;
+      this._bt.characteristic = null;
+      this._updatePrinterUi();
+      this.toast('Imprimante Bluetooth déconnectée.', 'info');
+    },
+    _btWrite: function (bytes) {
+      const ch = this._bt.characteristic;
+      if (!ch) return Promise.reject(new Error('Imprimante non connectée'));
+      const chunk = 160;
+      let i = 0;
+      const next = function () {
+        if (i >= bytes.length) return Promise.resolve();
+        const part = bytes.slice(i, i + chunk);
+        i += chunk;
+        const useNoResp = ch.properties && ch.properties.writeWithoutResponse && typeof ch.writeValueWithoutResponse === 'function';
+        const p = useNoResp ? ch.writeValueWithoutResponse(part) : ch.writeValue(part);
+        return Promise.resolve(p).then(function () {
+          return new Promise(function (r) { setTimeout(r, 25); });
+        }).then(next);
+      };
+      return next();
+    },
+    _btPrintReceipt: function (sale) {
+      const self = this;
+      const data = this.receiptEscPos(sale);
+      return this._btWrite(data).then(function () {
+        self.toast('Ticket ' + sale.number + ' envoyé à l’imprimante.', 'success');
+        return true;
+      });
+    },
+    btTestPrint: function () {
+      if (!this._bt.characteristic) { this.toast('Connectez d’abord une imprimante Bluetooth.', 'warning'); return; }
+      const width = this._btChars(this.data.settings.printerWidth);
+      const bytes = [];
+      const cmd = function () { for (let i = 0; i < arguments.length; i++) bytes.push(arguments[i] & 255); };
+      const line = function (str) {
+        const clean = this._stripAccents(str);
+        for (let i = 0; i < clean.length; i++) bytes.push(clean.charCodeAt(i) & 255);
+        bytes.push(10);
+      }.bind(this);
+      cmd(0x1B, 0x40); cmd(0x1B, 0x61, 0x01); cmd(0x1D, 0x21, 0x11); cmd(0x1B, 0x45, 0x01);
+      line('KIVO Caisse'); cmd(0x1D, 0x21, 0x00); cmd(0x1B, 0x45, 0x00);
+      line('Test imprimante OK');
+      line('Largeur : ' + (width === 32 ? '58 mm' : '80 mm') + ' (' + width + ' col.)');
+      line(fmtDateTime(nowIso()));
+      cmd(0x1B, 0x61, 0x00);
+      line(new Array(width + 1).join('-'));
+      cmd(0x1B, 0x64, 0x03); cmd(0x1D, 0x56, 0x42, 0x00);
+      const self = this;
+      this._btWrite(new Uint8Array(bytes)).then(function () {
+        self.toast('Ticket test envoyé.', 'success');
+      }).catch(function (e) {
+        self.toast('Impression impossible : ' + ((e && e.message) || 'erreur'), 'error');
+      });
+    },
+    _updatePrinterUi: function () {
+      const el = document.getElementById('kc-printer-status');
+      if (!el || !this.data) return;
+      const s = this.data.settings || {};
+      if (this._bt.characteristic) {
+        el.innerHTML = '<span class="kc-badge kc-badge-green">Connectée</span> ' + esc(this._bt.name || s.printerName || 'Imprimante Bluetooth') + ' · ' + esc((s.printerWidth || '80') + ' mm') + ' · ESC/POS';
+      } else {
+        el.innerHTML = '<span class="kc-badge kc-badge-amber">Non connectée</span> Mode actuel : ' + (s.printerMode === 'bluetooth' ? 'Bluetooth ESC/POS' : 'Navigateur / PDF') + ' · ' + (this.btSupported() ? 'Web Bluetooth disponible' : 'Web Bluetooth indisponible sur cet appareil (utiliser Partager / impression navigateur)');
+      }
+    },
+    shareTicket: function (saleId) {
+      const sale = this.findSale(saleId);
+      if (!sale) { this.toast('Ticket introuvable.', 'warning'); return; }
+      const txt = this.receiptText(sale);
+      const self = this;
+      if (navigator.share) {
+        navigator.share({ title: 'Ticket ' + sale.number, text: txt }).catch(function () {});
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () {
+          self.toast('Ticket copié — collez-le dans WhatsApp ou SMS.', 'success');
+        }, function () {
+          self.toast('Partage indisponible sur cet appareil.', 'warning');
+        });
+        return;
+      }
+      this.toast('Partage indisponible sur cet appareil.', 'info');
     },
     openTicketModal: function (id, opts) {
       opts = opts || {};
@@ -1091,6 +1488,7 @@
               (canReturn ? '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openReturnModal(\'' + esc(sale.id) + '\')">Retourner un article</button>' : '') +
               '<span class="kc-spacer"></span>' +
               '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.closeModal()">Fermer</button>' +
+              '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.shareTicket(\'' + esc(sale.id) + '\')">Partager</button>' +
               '<button type="button" class="kc-btn kc-btn-primary" onclick="KivoCaisse.printTicket(\'' + esc(sale.id) + '\')">Imprimer le ticket</button>' +
             '</div>' +
           '</div>' +

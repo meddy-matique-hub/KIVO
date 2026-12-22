@@ -46,6 +46,7 @@
         content = '<div class="kc-notice kc-notice-amber"><span>Erreur d’affichage de la caisse. Rechargez la page.</span></div>';
       }
       root.innerHTML = this.topbarHtml() + this.tabsHtml() + '<div class="kc-tab-content">' + content + '</div>';
+      if (typeof this._updatePrinterUi === 'function') this._updatePrinterUi();
     },
     topbarHtml: function () {
       const co = this.company();
@@ -82,9 +83,12 @@
           '</div>' +
         '</div>' +
         '<div class="kc-context-row">' +
-          '<div class="kc-context-field"><label>Entreprise</label><select class="kc-context-select" onchange="KivoCaisse.setCompany(this.value)">' + coOpts + '</select></div>' +
-          '<div class="kc-context-field"><label>Établissement</label><select class="kc-context-select" onchange="KivoCaisse.setEstablishment(this.value)">' + estOpts + '</select></div>' +
-          '<div class="kc-context-field"><label>Caisse</label><select class="kc-context-select" onchange="KivoCaisse.setRegister(this.value)">' + regOpts + '</select></div>' +
+          '<div class="kc-context-field"><label>Entreprise</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setCompany(this.value)">' + coOpts + '</select>' +
+            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle entreprise" aria-label="Nouvelle entreprise" onclick="KivoCaisse.openCompanyModal()">+</button>') + '</div></div>' +
+          '<div class="kc-context-field"><label>Établissement</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setEstablishment(this.value)">' + estOpts + '</select>' +
+            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvel établissement" aria-label="Nouvel établissement" onclick="KivoCaisse.openEstablishmentModal()">+</button>') + '</div></div>' +
+          '<div class="kc-context-field"><label>Caisse</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setRegister(this.value)">' + regOpts + '</select>' +
+            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle caisse" aria-label="Nouvelle caisse" onclick="KivoCaisse.openRegisterModal()">+</button>') + '</div></div>' +
           '<div class="kc-spacer"></div>' +
           '<div class="kc-top-actions">' +
             (this.ui.tab !== 'pos' ? '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisse.onTab(\'pos\')">' + icon(ICONS.pos, 14) + ' Nouvelle vente</button>' : '') +
@@ -175,7 +179,7 @@
             '<div class="kc-pos-toolbar">' +
               '<div class="kc-pos-search">' +
                 '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-                '<input type="text" id="kc-pos-search" class="kc-input" placeholder="Rechercher un produit (nom, code, code-barres)…" value="' + esc(this.ui.search) + '" oninput="KivoCaisse.setSearch(this.value)" autocomplete="off">' +
+                '<input type="text" id="kc-pos-search" class="kc-input" placeholder="Rechercher ou scanner un code-barres (puis Entrée)…" value="' + esc(this.ui.search) + '" oninput="KivoCaisse.setSearch(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();KivoCaisse.scanLookup(this.value);}" autocomplete="off">' +
               '</div>' +
               '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openCustomItemModal()">+ Article libre</button>' +
               '<button type="button" class="kc-btn kc-btn-light kc-mobile-cart-btn" onclick="KivoCaisse.scrollToCart()">Panier (' + this.ui.cart.length + ')</button>' +
@@ -199,6 +203,26 @@
       this.ui.search = String(v || '');
       const grid = document.getElementById('kc-pos-grid');
       if (grid) grid.innerHTML = this.gridHtml();
+    },
+    scanLookup: function (code) {
+      code = String(code || '').trim();
+      if (!code) return;
+      const s = code.toLowerCase();
+      const p = this.activeProducts().find(function (x) {
+        return String(x.barcode || '').toLowerCase() === s || String(x.sku || '').toLowerCase() === s;
+      });
+      if (!p) {
+        this.toast('Aucun produit avec le code « ' + code + ' ».', 'warning');
+        return;
+      }
+      if (p.stockManaged && num(p.stock, 0) <= 0) {
+        this.toast('« ' + p.name + ' » est en rupture de stock.', 'warning');
+        return;
+      }
+      this.ui.search = '';
+      const input = document.getElementById('kc-pos-search');
+      if (input) input.value = '';
+      this.addToCart(p.id);
     },
     setCategory: function (cat) {
       this.ui.category = cat || 'all';

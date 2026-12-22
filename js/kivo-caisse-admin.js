@@ -344,6 +344,27 @@
             '<label class="kc-checkbox"><input type="checkbox"' + (s.taxIncluded ? ' checked' : '') + ' onchange="KivoCaisse.setSetting(\'taxIncluded\', this.checked)"> Prix affichés TTC (TVA incluse)</label>' +
             '<label class="kc-checkbox"><input type="checkbox"' + (s.autoPrint ? ' checked' : '') + ' onchange="KivoCaisse.setSetting(\'autoPrint\', this.checked)"> Imprimer automatiquement le ticket après paiement</label>' +
           '</div>' +
+          '<div class="kc-muted" style="margin-top:0.6rem;">Les mentions fiscales du ticket (n° contribuable, RCCM, mentions légales, pays) se configurent dans <strong>Entreprises → Modifier</strong> pour chaque entreprise.</div>' +
+        '</div>' +
+        '<div class="kc-card kc-card-pad">' +
+          '<div class="kc-card-head"><div><h3 class="kc-card-title">Imprimante & encaissement mobile</h3><div class="kc-muted">Impression navigateur/PDF (58/80 mm, A4) ou imprimante thermique Bluetooth ESC/POS depuis le téléphone.</div></div></div>' +
+          '<div id="kc-printer-status" class="kc-notice kc-notice-slate" style="margin-bottom:0.75rem;"></div>' +
+          '<div class="kc-form-grid">' +
+            '<div class="kc-field"><label>Mode d’impression</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerMode\', this.value)">' +
+              '<option value="browser"' + ((s.printerMode || 'browser') === 'browser' ? ' selected' : '') + '>Navigateur / PDF</option>' +
+              '<option value="bluetooth"' + (s.printerMode === 'bluetooth' ? ' selected' : '') + '>Imprimante Bluetooth (ESC/POS)</option>' +
+            '</select></div>' +
+            '<div class="kc-field"><label>Largeur du papier</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerWidth\', this.value)">' +
+              '<option value="58"' + (String(s.printerWidth || '80') === '58' ? ' selected' : '') + '>58 mm (32 colonnes)</option>' +
+              '<option value="80"' + (String(s.printerWidth || '80') === '80' ? ' selected' : '') + '>80 mm (48 colonnes)</option>' +
+            '</select></div>' +
+          '</div>' +
+          '<div class="kc-row" style="margin-top:0.75rem;flex-wrap:wrap;">' +
+            '<button type="button" class="kc-btn kc-btn-primary" onclick="KivoCaisse.btConnect()">Connecter une imprimante Bluetooth</button>' +
+            '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.btTestPrint()">Ticket test</button>' +
+            '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.btDisconnect()">Déconnecter</button>' +
+          '</div>' +
+          '<div class="kc-notice kc-notice-amber" style="margin-top:0.75rem;"><span><strong>Compatibilité :</strong> l’impression Bluetooth directe fonctionne avec Chrome/Edge sur Android ou ordinateur et les imprimantes thermiques ESC/POS 58/80 mm. Sur iPhone (Safari), utilisez le bouton <strong>Partager</strong> du ticket ou l’impression navigateur/PDF.</span></div>' +
         '</div>' +
         '<div class="kc-card kc-card-pad">' +
           '<div class="kc-card-head"><div><h3 class="kc-card-title">Données & synchronisation</h3><div class="kc-muted">Les données sont enregistrées sur cet appareil et synchronisées dans Supabase lorsque les tables caisse_* sont installées.</div></div></div>' +
@@ -377,10 +398,15 @@
                 '<div class="kc-field"><label>Téléphone</label><input type="text" id="kc-co-phone" class="kc-input" value="' + esc(v.phone || '') + '"></div>' +
                 '<div class="kc-field"><label>Email</label><input type="email" id="kc-co-email" class="kc-input" value="' + esc(v.email || '') + '"></div>' +
                 '<div class="kc-field span-2"><label>Adresse</label><input type="text" id="kc-co-address" class="kc-input" value="' + esc(v.address || '') + '"></div>' +
-                '<div class="kc-field"><label>N° contribuable</label><input type="text" id="kc-co-tax" class="kc-input" value="' + esc(v.taxId || '') + '"></div>' +
+                '<div class="kc-field"><label>Identifiant fiscal (NIF, NINEA, IFU…)</label><input type="text" id="kc-co-tax" class="kc-input" value="' + esc(v.taxId || '') + '"></div>' +
+                '<div class="kc-field"><label>Pays (mentions du ticket)</label><select id="kc-co-country" class="kc-select">' +
+                  KC.COUNTRIES.map(function (ct) { return '<option value="' + ct.code + '"' + ((v.country || 'CG') === ct.code ? ' selected' : '') + '>' + esc(ct.name) + '</option>'; }).join('') +
+                '</select></div>' +
+                '<div class="kc-field"><label>Registre du commerce (RCCM, RCS…)</label><input type="text" id="kc-co-register" class="kc-input" value="' + esc(v.tradeRegister || '') + '"></div>' +
                 '<div class="kc-field"><label>Devise</label><select id="kc-co-currency" class="kc-select">' +
                   ['FCFA', 'EUR', 'USD', 'CDF', 'GNF', 'MAD', 'XAF', 'XOF'].map(function (cur) { return '<option value="' + cur + '"' + (v.currency === cur ? ' selected' : '') + '>' + cur + '</option>'; }).join('') +
                 '</select></div>' +
+                '<div class="kc-field span-2"><label>Mentions légales / fiscales du ticket</label><textarea id="kc-co-legal" class="kc-textarea" placeholder="Ex. : Prix TTC — TVA incluse. Mentions obligatoires propres à votre pays.">' + esc(v.legalMentions || '') + '</textarea></div>' +
               '</div>' +
             '</div>' +
             '<div class="kc-modal-foot">' +
@@ -402,6 +428,9 @@
         email: String(this._val('kc-co-email') || '').trim(),
         address: String(this._val('kc-co-address') || '').trim(),
         taxId: String(this._val('kc-co-tax') || '').trim(),
+        country: this._val('kc-co-country') || 'CG',
+        tradeRegister: String(this._val('kc-co-register') || '').trim(),
+        legalMentions: String(this._val('kc-co-legal') || '').trim(),
         currency: this._val('kc-co-currency') || 'FCFA',
         updatedAt: now
       };
@@ -603,6 +632,7 @@
       else s[key] = value == null ? '' : String(value);
       s.updatedAt = this._now();
       this.persist(['settings']);
+      if (key.indexOf('printer') === 0 && typeof this._updatePrinterUi === 'function') this._updatePrinterUi();
       this.toast('Paramètre enregistré.', 'success', 1800);
     },
 
