@@ -1540,12 +1540,13 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .col-doc-client,
 .col-th-client {
   overflow: hidden;
-  max-width: 165px;
+  max-width: 132px;
 }
 
 .col-doc-emitter,
 .col-th-emitter {
-  max-width: 170px;
+  overflow: hidden;
+  max-width: 135px;
 }
 
 .col-doc-client .client-name-cell {
@@ -1561,12 +1562,12 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   background: transparent !important;
   border: none !important;
   border-bottom: none !important;
-  padding: 0.5rem 0.65rem !important;
-  font-size: 0.7rem !important;
+  padding: 0.45rem 0.4rem !important;
+  font-size: 0.67rem !important;
   font-weight: 700 !important;
   color: #64748B !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.03em !important;
+  letter-spacing: 0.025em !important;
   white-space: nowrap;
 }
 
@@ -1574,42 +1575,49 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   color: #94A3B8 !important;
 }
 
-/* Séparation nette et alignement des colonnes Date d'émission, Échéance, Statut et Actions */
+/* Séparation nette et alignement des colonnes sans débordement à largeur ordinateur */
 .doc-master-table thead th.col-th-num,
 .doc-master-table tbody td.col-doc-num {
   white-space: nowrap !important;
+  padding-left: 0.85rem !important;
+  padding-right: 0.45rem !important;
 }
 
 .doc-master-table thead th.col-th-issue-date,
 .doc-master-table tbody td.col-doc-issue-date {
   text-align: left !important;
-  padding-right: 0.75rem !important;
+  padding-left: 0.45rem !important;
+  padding-right: 0.55rem !important;
   white-space: nowrap !important;
 }
 
 .doc-master-table thead th.col-th-due-date,
 .doc-master-table tbody td.col-doc-due-date {
   text-align: left !important;
-  padding-left: 0.75rem !important;
+  padding-left: 0.55rem !important;
+  padding-right: 0.45rem !important;
   white-space: nowrap !important;
 }
 
 .doc-master-table thead th.col-th-total,
 .doc-master-table tbody td.col-doc-total {
   white-space: nowrap !important;
+  padding-left: 0.45rem !important;
+  padding-right: 0.45rem !important;
 }
 
 .doc-master-table thead th.col-th-status,
 .doc-master-table tbody td.col-doc-status {
   white-space: nowrap !important;
-  padding-right: 0.75rem !important;
+  padding-left: 0.45rem !important;
+  padding-right: 0.55rem !important;
 }
 
 .doc-master-table thead th.col-th-action {
   position: static;
-  min-width: 72px;
-  padding-left: 0.5rem !important;
-  padding-right: 0.85rem !important;
+  min-width: 56px;
+  padding-left: 0.35rem !important;
+  padding-right: 0.8rem !important;
   text-align: right;
   white-space: nowrap !important;
 }
@@ -1632,9 +1640,9 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
    Replaces permanent status tinting so rows stay crisp & elegant
    ======================================================== */
 .doc-master-table tbody tr td {
-  padding: 0.85rem 0.65rem !important;
+  padding: 0.8rem 0.4rem !important;
   vertical-align: middle !important;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   color: #1E293B;
   background-color: #FFFFFF !important;
   border-top: 1px solid #E2E8F0 !important;
@@ -1678,9 +1686,9 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .doc-master-table tbody td.col-doc-action {
   position: static;
   background-color: #FFFFFF !important;
-  min-width: 68px;
-  padding-left: 0.45rem !important;
-  padding-right: 0.85rem !important;
+  min-width: 56px;
+  padding-left: 0.35rem !important;
+  padding-right: 0.8rem !important;
   text-align: right !important;
   white-space: nowrap !important;
 }
@@ -1693,10 +1701,10 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   background-color: #F8FAFC !important;
 }
 
-/* Status Column Spacing to guarantee gap >= 16px */
+/* Status Column Spacing */
 .col-th-status,
 .col-doc-status {
-  padding-right: 1.25rem !important;
+  padding-right: 0.55rem !important;
   white-space: nowrap !important;
 }
 
@@ -1775,10 +1783,10 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .badge-doc-status {
   display: inline-flex !important;
   align-items: center !important;
-  gap: 0.35rem !important;
-  padding: 0.28rem 0.75rem !important;
+  gap: 0.3rem !important;
+  padding: 0.24rem 0.62rem !important;
   border-radius: 9999px !important;
-  font-size: 0.76rem !important;
+  font-size: 0.73rem !important;
   font-weight: 600 !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
@@ -7154,10 +7162,12 @@ html, body {
   margin-left: auto;
   max-height: calc(100vh - 1.5rem);
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
   background: linear-gradient(145deg, #ECEFF4 0%, #E3E8EF 100%);
   border: 1px solid #D7DFE9;
   border-radius: 16px;
-  padding: 1.5rem 1.5rem 1.75rem;
+  padding: 1.25rem 1.75rem 2.25rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
@@ -7167,11 +7177,13 @@ html, body {
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  padding: 0.35rem 0.25rem 0.75rem;
+  box-sizing: border-box;
 }
 
 .clean-paper-sheet-back {
   position: absolute;
-  top: 3px;
+  top: 6px;
   left: 50%;
   width: var(--paper-w, 100%);
   height: min(var(--paper-h, 500px), 980px);
@@ -7182,6 +7194,10 @@ html, body {
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
   z-index: 1;
   pointer-events: none;
+}
+
+.clean-paper-container.is-multipage-all .clean-paper-sheet-back {
+  display: none !important;
 }
 
 #live-paper-preview-container.clean-paper-sheet-front {
@@ -7197,35 +7213,47 @@ html, body {
   box-shadow: 0 22px 44px -10px rgba(15, 23, 42, 0.2), 0 6px 16px -4px rgba(15, 23, 42, 0.08);
 }
 
+#live-paper-preview-container.clean-paper-sheet-front.is-multipage-all {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
 #live-paper-preview-container.clean-paper-sheet-front::after {
   content: "";
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 44px;
-  height: 44px;
+  width: 24px;
+  height: 24px;
   background: linear-gradient(
     135deg,
     rgba(255, 255, 255, 0) 47%,
-    rgba(15, 23, 42, 0.08) 49.5%,
+    rgba(15, 23, 42, 0.07) 49.5%,
     #F1F5F9 52%,
     #FFFFFF 72%,
     #E2E8F0 100%
   );
-  box-shadow: -3px -3px 10px rgba(15, 23, 42, 0.08);
-  border-top-left-radius: 6px;
+  box-shadow: -2px -2px 6px rgba(15, 23, 42, 0.06);
+  border-top-left-radius: 5px;
   z-index: 6;
   pointer-events: none;
 }
 
+#live-paper-preview-container.clean-paper-sheet-front.is-multipage-all::after {
+  display: none !important;
+}
+
 /* Proportional crisp A4 rendering (794 x 1123) on both Desktop and Mobile */
 #live-paper-preview-container > .kivo-invoice-sheet,
-#live-paper-preview-container > div {
+#live-paper-preview-container > div:not(.kivo-a4-page-guide) {
   width: 794px !important;
   min-width: 794px !important;
   max-width: 794px !important;
   min-height: 1123px !important;
   height: auto !important;
+  max-height: none !important;
   box-sizing: border-box !important;
   transform-origin: top left !important;
   transform: scale(var(--paper-scale, 1)) !important;
@@ -9863,19 +9891,25 @@ body.full-width-view .main-content {
   }
 }
 
-/* Contrôles multi-pages A4 dans le builder */
+/* Contrôles multi-pages A4 dans le builder (toujours visibles en haut de l'aperçu) */
 .builder-page-controls {
+  position: sticky;
+  top: -0.5rem;
+  z-index: 30;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
   padding: 0.5rem 0.75rem;
-  background: #FFFFFF;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   border: 1px solid #E2E8F0;
   border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .builder-page-controls-tabs {
@@ -10186,4 +10220,168 @@ body:not(.full-width-view) .main-content > .view-section {
   .doc-master-table tbody tr:hover {
     transform: none !important;
   }
+}
+
+/* ============================================================
+   MULTI-ENTREPRISES (Facturation)
+   ============================================================ */
+.company-switcher {
+  margin: 0 0 0.6rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.company-switcher-label {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 0.3rem;
+}
+.company-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.company-switcher-select {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.55);
+  color: #F8FAFC;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0 0.5rem;
+  outline: none;
+  cursor: pointer;
+}
+.company-switcher-select option { color: #0F172A; background: #FFFFFF; }
+.company-switcher-add {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);
+  color: #FFFFFF;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.company-switcher-add:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35); }
+
+.companies-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 14px;
+  background: var(--bg-subtle, #F8FAFC);
+  margin-bottom: 1rem;
+}
+.companies-plan-line {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary, #0F172A);
+}
+.companies-plan-hint {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #64748B);
+  margin-top: 0.2rem;
+  line-height: 1.45;
+  max-width: 560px;
+}
+.companies-list { display: flex; flex-direction: column; gap: 0.65rem; }
+.companies-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 12px;
+  background: #FFFFFF;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.companies-row.is-active {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+.companies-row-main { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.companies-row-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%);
+  color: #FFFFFF;
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.companies-row-info { min-width: 0; }
+.companies-row-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary, #0F172A);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.companies-row-meta { font-size: 0.76rem; color: var(--text-secondary, #64748B); margin-top: 2px; }
+.companies-badge-active,
+.companies-badge-primary {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.companies-badge-active { background: #DCFCE7; color: #166534; }
+.companies-badge-primary { background: #E0E7FF; color: #3730A3; }
+.companies-row-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; }
+.companies-footnote {
+  margin: 1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted, #94A3B8);
+  line-height: 1.5;
+}
+.companies-modal-info {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #64748B);
+  background: var(--bg-subtle, #F8FAFC);
+  border: 1px solid var(--border-color, #E2E8F0);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  margin: 0.75rem 0 0;
+  line-height: 1.45;
+}
+.companies-modal-error {
+  font-size: 0.82rem;
+  color: #DC2626;
+  font-weight: 600;
+  margin: 0.6rem 0 0;
+}
+@media (max-width: 640px) {
+  .companies-toolbar { flex-direction: column; }
+  .companies-row { align-items: flex-start; }
+  .companies-row-actions { width: 100%; }
 }

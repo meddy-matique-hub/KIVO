@@ -20,7 +20,7 @@
     rel="stylesheet">
 
   <!-- Stylesheet -->
-  <link rel="stylesheet" href="styles.css?v=3.33">
+  <link rel="stylesheet" href="styles.css?v=3.34">
   <!-- KIVO Caisse (interface séparée) -->
   <link rel="stylesheet" href="kivo-caisse.css?v=1.1">
 </head>
@@ -334,6 +334,17 @@
 
         <!-- Sidebar Footer: User Card + Clean logout -->
         <div class="sidebar-footer-section">
+          <!-- Sélecteur multi-entreprises (Facturation) -->
+          <div id="company-switcher-box" class="company-switcher" style="display:none;">
+            <label class="company-switcher-label" for="company-switcher-select">Entreprise active</label>
+            <div class="company-switcher-row">
+              <select id="company-switcher-select" class="company-switcher-select"
+                onchange="KivoApp.onCompanySwitcherChange(this.value)"></select>
+              <button type="button" id="company-switcher-add-btn" class="company-switcher-add"
+                onclick="KivoApp.openCompanyModal()" title="Ajouter une entreprise"
+                aria-label="Ajouter une entreprise">+</button>
+            </div>
+          </div>
           <!-- Sélecteur d'espace (personnel / entreprise) -->
           <div id="workspace-switcher" style="display:none;margin:0 0 0.6rem;"></div>
           <!-- Dynamic Plan Usage Pill -->
@@ -4745,6 +4756,16 @@
                       </svg>
                       <span>Sécurité</span>
                     </a>
+                    <a href="#settings/entreprises" class="profile-nav-link" data-tab="companies"
+                      onclick="KivoApp.switchProfileTab('companies'); return false;">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M3 21h18"></path>
+                        <path d="M5 21V7l7-4 7 4v14"></path>
+                        <path d="M9 9h.01M9 13h.01M9 17h.01M15 9h.01M15 13h.01M15 17h.01"></path>
+                      </svg>
+                      <span>Entreprises</span>
+                    </a>
                     <a href="#settings/forfait" class="profile-nav-link" data-tab="plan"
                       onclick="KivoApp.switchProfileTab('plan'); return false;">
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -5532,10 +5553,21 @@
                   </div>
                 </section>
 
-                <!-- 9. FORFAIT & ABONNEMENT -->
+                <!-- 9. ENTREPRISES (MULTI-ENTREPRISES) -->
+                <section class="profile-card" id="card-profile-companies" style="display: none; opacity: 0;">
+                  <div class="profile-card-header-band">
+                    <h3 class="profile-card-title">9. Entreprises</h3>
+                    <p class="profile-card-desc">Gérez plusieurs entreprises dans le même compte : chacune garde ses propres factures, devis, clients, catalogue, logo, coordonnées, mentions légales et numérotation.</p>
+                  </div>
+                  <div class="profile-card-body">
+                    <div id="companies-settings-body"></div>
+                  </div>
+                </section>
+
+                <!-- 10. FORFAIT & ABONNEMENT -->
                 <section class="profile-card" id="card-profile-plan" style="display: none; opacity: 0;">
                   <div class="profile-card-header-band">
-                    <h3 class="profile-card-title">9. Forfait & Abonnement</h3>
+                    <h3 class="profile-card-title">10. Forfait & Abonnement</h3>
                     <p class="profile-card-desc">Détails de votre souscription KIVO MATIQUE et options de facturation.</p>
                   </div>
                   <div class="profile-card-body" id="profile-plan-body-container">
@@ -5616,7 +5648,7 @@
                 <!-- 10. SUPPORT & ASSISTANCE -->
                 <section class="profile-card" id="card-profile-support" style="display: none; opacity: 0;">
                   <div class="profile-card-header-band">
-                    <h3 class="profile-card-title">10. Support &amp; Assistance</h3>
+                    <h3 class="profile-card-title">11. Support &amp; Assistance</h3>
                     <p class="profile-card-desc">Accédez aux guides KIVO MATIQUE ou ouvrez une demande d'assistance avec notre équipe.</p>
                   </div>
                   <div class="profile-card-body">
@@ -6929,6 +6961,36 @@
       </div>
     </div>
 
+    <!-- Modal: Nouvelle entreprise (multi-entreprises Facturation) -->
+    <div class="modal-overlay" id="modal-new-company">
+      <div class="modal-card" style="max-width: 480px;">
+        <div class="modal-header">
+          <h2 id="modal-new-company-title">Nouvelle entreprise</h2>
+          <button class="modal-close" onclick="KivoApp.closeModal('modal-new-company')" aria-label="Fermer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div style="padding: 1.25rem 1.5rem 1.5rem;">
+          <div class="form-group">
+            <label class="form-label" for="new-company-name">Nom de la nouvelle entreprise *</label>
+            <input type="text" id="new-company-name" class="form-input" placeholder="Ex : KIVO Boutique Douala"
+              autocomplete="organization" maxlength="80"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();KivoApp.submitCreateCompany();}">
+          </div>
+          <p id="new-company-limit-info" class="companies-modal-info"></p>
+          <p id="new-company-error" class="companies-modal-error" style="display:none;"></p>
+          <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.25rem;">
+            <button type="button" class="btn btn-secondary" onclick="KivoApp.closeModal('modal-new-company')">Annuler</button>
+            <button type="button" class="btn btn-primary" id="btn-submit-new-company"
+              onclick="KivoApp.submitCreateCompany()">Créer et activer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal 5: Confirmation Modal for Destructive Actions -->
     <div class="modal-overlay" id="modal-confirm-delete">
       <div class="modal-card modal-confirm-card">
@@ -7695,8 +7757,8 @@
     <script defer src="js/i18n.js?v=1.1"></script>
     <script defer src="js/invoice-typography.js?v=1.0"></script>
     <script defer src="js/plans.config.js?v=1.0"></script>
-    <script defer src="js/doc-templates.js?v=4.3"></script>
-    <script defer src="app.js?v=3.70"></script>
+    <script defer src="js/doc-templates.js?v=4.4"></script>
+    <script defer src="app.js?v=3.71"></script>
     <script defer src="js/kivo-caisse-core.js?v=1.1"></script>
     <script defer src="js/kivo-caisse-views.js?v=1.1"></script>
     <script defer src="js/kivo-caisse-admin.js?v=1.1"></script>

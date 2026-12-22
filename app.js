@@ -102,10 +102,24 @@ window.KivoApp = {
   },
 
   PLAN_FEATURES: {
-    gratuit:  { docsPerMonth: 3,        maxClients: 3,        users: 1, autosave: false, ai: 'soon', allTemplates: false, advancedStyle: false, fullStats: false, team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: false },
-    pro:      { docsPerMonth: Infinity, maxClients: Infinity, users: 1, autosave: true,  ai: 'soon', allTemplates: false, advancedStyle: true,  fullStats: true,  team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: true },
-    business: { docsPerMonth: Infinity, maxClients: Infinity, users: 5, autosave: true,  ai: 'soon', allTemplates: true,  advancedStyle: true,  fullStats: true,  team: true,  integrations: true,  notificationsEmail: 'soon', exportCsv: true,  exportExcel: true }
+    gratuit:  { docsPerMonth: 3,        maxClients: 3,        users: 1, maxCompanies: 1, autosave: false, ai: 'soon', allTemplates: false, advancedStyle: false, fullStats: false, team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: false },
+    pro:      { docsPerMonth: Infinity, maxClients: Infinity, users: 1, maxCompanies: 3, autosave: true,  ai: 'soon', allTemplates: false, advancedStyle: true,  fullStats: true,  team: false, integrations: false, notificationsEmail: false, exportCsv: true,  exportExcel: true },
+    business: { docsPerMonth: Infinity, maxClients: Infinity, users: 5, maxCompanies: Infinity, autosave: true,  ai: 'soon', allTemplates: true,  advancedStyle: true,  fullStats: true,  team: true,  integrations: true,  notificationsEmail: 'soon', exportCsv: true,  exportExcel: true }
   },
+
+  /**
+   * Champs d'abonnement globaux au compte : ils restent identiques pour toutes
+   * les entreprises et ne sont jamais échangés lors d'un changement d'entreprise.
+   */
+  _GLOBAL_ACCOUNT_KEYS: [
+    'subscriptionTier', 'subscription_tier', 'current_plan',
+    'subscriptionStatus', 'subscription_status',
+    'subscriptionCycle', 'subscription_cycle',
+    'plan_expires_at', 'plan_period_end', 'plan_period_start',
+    'subscriptionExpiresAt', 'trialEndsAt',
+    'cancelAtPeriodEnd', 'cancel_at_period_end',
+    'extraSeats', 'extra_seats'
+  ],
 
   getPlan: function () {
     const biz = (this.state && this.state.business) || {};
@@ -281,6 +295,10 @@ window.KivoApp = {
         return !!plan.features.exportCsv;
       case 'exportExcel':
         return !!plan.features.exportExcel;
+      case 'multi_company':
+        return this.getMaxCompanies() > 1;
+      case 'create_company':
+        return this.canCreateCompany();
       default:
         return true;
     }
@@ -352,6 +370,14 @@ window.KivoApp = {
       notificationsEmail: {
         title: 'Notifications & Alertes — Bientôt disponible',
         desc:  'Les alertes automatiques par email et WhatsApp sont en cours de déploiement et seront incluses automatiquement dans le forfait Business.'
+      },
+      multi_company: {
+        title: 'Multi-entreprises — Pro & Business',
+        desc:  "Le forfait Gratuit permet 1 seule entreprise. Passez au forfait Pro (jusqu'à 3 entreprises) ou Business (entreprises illimitées) pour gérer plusieurs entreprises séparément."
+      },
+      create_company: {
+        title: 'Multi-entreprises — Pro & Business',
+        desc:  "Le forfait Gratuit permet 1 seule entreprise. Passez au forfait Pro (jusqu'à 3 entreprises) ou Business (entreprises illimitées) pour gérer plusieurs entreprises séparément."
       }
     };
     const msg = MSGS[feature] || { title: 'Fonctionnalité réservée', desc: 'Cette fonctionnalité est disponible dans un forfait supérieur.' };
@@ -832,6 +858,647 @@ window.KivoApp = {
     });
   },
 
+  // ---------------------------------------------------------------------------
+  // Multi-entreprises (Facturation)
+  // L'entreprise active vit dans les champs top-level (business, documents,
+  // clients, catalog, activities) : tout le code existant continue de
+  // fonctionner sans réécriture. Les autres entreprises sont conservées dans
+  // state.companySnapshots. Le forfait reste global (state.account).
+  // ---------------------------------------------------------------------------
+
+  _cloneData: function (value) {
+    try { return JSON.parse(JSON.stringify(value)); } catch (_) { return value; }
+  },
+
+  _normalizeCompanyId: function (companyId) {
+    if (!companyId || companyId === 'primary') return 'primary';
+    return String(companyId);
+  },
+
+  getActiveCompanyId: function () {
+    if (!this.state) return 'primary';
+    return this._normalizeCompanyId(this.state.activeCompanyId || 'primary');
+  },
+
+  _blankCompanyData: function () {
+    return {
+      business: this._cloneData(this.BLANK_STATE.business),
+      documents: [],
+      clients: [],
+      catalog: [],
+      activities: []
+    };
+  },
+
+  _copyAccountFieldsToBusiness: function (biz) {
+    if (!biz) return;
+    const acc = (this.state && this.state.account) || {};
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => {
+      if (acc[k] !== undefined) biz[k] = acc[k];
+    });
+  },
+
+  _captureAccountFieldsFromBusiness: function (biz) {
+    if (!biz || !this.state) return;
+    this.state.account = this.state.account || {};
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => {
+      if (biz[k] !== undefined) this.state.account[k] = biz[k];
+    });
+  },
+
+  ensureCompaniesStructure: function () {
+    if (!this.state) this.state = this._cloneData(this.BLANK_STATE);
+    const s = this.state;
+    if (!s.business || typeof s.business !== 'object') {
+      s.business = this._cloneData(this.BLANK_STATE.business);
+    }
+    if (!Array.isArray(s.companies)) s.companies = [];
+    if (!s.companySnapshots || typeof s.companySnapshots !== 'object' || Array.isArray(s.companySnapshots)) {
+      s.companySnapshots = {};
+    }
+    if (!s.account || typeof s.account !== 'object' || Array.isArray(s.account)) s.account = {};
+
+    // Migration douce : les champs d'abonnement du business deviennent globaux
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => {
+      if (s.business[k] !== undefined && s.account[k] === undefined) s.account[k] = s.business[k];
+    });
+    if (s.account.subscriptionTier === undefined && s.account.subscription_tier === undefined && s.account.current_plan === undefined) {
+      s.account.subscriptionTier = s.business.subscriptionTier || 'Gratuit';
+    }
+    if (s.account.subscriptionStatus === undefined && s.account.subscription_status === undefined) {
+      s.account.subscriptionStatus = s.business.subscriptionStatus || 'active';
+    }
+
+    // L'entreprise primaire existe toujours (migration de l'existant)
+    if (!s.companies.some(c => c && c.id === 'primary')) {
+      s.companies.unshift({
+        id: 'primary',
+        name: s.business.name || s.business.company_name || s.business.owner || 'Mon Entreprise',
+        createdAt: s.business.createdAt || new Date().toISOString()
+      });
+    }
+    // Nettoyage / normalisation des métadonnées + dédoublonnage
+    const seen = new Set();
+    s.companies = s.companies.filter(c => c && c.id).map(c => {
+      const id = this._normalizeCompanyId(c.id);
+      return {
+        id: id,
+        name: c.name || c.company_name || (id === 'primary' ? (s.business.name || 'Mon Entreprise') : 'Entreprise'),
+        createdAt: c.createdAt || c.created_at || new Date().toISOString()
+      };
+    }).filter(c => {
+      if (seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+    // Primaire en tête
+    const primaryIdx = s.companies.findIndex(c => c.id === 'primary');
+    if (primaryIdx > 0) {
+      const [p] = s.companies.splice(primaryIdx, 1);
+      s.companies.unshift(p);
+    }
+    if (!s.companies.some(c => c.id === 'primary')) {
+      s.companies.unshift({ id: 'primary', name: s.business.name || 'Mon Entreprise', createdAt: new Date().toISOString() });
+    }
+
+    if (!s.activeCompanyId || !s.companies.some(c => c.id === s.activeCompanyId)) {
+      s.activeCompanyId = 'primary';
+    }
+
+    // Le nom affiché de chaque entreprise suit son profil
+    s.companies.forEach(c => {
+      if (c.id === s.activeCompanyId) {
+        const activeName = s.business.name || s.business.company_name;
+        if (activeName) c.name = activeName;
+      } else {
+        const snap = s.companySnapshots[c.id];
+        const snapName = snap && snap.business && (snap.business.name || snap.business.company_name);
+        if (snapName) c.name = snapName;
+      }
+    });
+
+    this._copyAccountFieldsToBusiness(s.business);
+    return s;
+  },
+
+  getCompanies: function () {
+    const s = this.ensureCompaniesStructure();
+    return s.companies;
+  },
+
+  getActiveCompany: function () {
+    const s = this.ensureCompaniesStructure();
+    return s.companies.find(c => c.id === s.activeCompanyId) || s.companies[0];
+  },
+
+  getMaxCompanies: function () {
+    const plan = this.getPlan();
+    const fromLimits = plan && plan.features && plan.features.maxCompanies;
+    if (typeof fromLimits === 'number') return fromLimits;
+    if (plan && plan.isBusiness) return Infinity;
+    if (plan && plan.isPro) return 3;
+    return 1;
+  },
+
+  canCreateCompany: function () {
+    return this.getCompanies().length < this.getMaxCompanies();
+  },
+
+  _companyLimitSummary: function () {
+    const count = this.getCompanies().length;
+    const max = this.getMaxCompanies();
+    const plan = this.getPlan();
+    const planName = (plan && (plan.planDef ? plan.planDef.name : plan.name)) || 'Gratuit';
+    if (!isFinite(max)) return `${count} entreprise${count > 1 ? 's' : ''} · Forfait ${planName} (illimité)`;
+    return `${count} / ${max} entreprise${max > 1 ? 's' : ''} utilisée${count > 1 ? 's' : ''} · Forfait ${planName}`;
+  },
+
+  showCompanyLimitPrompt: function () {
+    const plan = this.getPlan();
+    const planName = (plan && (plan.planDef ? plan.planDef.name : plan.name)) || 'Gratuit';
+    const titleEl = document.getElementById('upgrade-prompt-title');
+    const descEl = document.getElementById('upgrade-prompt-desc');
+    let title = 'Multi-entreprises — Pro & Business';
+    let desc = "Le forfait Gratuit permet 1 seule entreprise. Passez au forfait Pro (jusqu'à 3 entreprises) ou Business (entreprises illimitées) pour gérer plusieurs entreprises séparément.";
+    if (plan && plan.isPro) {
+      title = 'Limite de 3 entreprises atteinte (forfait Pro)';
+      desc = "Votre forfait Pro permet jusqu'à 3 entreprises. Passez au forfait Business pour ajouter autant d'entreprises que nécessaire, sans limite.";
+    } else if (planName.toLowerCase() === 'business') {
+      // Ne devrait jamais arriver (illimité), mais on reste explicite
+      title = 'Multi-entreprises';
+      desc = "Le forfait Business permet d'ajouter des entreprises sans limite.";
+    }
+    if (titleEl) titleEl.textContent = title;
+    if (descEl) descEl.textContent = desc;
+    this.openModal('modal-upgrade-prompt');
+  },
+
+  switchCompany: async function (companyId, opts) {
+    opts = opts || {};
+    if (this.isTeamMember()) {
+      this.showToast("La gestion des entreprises est réservée au propriétaire du compte.", 'info', 6000);
+      return false;
+    }
+    this.ensureCompaniesStructure();
+    const targetId = this._normalizeCompanyId(companyId);
+    const currentId = this.state.activeCompanyId || 'primary';
+    if (targetId === currentId) return true;
+    const targetMeta = this.state.companies.find(c => c.id === targetId);
+    if (!targetMeta) return false;
+
+    // 1) Mémoriser l'entreprise active courante
+    const curBiz = this._cloneData(this.state.business || {});
+    const curMeta = this.state.companies.find(c => c.id === currentId);
+    if (curMeta && curBiz.name) curMeta.name = curBiz.name;
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => { delete curBiz[k]; });
+    this.state.companySnapshots[currentId] = {
+      business: curBiz,
+      documents: this._cloneData(this.state.documents || []),
+      clients: this._cloneData(this.state.clients || []),
+      catalog: this._cloneData(this.state.catalog || []),
+      activities: this._cloneData(this.state.activities || [])
+    };
+
+    // 2) Charger l'entreprise cible
+    const snap = this.state.companySnapshots[targetId];
+    const defaultData = this._blankCompanyData();
+    const targetBiz = (snap && snap.business) ? this._cloneData(snap.business) : defaultData.business;
+    if (!targetBiz.name) targetBiz.name = targetMeta.name || 'Entreprise';
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => { delete targetBiz[k]; });
+
+    this.state.business = targetBiz;
+    this.state.documents = (snap && Array.isArray(snap.documents)) ? snap.documents : [];
+    this.state.clients = (snap && Array.isArray(snap.clients)) ? snap.clients : [];
+    this.state.catalog = (snap && Array.isArray(snap.catalog)) ? snap.catalog : [];
+    this.state.activities = (snap && Array.isArray(snap.activities)) ? snap.activities : [];
+    this.state.activeCompanyId = targetId;
+    // Les données actives vivent désormais au top-level
+    delete this.state.companySnapshots[targetId];
+    this._copyAccountFieldsToBusiness(this.state.business);
+    if (this.state.business.name) targetMeta.name = this.state.business.name;
+
+    // 3) Réinitialiser les caches d'interface liés à l'entreprise
+    this._settingsSnapshot = null;
+    this._settingsPendingSubTab = null;
+    this.saveState();
+    this.updateUserBrandingUI();
+    if (typeof this.updatePlanUsageBadge === 'function') this.updatePlanUsageBadge();
+    if (typeof this.updateSubscriptionExpiryBanner === 'function') this.updateSubscriptionExpiryBanner();
+    this.renderCompanySwitcher();
+    this.renderCompaniesSettings();
+
+    // 4) Ne jamais éditer un document appartenant à l'ancienne entreprise
+    const editorViews = ['document-builder', 'document-preview', 'builder', 'public-doc'];
+    if (editorViews.includes(this.activeView)) {
+      this.navigate('dashboard');
+    } else if (this.activeView === 'settings') {
+      if (typeof this.renderSettings === 'function') this.renderSettings('identity');
+    } else if (typeof this.renderCurrentView === 'function') {
+      this.renderCurrentView();
+    }
+
+    if (!opts.silent && targetMeta) {
+      this.showToast(`Entreprise active : ${targetMeta.name}`, 'success');
+    }
+    return true;
+  },
+
+  onCompanySwitcherChange: function (value) {
+    if (!value || value === this.getActiveCompanyId()) return;
+    this.switchCompany(value);
+  },
+
+  renderCompanySwitcher: function () {
+    const box = document.getElementById('company-switcher-box');
+    if (!box) return;
+    if (!this.state || this.isTeamMember()) {
+      box.style.display = 'none';
+      return;
+    }
+    this.ensureCompaniesStructure();
+    const companies = this.state.companies || [];
+    const activeId = this.state.activeCompanyId || 'primary';
+    const select = document.getElementById('company-switcher-select');
+    if (select) {
+      select.innerHTML = companies.map(c => {
+        const label = c.name || 'Entreprise';
+        return `<option value="${escapeHtml(c.id)}" ${c.id === activeId ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+    }
+    const addBtn = document.getElementById('company-switcher-add-btn');
+    if (addBtn) {
+      addBtn.style.display = '';
+      addBtn.title = this.canCreateCompany()
+        ? 'Ajouter une entreprise'
+        : 'Ajouter une entreprise (forfait supérieur requis)';
+    }
+    box.style.display = 'block';
+  },
+
+  openCompanyModal: function () {
+    if (this.isTeamMember()) {
+      this.showToast("La gestion des entreprises est réservée au propriétaire du compte.", 'info', 6000);
+      return;
+    }
+    this.ensureCompaniesStructure();
+    if (!this.canCreateCompany()) {
+      this.showCompanyLimitPrompt();
+      return;
+    }
+    const input = document.getElementById('new-company-name');
+    const errEl = document.getElementById('new-company-error');
+    if (input) input.value = '';
+    if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+    const info = document.getElementById('new-company-limit-info');
+    if (info) {
+      const max = this.getMaxCompanies();
+      info.textContent = isFinite(max)
+        ? `${this._companyLimitSummary()} — chaque entreprise possède ses propres documents, clients, catalogue et réglages.`
+        : `${this._companyLimitSummary()} — chaque entreprise possède ses propres documents, clients, catalogue et réglages.`;
+    }
+    this.openModal('modal-new-company');
+    setTimeout(() => { try { if (input) input.focus(); } catch (_) {} }, 80);
+  },
+
+  submitCreateCompany: async function () {
+    const input = document.getElementById('new-company-name');
+    const errEl = document.getElementById('new-company-error');
+    const btn = document.getElementById('btn-submit-new-company');
+    const name = input ? input.value.trim() : '';
+    const showErr = (msg) => {
+      if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+    };
+    if (!name) { showErr("Veuillez saisir le nom de la nouvelle entreprise."); return; }
+    if (this.getCompanies().some(c => String(c.name || '').trim().toLowerCase() === name.toLowerCase())) {
+      showErr("Une entreprise porte déjà ce nom.");
+      return;
+    }
+    if (!this.canCreateCompany()) {
+      this.closeModal('modal-new-company');
+      this.showCompanyLimitPrompt();
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Création...'; }
+    try {
+      const id = await this.createCompany(name);
+      if (id) this.closeModal('modal-new-company');
+    } catch (e) {
+      console.error('[KivoApp] createCompany error:', e);
+      showErr("Impossible de créer l'entreprise. Veuillez réessayer.");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Créer et activer'; }
+    }
+  },
+
+  createCompany: async function (name) {
+    if (this.isTeamMember()) return null;
+    this.ensureCompaniesStructure();
+    if (!this.canCreateCompany()) {
+      this.showCompanyLimitPrompt();
+      return null;
+    }
+    const cleanName = String(name || '').trim() || 'Nouvelle entreprise';
+    const id = this.generateUUID();
+    const createdAt = new Date().toISOString();
+    const year = new Date().getFullYear();
+    const cur = this.state.business || {};
+    const newBiz = this._cloneData(this.BLANK_STATE.business);
+    newBiz.name = cleanName;
+    newBiz.owner = cur.owner || '';
+    newBiz.email = cur.email || '';
+    newBiz.country = cur.country || newBiz.country;
+    newBiz.currency = cur.currency || newBiz.currency;
+    newBiz.currencySymbol = cur.currencySymbol || newBiz.currency;
+    newBiz.defaultVatRate = cur.defaultVatRate !== undefined ? cur.defaultVatRate : 0;
+    newBiz.invoicePrefix = `FAC-${year}-`;
+    newBiz.quotePrefix = `DEV-${year}-`;
+    newBiz.nextInvoiceNumber = 1001;
+    newBiz.nextQuoteNumber = 1001;
+    // Les coordonnées et l'identité propres à la nouvelle entreprise démarrent vides
+    newBiz.phone = '';
+    newBiz.address = '';
+    newBiz.website = '';
+    newBiz.taxId = '';
+    newBiz.rccm = '';
+    newBiz.niu = '';
+    newBiz.vatNumber = '';
+    newBiz.logoUrl = '';
+    newBiz.logoText = (cleanName.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'EN').toUpperCase();
+    newBiz.bankDetails = { bankName: '', accountName: '', accountNumber: '', iban: '', bic: '', mobileMoney: { wave: '', orangeMoney: '', mtn: '' } };
+    newBiz.paymentMethods = [];
+    newBiz.customTemplates = [];
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => { delete newBiz[k]; });
+
+    this.state.companies.push({ id, name: cleanName, createdAt });
+    this.state.companySnapshots[id] = {
+      business: newBiz,
+      documents: [],
+      clients: [],
+      catalog: [],
+      activities: []
+    };
+
+    const switched = await this.switchCompany(id, { silent: true });
+    if (!switched) return null;
+
+    // Synchroniser le profil de la nouvelle entreprise vers Supabase (si connecté)
+    try {
+      if (this.supabaseConnected && window.KivoDb) {
+        await this._cloudSaveActiveCompanyProfile();
+      }
+    } catch (e) {
+      console.warn('[KivoApp] Nouvelle entreprise non synchronisée dans le cloud:', e);
+    }
+    this.showToast(`Entreprise « ${cleanName} » créée et activée.`, 'success');
+    return id;
+  },
+
+  renameCompany: async function (companyId) {
+    if (this.isTeamMember()) return;
+    this.ensureCompaniesStructure();
+    const id = this._normalizeCompanyId(companyId);
+    if (id === 'primary') {
+      this.showToast("Modifiez le nom de l'entreprise principale dans l'onglet Identité puis enregistrez.", 'info', 6000);
+      if (this.activeView === 'settings') this.switchProfileTab('identity', true);
+      return;
+    }
+    const meta = this.state.companies.find(c => c.id === id);
+    if (!meta) return;
+    let newName = null;
+    try { newName = window.prompt("Nouveau nom de l'entreprise :", meta.name); } catch (_) { newName = null; }
+    if (newName === null) return;
+    const clean = String(newName).trim();
+    if (!clean) { this.showToast('Le nom ne peut pas être vide.', 'warning'); return; }
+    if (this.state.companies.some(c => c.id !== id && String(c.name || '').trim().toLowerCase() === clean.toLowerCase())) {
+      this.showToast('Une autre entreprise porte déjà ce nom.', 'warning');
+      return;
+    }
+    meta.name = clean;
+    if (id === this.state.activeCompanyId) {
+      this.state.business.name = clean;
+      this._copyAccountFieldsToBusiness(this.state.business);
+      this.updateUserBrandingUI();
+    } else {
+      const snap = this.state.companySnapshots[id];
+      if (snap && snap.business) snap.business.name = clean;
+    }
+    this.saveState();
+    this.renderCompanySwitcher();
+    this.renderCompaniesSettings();
+    this.updatePlanUsageBadge();
+    if (this.supabaseConnected && window.KivoDb) {
+      try {
+        if (id === this.state.activeCompanyId) {
+          await this._cloudSaveActiveCompanyProfile();
+        } else {
+          this._cloudSaveCompanyProfileById(id);
+        }
+      } catch (e) { console.warn('[KivoApp] Renommage non synchronisé:', e); }
+    }
+    this.showToast('Entreprise renommée.', 'success');
+  },
+
+  deleteCompany: function (companyId) {
+    if (this.isTeamMember()) return;
+    this.ensureCompaniesStructure();
+    const id = this._normalizeCompanyId(companyId);
+    if (id === 'primary') {
+      this.showToast("L'entreprise principale ne peut pas être supprimée.", 'warning');
+      return;
+    }
+    const meta = this.state.companies.find(c => c.id === id);
+    if (!meta) return;
+    this.confirmAction(
+      `Supprimer l'entreprise « ${meta.name} » ?`,
+      'Toutes ses factures, devis, clients, articles et réglages seront supprimés définitivement. Les autres entreprises ne sont pas touchées.',
+      async () => {
+        try {
+          if (this.state.activeCompanyId === id) {
+            await this.switchCompany('primary', { silent: true });
+          }
+          if (this.state.companySnapshots) delete this.state.companySnapshots[id];
+          this.state.companies = (this.state.companies || []).filter(c => c.id !== id);
+          this.saveState();
+          this.renderCompanySwitcher();
+          this.renderCompaniesSettings();
+          this.updatePlanUsageBadge();
+          if (this.supabaseConnected && window.KivoDb) {
+            try { await this._cloudDeleteCompany(id); } catch (e) { console.warn('[KivoApp] Suppression cloud incomplète:', e); }
+          }
+          this.showToast(`Entreprise « ${meta.name} » supprimée.`, 'success');
+        } catch (e) {
+          console.error('[KivoApp] deleteCompany error:', e);
+          this.showToast("Impossible de supprimer l'entreprise.", 'error');
+        }
+      },
+      'Supprimer'
+    );
+  },
+
+  renderCompaniesSettings: function () {
+    const body = document.getElementById('companies-settings-body');
+    if (!body) return;
+    this.ensureCompaniesStructure();
+    const companies = this.state.companies || [];
+    const activeId = this.state.activeCompanyId || 'primary';
+    const max = this.getMaxCompanies();
+    const count = companies.length;
+    const plan = this.getPlan();
+    const planName = (plan && (plan.planDef ? plan.planDef.name : plan.name)) || 'Gratuit';
+    const maxLabel = !isFinite(max) ? 'illimité' : String(max);
+    const canAdd = count < max;
+    const rows = companies.map(c => {
+      const isActive = c.id === activeId;
+      let docCount = 0, clientCount = 0, catalogCount = 0;
+      if (isActive) {
+        docCount = (this.state.documents || []).length;
+        clientCount = (this.state.clients || []).length;
+        catalogCount = (this.state.catalog || []).length;
+      } else {
+        const snap = this.state.companySnapshots[c.id] || {};
+        docCount = (snap.documents || []).length;
+        clientCount = (snap.clients || []).length;
+        catalogCount = (snap.catalog || []).length;
+      }
+      const idAttr = escapeHtml(c.id);
+      return `
+        <div class="companies-row ${isActive ? 'is-active' : ''}" data-company-id="${idAttr}">
+          <div class="companies-row-main">
+            <div class="companies-row-avatar">${escapeHtml((String(c.name || 'E').trim().slice(0, 2) || 'E').toUpperCase())}</div>
+            <div class="companies-row-info">
+              <div class="companies-row-name">
+                ${escapeHtml(c.name || 'Entreprise')}
+                ${isActive ? '<span class="companies-badge-active">Active</span>' : ''}
+                ${c.id === 'primary' ? '<span class="companies-badge-primary">Principale</span>' : ''}
+              </div>
+              <div class="companies-row-meta">${docCount} document${docCount > 1 ? 's' : ''} · ${clientCount} client${clientCount > 1 ? 's' : ''} · ${catalogCount} article${catalogCount > 1 ? 's' : ''}</div>
+            </div>
+          </div>
+          <div class="companies-row-actions">
+            ${isActive ? '' : `<button type="button" class="btn btn-primary btn-sm" onclick="KivoApp.switchCompany('${idAttr}')">Basculer</button>`}
+            ${c.id === 'primary' ? '' : `<button type="button" class="btn btn-secondary btn-sm" onclick="KivoApp.renameCompany('${idAttr}')">Renommer</button>`}
+            ${c.id === 'primary' ? '' : `<button type="button" class="btn btn-danger btn-sm" onclick="KivoApp.deleteCompany('${idAttr}')">Supprimer</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="companies-toolbar">
+        <div>
+          <div class="companies-plan-line">Forfait ${escapeHtml(planName)} · <strong>${count}${isFinite(max) ? ' / ' + maxLabel : ''}</strong> entreprise${count > 1 ? 's' : ''}${!isFinite(max) ? ' (illimité)' : ''}</div>
+          <div class="companies-plan-hint">
+            ${plan && plan.isBusiness
+              ? 'Ajoutez autant d’entreprises que vous le souhaitez : chacune garde ses factures, devis, clients, articles et réglages séparés.'
+              : plan && plan.isPro
+                ? 'Le forfait Pro permet jusqu’à 3 entreprises. Chaque entreprise a ses propres documents, clients, articles et réglages.'
+                : 'Le forfait Gratuit inclut 1 entreprise. Passez au forfait Pro (3 entreprises) ou Business (illimité) pour gérer plusieurs entreprises.'}
+          </div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          ${canAdd
+            ? `<button type="button" class="btn btn-primary" onclick="KivoApp.openCompanyModal()">+ Nouvelle entreprise</button>`
+            : `<button type="button" class="btn btn-primary" onclick="KivoApp.showCompanyLimitPrompt()">Passer à plus d’entreprises</button>`}
+          ${!plan || plan.isGratuit ? `<button type="button" class="btn btn-secondary" onclick="KivoApp.navigate('pricing')">Voir les forfaits</button>` : ''}
+        </div>
+      </div>
+      <div class="companies-list">${rows}</div>
+      <p class="companies-footnote">Le forfait et l’abonnement sont communs à toutes les entreprises. Chaque entreprise possède ses propres profils, coordonnées, mentions légales, numérotation, logo, clients, documents, catalogue et moyens de paiement.</p>
+    `;
+  },
+
+  _businessToCloudPayload: function (biz) {
+    biz = biz || {};
+    return {
+      company_name: biz.name || '',
+      owner: biz.owner || '',
+      email: biz.email || '',
+      phone: biz.phone || '',
+      address: biz.address || '',
+      website: biz.website || '',
+      fiscal_id: biz.taxId || '',
+      rccm: biz.rccm || '',
+      niu: biz.niu || '',
+      currency: biz.currency || 'FCFA',
+      invoice_prefix: biz.invoicePrefix || 'FAC-2026-',
+      quote_prefix: biz.quotePrefix || 'DEV-2026-',
+      default_vat_rate: biz.defaultVatRate !== undefined ? biz.defaultVatRate : 0,
+      logo_url: biz.logoUrl || '',
+      primary_color: biz.primaryColor || '#4F46E5',
+      secondary_color: biz.secondaryColor || '#64748B',
+      payment_methods: biz.paymentMethods || []
+    };
+  },
+
+  _localProfileFromBusiness: function (biz) {
+    const profile = this._cloneData(biz || {});
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => { delete profile[k]; });
+    return profile;
+  },
+
+  /**
+   * Enregistre le profil (et les réglages) de l'entreprise active vers
+   * business_settings : ligne principale si 'primary', sinon entrée
+   * extra_companies[companyId]. Retourne null si non connecté / membre.
+   */
+  saveSettingsToCloud: async function (extraPayload, opts) {
+    if (!window.KivoDb || typeof window.KivoDb.saveSettings !== 'function') return null;
+    if (!(window.KivoAuth && window.KivoAuth.user) || this.isTeamMember()) return null;
+    this.ensureCompaniesStructure();
+    const biz = this.state.business || {};
+    const payload = Object.assign({}, this._businessToCloudPayload(biz), extraPayload || {});
+    return window.KivoDb.saveSettings(payload, Object.assign({
+      companyId: this.getActiveCompanyId(),
+      localProfile: this._localProfileFromBusiness(biz)
+    }, opts || {}));
+  },
+
+  _cloudSaveActiveCompanyProfile: async function () {
+    if (!window.KivoDb || typeof window.KivoDb.saveSettings !== 'function') return null;
+    if (!(window.KivoAuth && window.KivoAuth.user)) return null;
+    if (this.isTeamMember()) return null;
+    this.ensureCompaniesStructure();
+    const activeId = this.state.activeCompanyId || 'primary';
+    const meta = this.state.companies.find(c => c.id === activeId) || { id: activeId };
+    const biz = this.state.business || {};
+    return window.KivoDb.saveSettings(this._businessToCloudPayload(biz), {
+      companyId: activeId,
+      companyMeta: {
+        name: biz.name || meta.name || 'Entreprise',
+        createdAt: meta.createdAt || new Date().toISOString()
+      },
+      localProfile: this._localProfileFromBusiness(biz)
+    });
+  },
+
+  _cloudSaveCompanyProfileById: function (companyId) {
+    if (!window.KivoDb || typeof window.KivoDb.saveSettings !== 'function') return Promise.resolve(null);
+    if (!(window.KivoAuth && window.KivoAuth.user) || this.isTeamMember()) return Promise.resolve(null);
+    const id = this._normalizeCompanyId(companyId);
+    const meta = (this.state.companies || []).find(c => c.id === id) || { id, name: 'Entreprise' };
+    let biz = null;
+    if (id === this.state.activeCompanyId) biz = this.state.business;
+    else if (this.state.companySnapshots && this.state.companySnapshots[id]) biz = this.state.companySnapshots[id].business;
+    if (!biz) return Promise.resolve(null);
+    return window.KivoDb.saveSettings(this._businessToCloudPayload(biz), {
+      companyId: id,
+      companyMeta: { name: biz.name || meta.name, createdAt: meta.createdAt },
+      localProfile: this._localProfileFromBusiness(biz)
+    });
+  },
+
+  _cloudDeleteCompany: async function (companyId) {
+    if (!window.KivoDb) return;
+    const id = this._normalizeCompanyId(companyId);
+    if (id === 'primary') return;
+    if (typeof window.KivoDb.deleteCompanyData === 'function') {
+      try { await window.KivoDb.deleteCompanyData(id); } catch (e) { console.warn('[KivoApp] deleteCompanyData:', e); }
+    }
+    if (typeof window.KivoDb.removeExtraCompany === 'function') {
+      try { await window.KivoDb.removeExtraCompany(id); } catch (e) { console.warn('[KivoApp] removeExtraCompany:', e); }
+    }
+  },
+
   /**
    * Translations Dictionary for i18n (Français, English, Español)
    */
@@ -944,6 +1611,20 @@ window.KivoApp = {
       subscriptionTier: "Gratuit",
       subscriptionStatus: "active"
     },
+    // Multi-entreprises (Facturation) : l'entreprise active vit dans les champs
+    // top-level (business, documents, clients, catalog, activities) pour ne pas
+    // réécrire tout le code existant. Les autres vivent dans companySnapshots.
+    companies: [
+      { id: "primary", name: "Mon Entreprise", createdAt: null }
+    ],
+    activeCompanyId: "primary",
+    companySnapshots: {},
+    // Réglages globaux du compte (forfait, cycle, expiration) communs à toutes
+    // les entreprises. Recopiés sur state.business pour la compatibilité.
+    account: {
+      subscriptionTier: "Gratuit",
+      subscriptionStatus: "active"
+    },
     clients: [],
     documents: [],
     catalog: [],
@@ -990,6 +1671,7 @@ window.KivoApp = {
         'modal-whatsapp-share',
         'modal-payment-checkout',
         'modal-new-client',
+        'modal-new-company',
         'modal-builder-catalog',
         'modal-catalog-item',
         'modal-client-details',
@@ -1318,6 +2000,266 @@ window.KivoApp = {
   },
 
   /**
+   * Convertit une ligne `business_settings` (ou un profil d'entreprise
+   * secondaire) en profil `state.business` local, en conservant les valeurs de
+   * `baseBusiness` non fournies par le cloud.
+   */
+  _mapCloudProfileToBusiness: function (src, baseBusiness) {
+    const s = src || {};
+    const base = baseBusiness
+      ? this._cloneData(baseBusiness)
+      : this._cloneData(this.BLANK_STATE.business);
+    // Champs locaux d'abord (pour les profils secondaires stockés en JSON)
+    const localSrc = (s.local && typeof s.local === 'object') ? s.local : null;
+    const merged = localSrc ? Object.assign({}, base, this._cloneData(localSrc)) : base;
+
+    let parsedCustomTemplates = merged.customTemplates || [];
+    if (Array.isArray(s.custom_templates)) parsedCustomTemplates = s.custom_templates;
+    else if (typeof s.custom_templates === 'string') {
+      try { parsedCustomTemplates = JSON.parse(s.custom_templates); } catch (_) { parsedCustomTemplates = merged.customTemplates || []; }
+    }
+
+    return Object.assign(merged, {
+      name: s.company_name || s.name || localSrc?.name || merged.name,
+      owner: s.owner || localSrc?.owner || merged.owner,
+      email: s.email || localSrc?.email || merged.email,
+      phone: s.phone || localSrc?.phone || merged.phone,
+      website: s.website || localSrc?.website || merged.website || '',
+      industry: s.industry || localSrc?.industry || merged.industry,
+      country: s.country || localSrc?.country || merged.country,
+      currency: s.currency || localSrc?.currency || merged.currency,
+      defaultVatRate: s.default_vat_rate !== undefined
+        ? s.default_vat_rate
+        : (localSrc && localSrc.defaultVatRate !== undefined ? localSrc.defaultVatRate : merged.defaultVatRate),
+      address: s.address || localSrc?.address || merged.address,
+      taxId: s.fiscal_id || s.tax_id || localSrc?.taxId || merged.taxId,
+      logoUrl: s.logo_url || s.logoUrl || localSrc?.logoUrl || merged.logoUrl || '',
+      invoicePrefix: s.invoice_prefix || localSrc?.invoicePrefix || merged.invoicePrefix,
+      quotePrefix: s.quote_prefix || localSrc?.quotePrefix || merged.quotePrefix,
+      nextInvoiceNumber: s.next_invoice_number || localSrc?.nextInvoiceNumber || merged.nextInvoiceNumber,
+      nextQuoteNumber: s.next_quote_number || localSrc?.nextQuoteNumber || merged.nextQuoteNumber,
+      visualTemplate: (s.visual_template && s.visual_template !== 'classic')
+        ? s.visual_template
+        : ((merged.visualTemplate && merged.visualTemplate !== 'classic') ? merged.visualTemplate : 'minimalist'),
+      primaryColor: (!s.primary_color || s.primary_color === '#000000' || s.primary_color === '#000')
+        ? (localSrc?.primaryColor || merged.primaryColor || '#4F46E5')
+        : s.primary_color,
+      secondaryColor: (!s.secondary_color || s.secondary_color === '#000000' || s.secondary_color === '#000')
+        ? (localSrc?.secondaryColor || merged.secondaryColor || '#64748B')
+        : s.secondary_color,
+      logoSize: s.logo_size !== undefined ? s.logo_size : (merged.logoSize || 100),
+      logoPosition: s.logo_position || merged.logoPosition || 'right',
+      invoicePageSize: s.invoice_page_size || merged.invoicePageSize || 'a4',
+      customTemplates: parsedCustomTemplates
+    });
+  },
+
+  _mergeExtraCompanyProfile: function (companyId, entry, baseBusiness) {
+    // Les entrées `extra_companies` contiennent le profil local complet dans `.local`
+    // (et les colonnes cloud à plat pour la compatibilité / lecture externe).
+    // `_mapCloudProfileToBusiness` part de `.local` puis applique les colonnes cloud.
+    const mapped = this._mapCloudProfileToBusiness(entry || {}, baseBusiness);
+    (this._GLOBAL_ACCOUNT_KEYS || []).forEach(k => { delete mapped[k]; });
+    if (!mapped.name) {
+      mapped.name = (entry && (entry.name || (entry.local && entry.local.name))) || 'Entreprise';
+    }
+    return mapped;
+  },
+
+  _mapCloudClientRow: function (c) {
+    const rawDbType = (c.type || '').toLowerCase();
+    const kivoType = (rawDbType === 'particulier' || rawDbType === 'individual' || rawDbType === 'person' || rawDbType === 'b2c')
+      ? 'B2C' : 'B2B';
+    return {
+      id: c.id,
+      name: c.name,
+      type: kivoType,
+      clientType: kivoType,
+      company: c.company || '',
+      contactName: c.contact_name || '',
+      taxId: c.tax_id || '',
+      email: c.email || '',
+      phone: c.phone || '',
+      address: c.address || '',
+      totalInvoiced: Number(c.total_invoiced) || 0,
+      totalPaid: Number(c.total_paid) || 0,
+      balanceDue: Number(c.balance_due) || 0
+    };
+  },
+
+  _mapCloudCatalogRow: function (p) {
+    return {
+      id: p.id,
+      name: p.name,
+      description: p.description || '',
+      price: Number(p.price) || 0,
+      unit: p.unit || 'unité',
+      taxRate: p.tax_rate !== undefined ? Number(p.tax_rate) : 18
+    };
+  },
+
+  _mapCloudDocumentRow: function (d) {
+    let parsedItems = d.items || [];
+    let storedIssueDate = d.issue_date || (d.created_at ? d.created_at.split('T')[0] : '') || '';
+    let storedDueDate = d.date_due || d.due_date || '';
+    let storedCurrency = d.currency || 'FCFA';
+
+    let storedPrimaryColor = null;
+    let storedSecondaryColor = null;
+    let storedBgColor = null;
+    let storedTemplateId = null;
+    let storedMeta = null;
+
+    if (typeof parsedItems === 'string') {
+      try {
+        const wrapper = JSON.parse(parsedItems);
+        if (wrapper && !Array.isArray(wrapper) && Array.isArray(wrapper.lines)) {
+          storedMeta = wrapper;
+          parsedItems = wrapper.lines;
+          storedIssueDate = wrapper.issueDate || storedIssueDate;
+          storedDueDate = wrapper.dueDate || storedDueDate;
+          storedCurrency = wrapper.currency || storedCurrency;
+          storedPrimaryColor = wrapper.primaryColor || null;
+          storedSecondaryColor = wrapper.secondaryColor || null;
+          storedBgColor = wrapper.bgColor || null;
+          storedTemplateId = (wrapper.templateId && wrapper.templateId !== 'classic') ? wrapper.templateId : null;
+        } else if (Array.isArray(wrapper)) {
+          parsedItems = wrapper;
+        } else {
+          parsedItems = [];
+        }
+      } catch (_) { parsedItems = []; }
+    } else if (parsedItems && !Array.isArray(parsedItems) && Array.isArray(parsedItems.lines)) {
+      storedMeta = parsedItems;
+      storedIssueDate = parsedItems.issueDate || storedIssueDate;
+      storedDueDate = parsedItems.dueDate || storedDueDate;
+      storedCurrency = parsedItems.currency || storedCurrency;
+      storedPrimaryColor = parsedItems.primaryColor || null;
+      storedSecondaryColor = parsedItems.secondaryColor || null;
+      storedBgColor = parsedItems.bgColor || null;
+      storedTemplateId = (parsedItems.templateId && parsedItems.templateId !== 'classic') ? parsedItems.templateId : null;
+      parsedItems = parsedItems.lines;
+    }
+
+    const resolvedTpl = storedTemplateId || 'minimalist';
+    const metaFields = storedMeta ? {
+      docTitleText: storedMeta.docTitleText,
+      subject: storedMeta.subject,
+      showSubject: storedMeta.showSubject,
+      showLogo: storedMeta.showLogo,
+      logoSize: storedMeta.logoSize,
+      logoPosition: storedMeta.logoPosition,
+      logoUrl: storedMeta.logoUrl,
+      issuerName: storedMeta.issuerName,
+      issuerAddress: storedMeta.issuerAddress,
+      issuerPhone: storedMeta.issuerPhone,
+      issuerEmail: storedMeta.issuerEmail,
+      issuerLegal: storedMeta.issuerLegal,
+      clientAddress: storedMeta.clientAddress,
+      columnLabels: storedMeta.columnLabels,
+      labels: storedMeta.labels,
+      showVat: storedMeta.showVat,
+      showDiscount: storedMeta.showDiscount,
+      discountType: storedMeta.discountType,
+      discountVal: storedMeta.discountVal,
+      showDeposit: storedMeta.showDeposit,
+      depositAmount: storedMeta.depositAmount,
+      showPaymentMethods: storedMeta.showPaymentMethods,
+      selectedPaymentMethods: storedMeta.selectedPaymentMethods,
+      paymentConfig: storedMeta.paymentConfig,
+      paymentDetails: storedMeta.paymentDetails,
+      showNotes: storedMeta.showNotes,
+      showThankYou: storedMeta.showThankYou,
+      thankYouText: storedMeta.thankYouText,
+      showLegalNotices: storedMeta.showLegalNotices,
+      legalNoticesText: storedMeta.legalNoticesText,
+      createdByName: storedMeta.createdByName || '',
+      createdByEmail: storedMeta.createdByEmail || '',
+      createdByUserId: storedMeta.createdByUserId || '',
+      createdByRole: storedMeta.createdByRole || '',
+      updatedByName: storedMeta.updatedByName || '',
+      updatedByEmail: storedMeta.updatedByEmail || ''
+    } : {};
+
+    const mapped = Object.assign({
+      id: d.id,
+      number: d.number,
+      type: d.type || 'invoice',
+      status: d.status || 'draft',
+      currency: storedCurrency,
+      clientId: d.client_id,
+      clientName: d.client_name,
+      clientType: d.client_type,
+      clientTaxId: d.client_tax_id,
+      clientEmail: d.client_email,
+      clientPhone: d.client_phone,
+      issueDate: storedIssueDate,
+      dueDate: storedDueDate,
+      items: parsedItems,
+      subtotal: parseFloat(d.subtotal) || 0,
+      discount: parseFloat(d.discount) || 0,
+      taxRate: parseFloat(d.tax_rate) || 0,
+      tax: parseFloat(d.tax_amount) || 0,
+      total: parseFloat(d.total) || 0,
+      amountPaid: parseFloat(d.amount_paid) || 0,
+      notes: d.notes || '',
+      terms: d.conditions || d.terms || '',
+      publicToken: d.public_token,
+      viewsCount: d.views_count || 0,
+      primaryColor: storedPrimaryColor,
+      secondaryColor: storedSecondaryColor,
+      bgColor: storedBgColor,
+      templateId: resolvedTpl,
+      visualTemplate: resolvedTpl
+    }, metaFields);
+    // Si la base a un total à 0 alors que les lignes contiennent des montants,
+    // on corrige immédiatement (affichage + réparation ciblée en base).
+    this._repairDocumentTotals(mapped);
+    return mapped;
+  },
+
+  _dedupeCloudDocuments: function (cloudDocs) {
+    const seenDraftNumbers = new Map();
+    const deduplicated = [];
+    const purgeIds = [];
+    const sorted = (cloudDocs || []).slice().sort((a, b) =>
+      new Date(b.created_at || b.issueDate || 0) - new Date(a.created_at || a.issueDate || 0)
+    );
+    sorted.forEach(d => {
+      const isDraft = d.status === 'draft' || d.status === 'brouillon';
+      if (isDraft && d.number) {
+        const key = `${d.type || 'invoice'}_${String(d.number).trim().toUpperCase()}`;
+        if (seenDraftNumbers.has(key)) { purgeIds.push(d.id); return; }
+        seenDraftNumbers.set(key, d.id);
+      }
+      deduplicated.push(d);
+    });
+    return { docs: deduplicated, purgeIds };
+  },
+
+  _mergeCloudAccountIntoState: function (s) {
+    if (!s) return;
+    const acc = this.state.account = this.state.account || {};
+    const tier = s.current_plan || s.subscription_tier || acc.subscriptionTier || acc.subscription_tier || acc.current_plan || 'Gratuit';
+    acc.subscriptionTier = tier;
+    acc.subscription_tier = s.subscription_tier || tier;
+    acc.current_plan = s.current_plan || tier;
+    acc.subscriptionStatus = s.subscription_status || acc.subscriptionStatus || acc.subscription_status || 'active';
+    acc.subscription_status = acc.subscriptionStatus;
+    acc.subscriptionCycle = s.subscription_cycle || acc.subscriptionCycle || acc.subscription_cycle || 'monthly';
+    acc.subscription_cycle = acc.subscriptionCycle;
+    const expires = s.plan_expires_at || s.plan_period_end || acc.plan_expires_at || acc.plan_period_end || null;
+    acc.plan_expires_at = expires;
+    acc.plan_period_end = s.plan_period_end || s.plan_expires_at || acc.plan_period_end || expires;
+    acc.plan_period_start = s.plan_period_start || acc.plan_period_start || null;
+    acc.extraSeats = s.extra_seats !== undefined ? s.extra_seats : (acc.extraSeats !== undefined ? acc.extraSeats : 0);
+    acc.extra_seats = acc.extraSeats;
+    acc.cancelAtPeriodEnd = s.cancel_at_period_end !== undefined ? !!s.cancel_at_period_end : !!acc.cancelAtPeriodEnd;
+    acc.cancel_at_period_end = acc.cancelAtPeriodEnd;
+    this._copyAccountFieldsToBusiness(this.state.business);
+  },
+
+  /**
    * Loads all data from Supabase and merges into local state.
    * A user is considered onboarded if they have a business_settings record with a non-empty owner.
    * company_name is OPTIONAL (independants/particuliers may not have one).
@@ -1383,56 +2325,115 @@ window.KivoApp = {
       console.log('[KivoApp] Cloud onboarding progress detected:', s.onboarding_answers);
     }
 
+    this.ensureCompaniesStructure();
+    const activeId = this.state.activeCompanyId || 'primary';
+    const snapshotFor = (cid) => {
+      if (cid === activeId) {
+        return {
+          business: this.state.business,
+          clients: this.state.clients || [],
+          catalog: this.state.catalog || [],
+          documents: this.state.documents || [],
+          activities: this.state.activities || []
+        };
+      }
+      if (!this.state.companySnapshots[cid] || typeof this.state.companySnapshots[cid] !== 'object') {
+        this.state.companySnapshots[cid] = this._blankCompanyData();
+      }
+      const snap = this.state.companySnapshots[cid];
+      if (!snap.business || typeof snap.business !== 'object') snap.business = this._cloneData(this.BLANK_STATE.business);
+      if (!Array.isArray(snap.clients)) snap.clients = [];
+      if (!Array.isArray(snap.catalog)) snap.catalog = [];
+      if (!Array.isArray(snap.documents)) snap.documents = [];
+      if (!Array.isArray(snap.activities)) snap.activities = [];
+      return snap;
+    };
+
+    // 0) Répertoire des entreprises : locales + cloud (extra_companies)
+    const metaMap = new Map();
+    (this.state.companies || []).forEach(c => {
+      if (c && c.id) metaMap.set(this._normalizeCompanyId(c.id), { ...c, id: this._normalizeCompanyId(c.id) });
+    });
+    if (!metaMap.has('primary')) {
+      metaMap.set('primary', {
+        id: 'primary',
+        name: (s && s.company_name) || 'Mon Entreprise',
+        createdAt: (s && s.created_at) || new Date().toISOString()
+      });
+    } else if (s && s.company_name) {
+      const p = metaMap.get('primary');
+      p.name = s.company_name;
+    }
+    let extra = (s && s.extra_companies) ? s.extra_companies : {};
+    if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch (_) { extra = {}; } }
+    if (!extra || typeof extra !== 'object' || Array.isArray(extra)) extra = {};
+    Object.keys(extra).forEach(rawCid => {
+      const key = this._normalizeCompanyId(rawCid);
+      if (key === 'primary') return;
+      const e = extra[rawCid] || {};
+      const existing = metaMap.get(key);
+      metaMap.set(key, {
+        id: key,
+        name: e.name || (e.local && e.local.name) || e.company_name || (existing && existing.name) || 'Entreprise',
+        createdAt: e.createdAt || e.created_at || (existing && existing.createdAt) || new Date().toISOString()
+      });
+    });
+    const ensureCompanyMeta = (rawCid) => {
+      const cid = this._normalizeCompanyId(rawCid);
+      if (!metaMap.has(cid)) {
+        metaMap.set(cid, { id: cid, name: 'Entreprise', createdAt: new Date().toISOString() });
+      }
+      return cid;
+    };
+    // Les lignes cloud peuvent référencer une entreprise absente des métadonnées
+    ['documents', 'clients', 'catalog', 'activities'].forEach(k => {
+      (data[k] || []).forEach(row => { if (row && row.company_id) ensureCompanyMeta(row.company_id); });
+    });
+
+    // 1) Profils / réglages par entreprise (l'entreprise active reste au top-level)
     if (s) {
-      // Existing cloud settings
-      this.state.business = {
-        ...this.state.business,
-        name: s.company_name || this.state.business.name,
-        owner: s.owner || this.state.business.owner,
-        email: s.email || this.state.business.email,
-        phone: s.phone || this.state.business.phone,
-        website: s.website || this.state.business.website || '',
-        industry: s.industry || this.state.business.industry,
-        country: s.country || this.state.business.country,
-        currency: s.currency || this.state.business.currency,
-        defaultVatRate: s.default_vat_rate !== undefined ? s.default_vat_rate : this.state.business.defaultVatRate,
-        address: s.address || this.state.business.address,
-        taxId: s.fiscal_id || this.state.business.taxId,
-        logoUrl: s.logo_url || this.state.business.logoUrl || '',
-        invoicePrefix: s.invoice_prefix || this.state.business.invoicePrefix,
-        quotePrefix: s.quote_prefix || this.state.business.quotePrefix,
-        nextInvoiceNumber: s.next_invoice_number || this.state.business.nextInvoiceNumber,
-        nextQuoteNumber: s.next_quote_number || this.state.business.nextQuoteNumber,
-        subscriptionTier: s.current_plan || s.subscription_tier || this.state.business.subscriptionTier,
-        subscriptionStatus: s.subscription_status || this.state.business.subscriptionStatus || 'active',
-        subscriptionCycle: s.subscription_cycle || this.state.business.subscriptionCycle || 'monthly',
-        plan_expires_at: s.plan_expires_at || s.plan_period_end || this.state.business.plan_expires_at || null,
-        plan_period_end: s.plan_period_end || s.plan_expires_at || this.state.business.plan_period_end || null,
-        plan_period_start: s.plan_period_start || this.state.business.plan_period_start || null,
-        extraSeats: s.extra_seats !== undefined ? s.extra_seats : (this.state.business.extraSeats || 0),
-        cancelAtPeriodEnd: !!s.cancel_at_period_end,
-        visualTemplate: (s.visual_template && s.visual_template !== 'classic')
-          ? s.visual_template
-          : ((this.state.business.visualTemplate && this.state.business.visualTemplate !== 'classic') ? this.state.business.visualTemplate : 'minimalist'),
-        primaryColor: (!s.primary_color || s.primary_color === '#000000' || s.primary_color === '#000') ? '#4F46E5' : s.primary_color,
-        secondaryColor: (!s.secondary_color || s.secondary_color === '#000000' || s.secondary_color === '#000') ? '#64748B' : s.secondary_color,
-        logoSize: s.logo_size !== undefined ? s.logo_size : (this.state.business.logoSize || 100),
-        logoPosition: s.logo_position || this.state.business.logoPosition || 'right',
-        invoicePageSize: s.invoice_page_size || this.state.business.invoicePageSize || 'a4',
-        id: s.id || this.state.business.id,
-        customTemplates: Array.isArray(s.custom_templates)
-          ? s.custom_templates
-          : (typeof s.custom_templates === 'string'
-            ? (() => { try { return JSON.parse(s.custom_templates); } catch (_) { return []; } })()
-            : (this.state.business.customTemplates || []))
-      };
+      const primaryBase = (activeId === 'primary') ? this.state.business : snapshotFor('primary').business;
+      const primaryProfile = this._mapCloudProfileToBusiness(s, primaryBase);
+      if (activeId === 'primary') this.state.business = primaryProfile;
+      else snapshotFor('primary').business = primaryProfile;
     } else {
       const authUser = window.KivoAuth?.user;
-      if (authUser) {
+      if (authUser && this.state.business) {
         this.state.business.owner = this.state.business.owner || authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || '';
         this.state.business.email = this.state.business.email || authUser.email || '';
       }
     }
+    Object.keys(extra).forEach(rawCid => {
+      const cid = this._normalizeCompanyId(rawCid);
+      if (cid === 'primary') return;
+      const entry = extra[rawCid] || {};
+      const targetIsActive = (cid === activeId);
+      const baseBiz = targetIsActive ? this.state.business : snapshotFor(cid).business;
+      const profile = this._mergeExtraCompanyProfile(cid, entry, baseBiz);
+      if (targetIsActive) this.state.business = profile;
+      else snapshotFor(cid).business = profile;
+    });
+
+    // Liste finale des entreprises (primaire en tête) + noms synchronisés
+    const primaryMeta = metaMap.get('primary');
+    this.state.companies = [primaryMeta].concat(Array.from(metaMap.values()).filter(c => c && c.id !== 'primary'));
+    this.state.companies.forEach(c => {
+      const biz = c.id === activeId
+        ? this.state.business
+        : (this.state.companySnapshots[c.id] && this.state.companySnapshots[c.id].business);
+      if (biz && (biz.name || biz.company_name)) c.name = biz.name || biz.company_name;
+    });
+
+    // Réglages globaux du compte : le forfait est commun à toutes les entreprises
+    this._mergeCloudAccountIntoState(s);
+
+    // S'assurer que toutes les entreprises inactives ont un profil de base
+    this.state.companies.forEach(c => {
+      if (c.id !== activeId) {
+        const snap = snapshotFor(c.id);
+        if (!snap.business) snap.business = this._cloneData(this.BLANK_STATE.business);
+      }
+    });
 
     // Update UI elements with current settings (sans écraser le modèle d'un document en cours d'édition)
     const isEditingSpecificDoc = !!(document.getElementById('builder-doc-id')?.value) || this.activeView === 'document-builder';
@@ -1449,215 +2450,126 @@ window.KivoApp = {
       this.updateDocumentPreviewVisuals();
     }
 
-    // 1. Sync & Merge Clients (Cloud + local un-synced)
-    const cloudClients = (data.clients || []).map(c => {
-      // Normalize DB type back to KIVO internal representation
-      // DB stores 'Particulier' or 'Entreprise' (French, enforced by CHECK constraint)
-      const rawDbType = (c.type || '').toLowerCase();
-      const kivoType = (rawDbType === 'particulier' || rawDbType === 'individual' || rawDbType === 'person' || rawDbType === 'b2c')
-        ? 'B2C' : 'B2B';
-      return {
-        id: c.id,
-        name: c.name,
-        type: kivoType,
-        clientType: kivoType,
-        company: c.company || '',
-        contactName: c.contact_name || '',
-        taxId: c.tax_id || '',
-        email: c.email || '',
-        phone: c.phone || '',
-        address: c.address || '',
-        totalInvoiced: Number(c.total_invoiced) || 0,
-        totalPaid: Number(c.total_paid) || 0,
-        balanceDue: Number(c.balance_due) || 0
-      };
-    });
-    const cloudClientIds = new Set(cloudClients.map(c => c.id));
-    const pendingLocalClients = (this.state.clients || []).filter(c => c && c.id && !cloudClientIds.has(c.id));
-    this.state.clients = [...cloudClients, ...pendingLocalClients];
-
-    // Background push any pending local clients to Supabase
-    if (pendingLocalClients.length > 0 && window.KivoDb && typeof window.KivoDb.saveClient === 'function') {
-      pendingLocalClients.forEach(c => {
-        window.KivoDb.saveClient(c).catch(e => console.warn('[KivoApp] Background sync client error:', e));
+    // 1-3. Sync & Merge Clients / Catalogue / Documents PAR ENTREPRISE.
+    // Chaque ligne cloud porte company_id (NULL = entreprise primaire). Les
+    // données de l'entreprise active restent au top-level (state.clients,
+    // state.catalog, state.documents), les autres dans companySnapshots[cid].
+    const getCompanyList = (cid, key) => {
+      if (cid === activeId) {
+        if (!Array.isArray(this.state[key])) this.state[key] = [];
+        return this.state[key];
+      }
+      const snap = snapshotFor(cid);
+      if (!Array.isArray(snap[key])) snap[key] = [];
+      return snap[key];
+    };
+    const setCompanyList = (cid, key, value) => {
+      if (cid === activeId) { this.state[key] = value; return; }
+      snapshotFor(cid)[key] = value;
+    };
+    const groupByCompany = (rows) => {
+      const map = new Map();
+      (rows || []).forEach(r => {
+        if (!r) return;
+        const cid = this._normalizeCompanyId(r.company_id);
+        if (!map.has(cid)) map.set(cid, []);
+        map.get(cid).push(r);
       });
-    }
-
-    // 2. Sync & Merge Catalog / Services & Prestations
-    const cloudCatalog = (data.catalog || []).map(p => ({
-      id: p.id,
-      name: p.name,
-      description: p.description || '',
-      price: Number(p.price) || 0,
-      unit: p.unit || 'unité',
-      taxRate: p.tax_rate !== undefined ? Number(p.tax_rate) : 18
-    }));
-    const cloudCatalogIds = new Set(cloudCatalog.map(p => p.id));
-    const pendingLocalCatalog = (this.state.catalog || []).filter(p => p && p.id && !cloudCatalogIds.has(p.id));
-    this.state.catalog = [...cloudCatalog, ...pendingLocalCatalog];
-
-    // 3. Sync & Merge Documents
-    const docsToRepairInCloud = [];
-    const cloudDocs = (data.documents || []).map(d => {
-      const rawDbTotal = parseFloat(d.total) || 0;
-      let parsedItems = d.items || [];
-      let storedIssueDate = d.issue_date || (d.created_at ? d.created_at.split('T')[0] : '') || '';
-      let storedDueDate = d.date_due || d.due_date || '';
-      let storedCurrency = d.currency || 'FCFA';
-
-      let storedPrimaryColor = null;
-      let storedSecondaryColor = null;
-      let storedBgColor = null;
-      let storedTemplateId = null;
-      let storedMeta = null;
-
-      if (typeof parsedItems === 'string') {
-        try {
-          const wrapper = JSON.parse(parsedItems);
-          if (wrapper && !Array.isArray(wrapper) && Array.isArray(wrapper.lines)) {
-            storedMeta = wrapper;
-            parsedItems = wrapper.lines;
-            storedIssueDate = wrapper.issueDate || storedIssueDate;
-            storedDueDate = wrapper.dueDate || storedDueDate;
-            storedCurrency = wrapper.currency || storedCurrency;
-            storedPrimaryColor = wrapper.primaryColor || null;
-            storedSecondaryColor = wrapper.secondaryColor || null;
-            storedBgColor = wrapper.bgColor || null;
-            storedTemplateId = (wrapper.templateId && wrapper.templateId !== 'classic') ? wrapper.templateId : null;
-          } else if (Array.isArray(wrapper)) {
-            parsedItems = wrapper;
-          } else {
-            parsedItems = [];
-          }
-        } catch (_) { parsedItems = []; }
-      } else if (parsedItems && !Array.isArray(parsedItems) && Array.isArray(parsedItems.lines)) {
-        storedMeta = parsedItems;
-        storedIssueDate = parsedItems.issueDate || storedIssueDate;
-        storedDueDate = parsedItems.dueDate || storedDueDate;
-        storedCurrency = parsedItems.currency || storedCurrency;
-        storedPrimaryColor = parsedItems.primaryColor || null;
-        storedSecondaryColor = parsedItems.secondaryColor || null;
-        storedBgColor = parsedItems.bgColor || null;
-        storedTemplateId = (parsedItems.templateId && parsedItems.templateId !== 'classic') ? parsedItems.templateId : null;
-        parsedItems = parsedItems.lines;
-      }
-
-      const resolvedTpl = storedTemplateId || 'minimalist';
-      const metaFields = storedMeta ? {
-        docTitleText: storedMeta.docTitleText,
-        subject: storedMeta.subject,
-        showSubject: storedMeta.showSubject,
-        showLogo: storedMeta.showLogo,
-        logoSize: storedMeta.logoSize,
-        logoPosition: storedMeta.logoPosition,
-        logoUrl: storedMeta.logoUrl,
-        issuerName: storedMeta.issuerName,
-        issuerAddress: storedMeta.issuerAddress,
-        issuerPhone: storedMeta.issuerPhone,
-        issuerEmail: storedMeta.issuerEmail,
-        issuerLegal: storedMeta.issuerLegal,
-        clientAddress: storedMeta.clientAddress,
-        columnLabels: storedMeta.columnLabels,
-        labels: storedMeta.labels,
-        showVat: storedMeta.showVat,
-        showDiscount: storedMeta.showDiscount,
-        discountType: storedMeta.discountType,
-        discountVal: storedMeta.discountVal,
-        showDeposit: storedMeta.showDeposit,
-        depositAmount: storedMeta.depositAmount,
-        showPaymentMethods: storedMeta.showPaymentMethods,
-        selectedPaymentMethods: storedMeta.selectedPaymentMethods,
-        paymentConfig: storedMeta.paymentConfig,
-        paymentDetails: storedMeta.paymentDetails,
-        showNotes: storedMeta.showNotes,
-        showThankYou: storedMeta.showThankYou,
-        thankYouText: storedMeta.thankYouText,
-        showLegalNotices: storedMeta.showLegalNotices,
-        legalNoticesText: storedMeta.legalNoticesText,
-        createdByName: storedMeta.createdByName || '',
-        createdByEmail: storedMeta.createdByEmail || '',
-        createdByUserId: storedMeta.createdByUserId || '',
-        createdByRole: storedMeta.createdByRole || '',
-        updatedByName: storedMeta.updatedByName || '',
-        updatedByEmail: storedMeta.updatedByEmail || ''
-      } : {};
-
-      const mapped = Object.assign({
-        id: d.id,
-        number: d.number,
-        type: d.type || 'invoice',
-        status: d.status || 'draft',
-        currency: storedCurrency,
-        clientId: d.client_id,
-        clientName: d.client_name,
-        clientType: d.client_type,
-        clientTaxId: d.client_tax_id,
-        clientEmail: d.client_email,
-        clientPhone: d.client_phone,
-        issueDate: storedIssueDate,
-        dueDate: storedDueDate,
-        items: parsedItems,
-        subtotal: parseFloat(d.subtotal) || 0,
-        discount: parseFloat(d.discount) || 0,
-        taxRate: parseFloat(d.tax_rate) || 0,
-        tax: parseFloat(d.tax_amount) || 0,
-        total: parseFloat(d.total) || 0,
-        amountPaid: parseFloat(d.amount_paid) || 0,
-        notes: d.notes || '',
-        terms: d.conditions || d.terms || '',
-        publicToken: d.public_token,
-        viewsCount: d.views_count || 0,
-        primaryColor: storedPrimaryColor,
-        secondaryColor: storedSecondaryColor,
-        bgColor: storedBgColor,
-        templateId: resolvedTpl,
-        visualTemplate: resolvedTpl
-      }, metaFields);
-      // Si la base a un total à 0 alors que les lignes contiennent des montants,
-      // on corrige immédiatement (affichage + réparation ciblée en base).
-      this._repairDocumentTotals(mapped);
-      if (!(rawDbTotal > 0) && mapped.total > 0) {
-        docsToRepairInCloud.push(mapped);
-      }
-      return mapped;
+      return map;
+    };
+    const allCompanyIds = new Set([activeId]);
+    this.state.companies.forEach(c => allCompanyIds.add(c.id));
+    ['clients', 'catalog', 'documents'].forEach(k => {
+      (data[k] || []).forEach(r => {
+        if (r && r.company_id) allCompanyIds.add(this._normalizeCompanyId(r.company_id));
+      });
     });
 
-    // Deduplicate orphan draft sessions: if multiple drafts exist with the same document number, keep only the latest one and purge stale duplicates
-    const seenDraftNumbers = new Map();
-    const deduplicatedCloudDocs = [];
-    const duplicateDraftIdsToPurge = [];
+    // 1. Clients
+    const cloudClientsByCid = groupByCompany(data.clients);
+    allCompanyIds.forEach(cid => {
+      const cloudClients = (cloudClientsByCid.get(cid) || []).map(c =>
+        Object.assign(this._mapCloudClientRow(c), { companyId: cid })
+      );
+      const cloudClientIds = new Set(cloudClients.map(c => c.id));
+      const pendingLocalClients = getCompanyList(cid, 'clients')
+        .filter(c => c && c.id && !cloudClientIds.has(c.id));
+      setCompanyList(cid, 'clients', [...cloudClients, ...pendingLocalClients]);
 
-    // Sort descending by created_at / issueDate so most recent draft comes first
-    cloudDocs.sort((a, b) => new Date(b.created_at || b.issueDate || 0) - new Date(a.created_at || a.issueDate || 0));
-
-    cloudDocs.forEach(d => {
-      const isDraft = d.status === 'draft' || d.status === 'brouillon';
-      if (isDraft && d.number) {
-        const key = `${d.type || 'invoice'}_${String(d.number).trim().toUpperCase()}`;
-        if (seenDraftNumbers.has(key)) {
-          duplicateDraftIdsToPurge.push(d.id);
-          return;
-        }
-        seenDraftNumbers.set(key, d.id);
+      // Background push any pending local clients to Supabase (entreprise ciblée)
+      if (pendingLocalClients.length > 0 && window.KivoDb && typeof window.KivoDb.saveClient === 'function') {
+        pendingLocalClients.forEach(c => {
+          window.KivoDb.saveClient(Object.assign({}, c, { companyId: cid }))
+            .catch(e => console.warn('[KivoApp] Background sync client error:', e));
+        });
       }
-      deduplicatedCloudDocs.push(d);
+    });
+
+    // 2. Catalogue / Services & Prestations
+    const cloudCatalogByCid = groupByCompany(data.catalog);
+    allCompanyIds.forEach(cid => {
+      const cloudCatalog = (cloudCatalogByCid.get(cid) || []).map(p =>
+        Object.assign(this._mapCloudCatalogRow(p), { companyId: cid })
+      );
+      const cloudCatalogIds = new Set(cloudCatalog.map(p => p.id));
+      const pendingLocalCatalog = getCompanyList(cid, 'catalog')
+        .filter(p => p && p.id && !cloudCatalogIds.has(p.id));
+      setCompanyList(cid, 'catalog', [...cloudCatalog, ...pendingLocalCatalog]);
+
+      if (pendingLocalCatalog.length > 0 && window.KivoDb && typeof window.KivoDb.saveCatalogItem === 'function') {
+        pendingLocalCatalog.forEach(p => {
+          window.KivoDb.saveCatalogItem(Object.assign({}, p, { companyId: cid }))
+            .catch(e => console.warn('[KivoApp] Background sync catalog error:', e));
+        });
+      }
+    });
+
+    // 3. Documents (réparation totaux + dédoublonnage des brouillons par entreprise)
+    const docsToRepairInCloud = [];
+    const duplicateDraftIdsToPurge = [];
+    const cloudDocsByCid = groupByCompany(data.documents);
+    allCompanyIds.forEach(cid => {
+      const rawRows = (cloudDocsByCid.get(cid) || []).slice()
+        .sort((x, y) => new Date(y.created_at || y.issue_date || 0) - new Date(x.created_at || x.issue_date || 0));
+      const seenDraftNumbers = new Map();
+      const cloudDocs = [];
+      rawRows.forEach(d => {
+        const rawDbTotal = parseFloat(d.total) || 0;
+        const mapped = this._mapCloudDocumentRow(d);
+        mapped.companyId = cid;
+        if (mapped.__rawItemsCreatedAt) delete mapped.__rawItemsCreatedAt;
+        if (!(rawDbTotal > 0) && mapped.total > 0) {
+          docsToRepairInCloud.push(mapped);
+        }
+        const isDraft = mapped.status === 'draft' || mapped.status === 'brouillon';
+        if (isDraft && mapped.number) {
+          const key = `${mapped.type || 'invoice'}_${String(mapped.number).trim().toUpperCase()}`;
+          if (seenDraftNumbers.has(key)) {
+            duplicateDraftIdsToPurge.push(mapped.id);
+            return;
+          }
+          seenDraftNumbers.set(key, mapped.id);
+        }
+        cloudDocs.push(mapped);
+      });
+
+      const cloudDocIds = new Set(cloudDocs.map(d => d.id));
+      const pendingLocalDocs = getCompanyList(cid, 'documents')
+        .filter(d => d && d.id && !cloudDocIds.has(d.id));
+      pendingLocalDocs.forEach(d => this._repairDocumentTotals(d));
+      setCompanyList(cid, 'documents', [...cloudDocs, ...pendingLocalDocs]);
+
+      if (pendingLocalDocs.length > 0 && window.KivoDb && typeof window.KivoDb.saveDocument === 'function') {
+        pendingLocalDocs.forEach(d => {
+          window.KivoDb.saveDocument(Object.assign({}, d, { companyId: cid }))
+            .catch(e => console.warn('[KivoApp] Background sync doc error:', e));
+        });
+      }
     });
 
     if (duplicateDraftIdsToPurge.length > 0 && window.KivoDb && typeof window.KivoDb.deleteDocument === 'function') {
       duplicateDraftIdsToPurge.forEach(dupId => {
         window.KivoDb.deleteDocument(dupId).catch(err => console.warn('[KivoApp] Cleaned duplicate draft:', dupId, err));
-      });
-    }
-
-    const cloudDocIds = new Set(deduplicatedCloudDocs.map(d => d.id));
-    const pendingLocalDocs = (this.state.documents || []).filter(d => d && d.id && !cloudDocIds.has(d.id));
-    pendingLocalDocs.forEach(d => this._repairDocumentTotals(d));
-    this.state.documents = [...deduplicatedCloudDocs, ...pendingLocalDocs];
-
-    // Background push any pending local documents to Supabase
-    if (pendingLocalDocs.length > 0 && window.KivoDb && typeof window.KivoDb.saveDocument === 'function') {
-      pendingLocalDocs.forEach(d => {
-        window.KivoDb.saveDocument(d).catch(e => console.warn('[KivoApp] Background sync doc error:', e));
       });
     }
 
@@ -1912,6 +2824,9 @@ window.KivoApp = {
         try { this.saveState(); } catch (_) {}
       }
     }
+    // Migration automatique de l'état existant vers le multi-entreprises
+    this.ensureCompaniesStructure();
+    try { this.saveState(); } catch (_) {}
     this.applyLanguage(this.state.language || 'fr');
   },
 
@@ -1919,6 +2834,19 @@ window.KivoApp = {
    * Persists state to localStorage (Supabase sync is handled per-entity)
    */
   saveState: function () {
+    // Marque chaque enregistrement de l'entreprise active avec son identifiant
+    // pour que la synchronisation cloud sache à quelle entreprise il appartient.
+    try {
+      if (this.state) {
+        const cid = this.state.activeCompanyId || 'primary';
+        ['documents', 'clients', 'catalog'].forEach(listKey => {
+          const list = this.state[listKey];
+          if (Array.isArray(list)) {
+            list.forEach(it => { if (it && typeof it === 'object') it.companyId = cid; });
+          }
+        });
+      }
+    } catch (_) {}
     const key = this.getUserStorageKey();
     localStorage.setItem(key, JSON.stringify(this.state));
   },
@@ -3712,6 +4640,9 @@ window.KivoApp = {
     if (sidebarUserName) sidebarUserName.textContent = identityName;
     if (sidebarUserEmail) sidebarUserEmail.textContent = identityEmail;
     if (sidebarUserAvatarEl) sidebarUserAvatarEl.textContent = identityInitials;
+
+    // Sélecteur multi-entreprises de la sidebar (masqué pour les membres)
+    if (typeof this.renderCompanySwitcher === 'function') this.renderCompanySwitcher();
   },
 
   removeBusinessLogo: function () {
@@ -4569,7 +5500,7 @@ window.KivoApp = {
     const emitterTitle = [rawEmitterName, rawEmitterEmail].filter(Boolean).join(' — ');
     const safeEmitterTitle = (typeof escapeHtml === 'function') ? escapeHtml(emitterTitle) : emitterTitle;
     const emitterCellHtml = (isOwnerViewer && (safeEmitterName || safeEmitterEmail))
-      ? `<div style="font-weight: 600; font-size: 0.82rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px;">${safeEmitterEmail}</div>` : ''}`
+      ? `<div style="font-weight: 600; font-size: 0.78rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 126px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.69rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 126px;">${safeEmitterEmail}</div>` : ''}`
       : `<span style="font-size: 0.78rem; color: var(--text-muted);">—</span>`;
 
     const isRecentlyUpdated = this._recentlyUpdatedDocId && (this._recentlyUpdatedDocId === doc.id);
@@ -4582,19 +5513,19 @@ window.KivoApp = {
     return `
       <tr class="doc-table-row${recentClass}" onclick="${rowClickAction}">
         <td class="col-doc-num">
-          <strong style="color: var(--text-primary); font-size: 0.88rem; font-weight: 600;">${doc.number || '-'}</strong>
+          <strong style="color: var(--text-primary); font-size: 0.82rem; font-weight: 600;">${doc.number || '-'}</strong>
           <div class="mobile-only-doc-status" style="margin-top: 4px; display: none;">${statusBadgeHtml}</div>
         </td>
         <td class="col-doc-client" title="${safeClientName}">
           <div class="client-name-cell" title="${safeClientName}">${safeClientName}</div>
-          ${safeClientType ? `<span style="font-size: 0.72rem; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeClientName}">${safeClientType}</span>` : ''}
-          ${(isOwnerViewer && (safeEmitterName || safeEmitterEmail)) ? `<span class="mobile-only-emitter" style="display: none; font-size: 0.7rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeEmitterTitle}">Émis par : ${safeEmitterName || safeEmitterEmail}${safeEmitterEmail && safeEmitterName ? ` (${safeEmitterEmail})` : ''}</span>` : ''}
+          ${safeClientType ? `<span style="font-size: 0.69rem; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeClientName}">${safeClientType}</span>` : ''}
+          ${(isOwnerViewer && (safeEmitterName || safeEmitterEmail)) ? `<span class="mobile-only-emitter" style="display: none; font-size: 0.69rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${safeEmitterTitle}">Émis par : ${safeEmitterName || safeEmitterEmail}${safeEmitterEmail && safeEmitterName ? ` (${safeEmitterEmail})` : ''}</span>` : ''}
         </td>
         ${isOwnerViewer ? `<td class="col-doc-emitter" title="${safeEmitterTitle}">${emitterCellHtml}</td>` : ''}
         <td class="col-doc-type">${typeBadgeHtml}</td>
-        <td class="col-doc-issue-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.issueDate || '-'}</td>
-        <td class="col-doc-due-date" style="color: var(--text-secondary); font-size: 0.88rem;">${doc.dueDate || '-'}</td>
-        <td class="col-doc-total"><strong style="color: var(--text-primary); font-size: 0.95rem; white-space: nowrap;">${(doc.total || 0).toLocaleString('fr-FR')} ${currencyStr}</strong></td>
+        <td class="col-doc-issue-date" style="color: var(--text-secondary); font-size: 0.8rem;">${doc.issueDate || '-'}</td>
+        <td class="col-doc-due-date" style="color: var(--text-secondary); font-size: 0.8rem;">${doc.dueDate || '-'}</td>
+        <td class="col-doc-total"><strong style="color: var(--text-primary); font-size: 0.84rem; white-space: nowrap;">${(doc.total || 0).toLocaleString('fr-FR')} ${currencyStr}</strong></td>
         <td class="col-doc-status">${statusBadgeHtml}</td>
         <td class="col-doc-action" onclick="event.stopPropagation();">
           <button class="btn-row-action btn-row-kebab" onclick="KivoApp.toggleDocRowMenu(event, '${doc.id}')" title="Actions pour le document ${doc.number || ''}" aria-label="Actions">
@@ -6332,6 +7263,8 @@ window.KivoApp = {
       this._confirmedBuilderPages = Math.max(this._confirmedBuilderPages || 1, num);
     }
     this._renderBuilderPaginatedPreview();
+    const previewCol = document.querySelector('.builder-preview-column');
+    if (previewCol) previewCol.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
   respondPageOverflow: function (goToNextPage) {
@@ -6342,6 +7275,8 @@ window.KivoApp = {
     if (goToNextPage) {
       this._builderPreviewPage = targetPage;
       this._renderBuilderPaginatedPreview();
+      const previewCol = document.querySelector('.builder-preview-column');
+      if (previewCol) previewCol.scrollTo({ top: 0, behavior: 'smooth' });
       this.showToast(`Page ${targetPage} activée dans l'aperçu.`, 'info', 3000);
     } else {
       this._builderPreviewPage = Math.max(1, targetPage - 1);
@@ -6351,16 +7286,25 @@ window.KivoApp = {
 
   _renderBuilderPaginatedPreview: function () {
     const previewContainer = document.getElementById('live-paper-preview-container');
+    const stackWrap = document.getElementById('builder-paper-stack');
     const pages = this._lastBuilderPages || [];
     if (!previewContainer || pages.length === 0) return;
+
+    const isAllMode = pages.length > 1 && this._builderPreviewPage === 'all';
+    const bgCol = this._lastPreviewBgColor || '#FFFFFF';
+    previewContainer.classList.toggle('is-multipage-all', isAllMode);
+    if (stackWrap) stackWrap.classList.toggle('is-multipage-all', isAllMode);
+    previewContainer.style.padding = '0';
+    previewContainer.style.overflow = isAllMode ? 'visible' : 'hidden';
+    previewContainer.style.background = isAllMode ? 'transparent' : bgCol;
 
     this._renderBuilderPageControls(pages.length);
 
     if (pages.length === 1) {
       previewContainer.innerHTML = pages[0].html;
-    } else if (this._builderPreviewPage === 'all') {
+    } else if (isAllMode) {
       previewContainer.innerHTML = `<div class="kivo-paginated-pages-stack">${pages.map(pg => `
-        <div class="kivo-paginated-page">
+        <div class="kivo-paginated-page" style="background:${bgCol};">
           <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
           ${pg.html}
         </div>`).join('')}</div>`;
@@ -6368,7 +7312,7 @@ window.KivoApp = {
       const idx = Math.max(0, Math.min(pages.length - 1, (parseInt(this._builderPreviewPage, 10) || 1) - 1));
       const pg = pages[idx];
       previewContainer.innerHTML = `
-        <div class="kivo-paginated-page" style="box-shadow:none;">
+        <div class="kivo-paginated-page" style="box-shadow:none;background:${bgCol};">
           <span class="kivo-page-chip no-print">Page ${pg.pageNum} / ${pg.totalPages}</span>
           ${pg.html}
         </div>`;
@@ -6390,7 +7334,7 @@ window.KivoApp = {
       ? (pagesCount * 1123 + Math.max(0, pagesCount - 1) * 22)
       : 1123;
 
-    const targetW = Math.max(240, availW - 8);
+    const targetW = Math.max(240, availW - 28);
     const scale = targetW >= 794 ? 1 : Math.max(0.3, targetW / 794);
 
     const scaledW = Math.round(794 * scale);
@@ -6446,6 +7390,7 @@ window.KivoApp = {
       const renderedHtml = window.KivoTemplates.render(templateId, data);
       if (renderedHtml) {
         const bgCol = data.bgColor || ((templateId === 'premium') ? '#181A20' : '#FFFFFF');
+        this._lastPreviewBgColor = bgCol;
         const pages = this._paginateRenderedHtml(renderedHtml, templateId, bgCol, data);
         this._lastBuilderPages = pages;
 
@@ -6474,9 +7419,6 @@ window.KivoApp = {
 
         const previewContainer = document.getElementById('live-paper-preview-container');
         if (previewContainer) {
-          previewContainer.style.padding = '0';
-          previewContainer.style.overflow = 'hidden';
-          previewContainer.style.background = pages.length > 1 && this._builderPreviewPage === 'all' ? 'transparent' : bgCol;
           this._renderBuilderPaginatedPreview();
         }
         const pubArea = document.getElementById('public-doc-printable-area');
@@ -11126,21 +12068,122 @@ window.KivoApp = {
   },
 
   /**
+   * Charge ExcelJS 4.4.0 à la demande et exécute le callback
+   */
+  _ensureExcelJs: function (onReady) {
+    if (window.ExcelJS) {
+      onReady();
+      return;
+    }
+    this.showToast('Chargement du module Excel...', 'info');
+    if (this._loadingExcelJs) {
+      this._excelJsCallbacks = this._excelJsCallbacks || [];
+      this._excelJsCallbacks.push(onReady);
+      return;
+    }
+    this._loadingExcelJs = true;
+    this._excelJsCallbacks = [onReady];
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    script.onload = () => {
+      this._loadingExcelJs = false;
+      const cbs = this._excelJsCallbacks || [];
+      this._excelJsCallbacks = [];
+      cbs.forEach(fn => { try { fn(); } catch (e) { console.error('[KivoApp] ExcelJS callback error:', e); } });
+    };
+    script.onerror = () => {
+      this._loadingExcelJs = false;
+      this._excelJsCallbacks = [];
+      this.showToast("Impossible de charger le module d'export Excel. Vérifiez votre connexion.", 'error');
+    };
+    document.head.appendChild(script);
+  },
+
+  /**
+   * Parse une date ISO/YYYY-MM-DD en minuit UTC exact pour éviter le décalage d'un jour sous Excel
+   */
+  _parseExcelDateUtc: function (s) {
+    if (!s) return null;
+    const isoMatch = String(s).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      const y = parseInt(isoMatch[1], 10);
+      const m = parseInt(isoMatch[2], 10);
+      const d = parseInt(isoMatch[3], 10);
+      if (y > 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return new Date(Date.UTC(y, m - 1, d));
+      }
+      return null;
+    }
+    const parsed = new Date(s);
+    if (isNaN(parsed.getTime())) return null;
+    return new Date(Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()));
+  },
+
+  _translateDocStatusLabel: function (status, docType) {
+    const s = String(status || 'draft').toLowerCase().trim();
+    const map = {
+      draft: 'Brouillon',
+      brouillon: 'Brouillon',
+      sent: docType === 'quote' ? 'Envoyé' : 'Envoyée',
+      'envoyée': 'Envoyée',
+      'envoyé': 'Envoyé',
+      viewed: docType === 'quote' ? 'Consulté' : 'Consultée',
+      'consultée': 'Consultée',
+      paid: 'Payée',
+      'payée': 'Payée',
+      payee: 'Payée',
+      overdue: 'En retard',
+      'en retard': 'En retard',
+      accepted: 'Accepté',
+      'accepté': 'Accepté',
+      'acceptée': 'Acceptée',
+      cancelled: 'Annulé',
+      'annulé': 'Annulé',
+      'annulée': 'Annulée',
+      rejected: 'Refusé',
+      refunded: 'Remboursée',
+      'remboursée': 'Remboursée',
+      prospect: 'Prospect'
+    };
+    return map[s] || (status ? String(status) : 'Brouillon');
+  },
+
+  _unwrapDocItems: function (rawItems) {
+    if (Array.isArray(rawItems)) return rawItems;
+    if (rawItems && typeof rawItems === 'object' && Array.isArray(rawItems.lines)) return rawItems.lines;
+    if (typeof rawItems === 'string') {
+      try {
+        const parsed = JSON.parse(rawItems);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && Array.isArray(parsed.lines)) return parsed.lines;
+      } catch (_) {}
+    }
+    return [];
+  },
+
+  /**
    * Extrait les données actuelles de la facture/devis ouvert dans le constructeur
    */
   getCurrentBuilderDocumentData: function () {
-    const num = (document.getElementById('builder-doc-number')?.value || 'FAC-XXXX').trim();
-    const type = document.getElementById('builder-doc-type')?.value || 'invoice';
+    const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+    const baseBiz = this.state.business || {};
+    const num = getVal('builder-doc-number') || 'FAC-XXXX';
+    const type = getVal('builder-doc-type') || 'invoice';
     const typeLabel = type === 'quote' ? 'Devis' : 'Facture';
-    const currency = document.getElementById('builder-doc-currency')?.value || (this.state.business?.currency || 'FCFA');
-    const clientId = document.getElementById('builder-doc-client-select')?.value || '';
-    const customClientName = (document.getElementById('builder-client-name')?.value || '').trim();
-    const clientObj = (this.state.clients || []).find(c => String(c.id) === String(clientId));
-    const clientName = customClientName || (clientObj && clientObj.name) || 'Client Destinataire';
-    const issueDate = document.getElementById('builder-issue-date')?.value || new Date().toISOString().split('T')[0];
-    const dueDate = document.getElementById('builder-due-date')?.value || '';
-    const status = document.getElementById('builder-doc-status')?.value || 'draft';
-    const issuerName = (document.getElementById('builder-biz-name')?.value || '').trim() || this.getBusinessName();
+    const currency = getVal('builder-doc-currency') || baseBiz.currency || 'FCFA';
+    const clientId = getVal('builder-doc-client-select');
+    const customClientName = getVal('builder-client-name');
+    const clientObj = (this.state.clients || []).find(c => String(c.id) === String(clientId)) || {};
+    const clientName = customClientName || clientObj.name || clientObj.company || 'Client Destinataire';
+    const issueDate = getVal('builder-issue-date') || new Date().toISOString().split('T')[0];
+    const dueDate = getVal('builder-due-date');
+    const status = getVal('builder-doc-status') || 'draft';
+
+    const issuerName = getVal('builder-biz-name') || this.getBusinessName();
+    const issuerAddress = getVal('builder-biz-address') || baseBiz.address || '';
+    const issuerPhone = getVal('builder-biz-phone') || baseBiz.phone || '';
+    const issuerEmail = getVal('builder-biz-email') || baseBiz.email || '';
+    const issuerLegal = getVal('builder-biz-legal') || baseBiz.legal || '';
 
     const items = [];
     let subtotal = 0;
@@ -11149,9 +12192,10 @@ window.KivoApp = {
     const showVat = document.getElementById('builder-toggle-vat') ? document.getElementById('builder-toggle-vat').checked : true;
     const showDiscount = document.getElementById('builder-toggle-discount') ? document.getElementById('builder-toggle-discount').checked : false;
     const discountVal = parseFloat(document.getElementById('builder-discount-value')?.value) || 0;
-    const discountType = document.getElementById('builder-discount-type')?.value || 'percent';
+    const discountType = getVal('builder-discount-type') || 'percent';
     const showDeposit = document.getElementById('builder-toggle-deposit') ? document.getElementById('builder-toggle-deposit').checked : false;
     const depositAmount = showDeposit ? (parseFloat(document.getElementById('builder-deposit-amount')?.value) || 0) : 0;
+    const showPaymentMethods = document.getElementById('builder-toggle-payment-methods') ? document.getElementById('builder-toggle-payment-methods').checked : true;
 
     document.querySelectorAll('#builder-items-tbody .builder-item-card, #builder-items-tbody tr').forEach((tr, index) => {
       const name = (tr.querySelector('.item-name')?.value || '').trim();
@@ -11172,8 +12216,9 @@ window.KivoApp = {
         items.push({
           num: index + 1,
           name: name || 'Article',
+          description: name || 'Article',
           quantity: qty,
-          unit: unit || '-',
+          unit: unit || '',
           price: price,
           discount: rowDiscount,
           taxRate: taxRate,
@@ -11201,9 +12246,31 @@ window.KivoApp = {
 
     return {
       num,
+      docNum: num,
       type,
+      docType: type,
       typeLabel,
       currency,
+      biz: {
+        name: issuerName,
+        owner: baseBiz.owner || '',
+        address: issuerAddress,
+        phone: issuerPhone,
+        email: issuerEmail,
+        legal: issuerLegal,
+        rccm: baseBiz.rccm || '',
+        niu: baseBiz.niu || '',
+        taxId: baseBiz.taxId || '',
+        currency
+      },
+      client: {
+        name: clientName,
+        company: clientObj.company || '',
+        address: getVal('builder-client-address') || clientObj.address || '',
+        phone: getVal('builder-client-phone') || clientObj.phone || '',
+        email: getVal('builder-client-email') || clientObj.email || '',
+        taxId: getVal('builder-client-taxid') || clientObj.taxId || ''
+      },
       clientName,
       issueDate,
       dueDate,
@@ -11211,11 +12278,25 @@ window.KivoApp = {
       issuerName,
       items,
       subtotal,
+      discount: globalDiscount,
       globalDiscount,
+      taxAmount: showVat ? totalTax : 0,
       totalTax: showVat ? totalTax : 0,
       grandTotal,
+      deposit: showDeposit ? depositAmount : 0,
       depositAmount: showDeposit ? depositAmount : 0,
-      balanceDue
+      balanceDue,
+      terms: getVal('builder-terms'),
+      notes: getVal('builder-notes'),
+      paymentMethod: getVal('builder-payment-method'),
+      paymentDetails: getVal('builder-payment-details'),
+      showPaymentMethods,
+      selectedPaymentMethods: typeof this.getSelectedPaymentMethodsFromBuilder === 'function'
+        ? this.getSelectedPaymentMethodsFromBuilder()
+        : [],
+      paymentConfig: typeof this.getPaymentConfig === 'function'
+        ? this.getPaymentConfig()
+        : (baseBiz.paymentConfig || null)
     };
   },
 
@@ -11338,16 +12419,7 @@ window.KivoApp = {
         wb.creator = 'KIVO MATIQUE';
         wb.created = new Date();
 
-        function parseExcelDate(s) {
-          if (!s) return null;
-          const p = String(s).split('-');
-          if (p.length === 3) {
-            const d = new Date(+p[0], +p[1] - 1, +p[2]);
-            return isNaN(d) ? null : d;
-          }
-          const d = new Date(s);
-          return isNaN(d) ? null : d;
-        }
+        const parseExcelDate = (s) => self._parseExcelDateUtc(s);
 
         const currency = (view.totals && view.totals.currency) || 'FCFA';
         const isInt = ['FCFA', 'XOF', 'XAF'].includes(currency);
@@ -11479,28 +12551,35 @@ window.KivoApp = {
         }
 
         // ══════════════════════════════════════════════════════════════
-        // FEUILLE 2 : "Articles" (A6)
+        // FEUILLE 2 : "Articles" (ordre & colonnes complets alignés sur la facture)
         // ══════════════════════════════════════════════════════════════
         const wsArticles = wb.addWorksheet('Articles', {
           views: [{ state: 'frozen', xSplit: 0, ySplit: 1, showGridLines: true }]
         });
         wsArticles.columns = [
+          { key: 'num',      width: 7  },
           { key: 'desc',     width: 40 },
-          { key: 'qty',      width: 14 },
-          { key: 'price',    width: 20 },
-          { key: 'taxRate',  width: 14 },
-          { key: 'totalHT',  width: 22 }
+          { key: 'qty',      width: 12 },
+          { key: 'unit',     width: 13 },
+          { key: 'price',    width: 19 },
+          { key: 'discount', width: 13 },
+          { key: 'taxRate',  width: 11 },
+          { key: 'totalHT',  width: 21 },
+          { key: 'totalTTC', width: 21 }
         ];
 
-        // En-tête feuille Articles
         const artHdr = wsArticles.getRow(1);
-        artHdr.height = 24;
+        artHdr.height = 25;
         [
-          { col: 1, txt: 'Description',      align: 'left'   },
-          { col: 2, txt: 'Quantité',         align: 'center' },
-          { col: 3, txt: 'Prix unitaire',    align: 'right'  },
-          { col: 4, txt: 'TVA %',            align: 'center' },
-          { col: 5, txt: 'Total ligne',      align: 'right'  }
+          { col: 1, txt: 'N°',             align: 'center' },
+          { col: 2, txt: 'Description',    align: 'left'   },
+          { col: 3, txt: 'Quantité',       align: 'center' },
+          { col: 4, txt: 'Unité',          align: 'center' },
+          { col: 5, txt: 'Prix unitaire',  align: 'right'  },
+          { col: 6, txt: 'Remise (%)',     align: 'center' },
+          { col: 7, txt: 'TVA (%)',        align: 'center' },
+          { col: 8, txt: 'Total HT',       align: 'right'  },
+          { col: 9, txt: 'Total TTC',      align: 'right'  }
         ].forEach(h => {
           const c = artHdr.getCell(h.col);
           c.value = h.txt;
@@ -11511,79 +12590,80 @@ window.KivoApp = {
         });
 
         let aRowIdx = 2;
-        let sumHT = 0;
-        (view.items || []).forEach(it => {
+        (view.items || []).forEach((it, idx) => {
           const r = wsArticles.getRow(aRowIdx);
-          r.height = 22;
+          const descStr = String(it.description || it.name || 'Article');
+          const lineCount = Math.max(1, descStr.split('\n').length, Math.ceil(descStr.length / 38));
+          r.height = Math.max(22, Math.min(90, lineCount * 15 + 6));
+          const zebraFill = (idx % 2 === 1) ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } } : null;
 
-          const c1 = r.getCell(1);
-          c1.value = it.description || it.name || 'Article';
-          c1.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1E293B' } };
-          c1.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true, indent: 1 };
-          c1.border = borderThin;
+          const rowQty = Number(it.quantity) || 1;
+          const rowPrice = Number(it.price) || 0;
+          const rowDiscPct = Number(it.discount) || 0;
+          const rowTaxPct = Number(it.taxRate) || 0;
+          const rowHT = Number(it.totalHT != null ? it.totalHT : (rowQty * rowPrice * (1 - rowDiscPct / 100))) || 0;
+          const rowTTC = Number(it.totalTTC != null ? it.totalTTC : (rowHT * (1 + rowTaxPct / 100))) || 0;
 
-          const c2 = r.getCell(2);
-          c2.value = Number(it.quantity) || 1;
-          c2.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1E293B' } };
-          c2.alignment = { horizontal: 'center', vertical: 'middle' };
-          c2.numFmt = '#,##0.##';
-          c2.border = borderThin;
-
-          const c3 = r.getCell(3);
-          c3.value = Number(it.price) || 0;
-          c3.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1E293B' } };
-          c3.alignment = { horizontal: 'right', vertical: 'middle' };
-          c3.numFmt = numFmt;
-          c3.border = borderThin;
-
-          const c4 = r.getCell(4);
-          c4.value = (Number(it.taxRate) || 0) / 100;
-          c4.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1E293B' } };
-          c4.alignment = { horizontal: 'center', vertical: 'middle' };
-          c4.numFmt = '0 %';
-          c4.border = borderThin;
-
-          const lineTotal = Number(it.totalHT) || (Number(it.quantity || 1) * Number(it.price || 0));
-          sumHT += lineTotal;
-          const c5 = r.getCell(5);
-          c5.value = lineTotal;
-          c5.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF1E293B' } };
-          c5.alignment = { horizontal: 'right', vertical: 'middle' };
-          c5.numFmt = numFmt;
-          c5.border = borderThin;
-
+          const cells = [
+            { col: 1, val: it.num || (idx + 1), align: 'center', fmt: '0' },
+            { col: 2, val: descStr, align: 'left', wrap: true },
+            { col: 3, val: rowQty, align: 'center', fmt: '#,##0.##' },
+            { col: 4, val: it.unit || '-', align: 'center' },
+            { col: 5, val: rowPrice, align: 'right', fmt: numFmt },
+            { col: 6, val: rowDiscPct / 100, align: 'center', fmt: '0.## %' },
+            { col: 7, val: rowTaxPct / 100, align: 'center', fmt: '0.## %' },
+            { col: 8, val: rowHT, align: 'right', fmt: numFmt },
+            { col: 9, val: rowTTC, align: 'right', fmt: numFmt, bold: true }
+          ];
+          cells.forEach(spec => {
+            const c = r.getCell(spec.col);
+            c.value = spec.val;
+            c.font = { name: 'Calibri', size: 9.5, bold: !!spec.bold, color: { argb: 'FF1E293B' } };
+            c.alignment = { horizontal: spec.align, vertical: 'middle', wrapText: !!spec.wrap, indent: spec.align === 'left' ? 1 : 0 };
+            if (spec.fmt) c.numFmt = spec.fmt;
+            if (zebraFill) c.fill = zebraFill;
+            c.border = borderThin;
+          });
           aRowIdx++;
         });
 
-        // Ligne de total en bas de feuille Articles
-        const totRow = wsArticles.getRow(aRowIdx);
-        totRow.height = 24;
-        const totLabel = totRow.getCell(1);
-        totLabel.value = 'Total HT';
-        totLabel.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-        totLabel.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
-        totLabel.border = {
-          top: { style: 'thin', color: { argb: 'FF0F172A' } },
-          bottom: { style: 'double', color: { argb: 'FF0F172A' } }
+        const addArticlesSummaryRow = (label, amountVal, options = {}) => {
+          const sRow = wsArticles.getRow(aRowIdx);
+          sRow.height = 23;
+          for (let ci = 1; ci <= 9; ci++) {
+            const cell = sRow.getCell(ci);
+            cell.border = options.topBorder ? { top: { style: 'thin', color: { argb: 'FF0F172A' } }, bottom: borderThin.bottom } : borderThin;
+            if (options.highlightFill) cell.fill = options.highlightFill;
+          }
+          const lblCell = sRow.getCell(8);
+          lblCell.value = label;
+          lblCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: options.color || 'FF0F172A' } };
+          lblCell.alignment = { horizontal: 'right', vertical: 'middle' };
+
+          const valCell = sRow.getCell(9);
+          valCell.value = Number(amountVal) || 0;
+          valCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: options.valColor || 'FF0F172A' } };
+          valCell.alignment = { horizontal: 'right', vertical: 'middle' };
+          valCell.numFmt = numFmt;
+          aRowIdx++;
         };
 
-        for (let ci = 2; ci <= 4; ci++) {
-          const emptyCell = totRow.getCell(ci);
-          emptyCell.border = {
-            top: { style: 'thin', color: { argb: 'FF0F172A' } },
-            bottom: { style: 'double', color: { argb: 'FF0F172A' } }
-          };
+        aRowIdx++;
+        addArticlesSummaryRow('Sous-total HT', view.totals ? view.totals.subtotal : 0, { topBorder: true });
+        if (view.totals && view.totals.discount > 0) {
+          addArticlesSummaryRow('Remise globale', -Number(view.totals.discount), { color: 'FFDC2626', valColor: 'FFDC2626' });
         }
-
-        const totVal = totRow.getCell(5);
-        totVal.value = sumHT;
-        totVal.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: primaryArgb } };
-        totVal.alignment = { horizontal: 'right', vertical: 'middle' };
-        totVal.numFmt = numFmt;
-        totVal.border = {
-          top: { style: 'thin', color: { argb: 'FF0F172A' } },
-          bottom: { style: 'double', color: { argb: 'FF0F172A' } }
-        };
+        if (view.totals && view.totals.taxAmount > 0) {
+          addArticlesSummaryRow('TVA', view.totals.taxAmount);
+        }
+        addArticlesSummaryRow('Total TTC', view.totals ? view.totals.grandTotal : 0, {
+          valColor: primaryArgb,
+          highlightFill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } }
+        });
+        if (view.totals && view.totals.deposit > 0) {
+          addArticlesSummaryRow('Acompte versé', view.totals.deposit);
+          addArticlesSummaryRow('Solde net à payer', view.totals.balanceDue, { valColor: primaryArgb });
+        }
 
         // ── Génération du fichier Excel ─────────────────────────────────
         const buffer = await wb.xlsx.writeBuffer();
@@ -11606,18 +12686,7 @@ window.KivoApp = {
       }
     };
 
-    if (window.ExcelJS) {
-      runExport();
-    } else {
-      self.showToast('Chargement du module Excel...', 'info');
-      const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-      script.onload = function() { runExport(); };
-      script.onerror = function() {
-        self.showToast("Impossible de charger le module d'export Excel.", 'error');
-      };
-      document.head.appendChild(script);
-    }
+    this._ensureExcelJs(runExport);
   },
 
   /**
@@ -11632,12 +12701,14 @@ window.KivoApp = {
       return;
     }
 
-    const currency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
+    const defaultCurrency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
+    const isOwner = !this.isTeamMember();
     const headers = [
       'Numéro',
       'Type',
       'Client',
-      'Date d\'émission',
+      ...(isOwner ? ['Émis par'] : []),
+      "Date d'émission",
       'Échéance',
       'Statut',
       'Devise',
@@ -11655,24 +12726,29 @@ window.KivoApp = {
     };
 
     const rows = docs.map(d => {
+      this._repairDocumentTotals(d);
       const typeLabel = d.type === 'invoice' ? 'Facture' : (d.type === 'quote' ? 'Devis' : d.type || '-');
       const s = (d.status || '').toLowerCase().trim();
       const isPaid = s === 'paid' || s === 'payée' || s === 'payee';
-      const paid = Number(d.amountPaid != null ? d.amountPaid : (isPaid ? d.total : 0)) || 0;
       const total = Number(d.total) || 0;
+      const paid = Number(d.amountPaid != null ? d.amountPaid : (isPaid ? total : 0)) || 0;
       const balance = Math.max(0, total - paid);
+      const docCurrency = d.currency || defaultCurrency;
+      const statusLabel = this._translateDocStatusLabel(d.status, d.type);
+      const emitterLabel = [d.createdByName, d.createdByEmail].filter(Boolean).join(' - ') || '-';
 
       return [
         escapeCsv(d.number || '-'),
         escapeCsv(typeLabel),
         escapeCsv(d.clientName || '-'),
-        escapeCsv(this.fmtDate(d.createdAt || d.issueDate || d.date)),
+        ...(isOwner ? [escapeCsv(emitterLabel)] : []),
+        escapeCsv(this.fmtDate(d.issueDate || d.date || d.createdAt)),
         escapeCsv(this.fmtDate(d.dueDate)),
-        escapeCsv(d.status || '-'),
-        escapeCsv(currency),
+        escapeCsv(statusLabel),
+        escapeCsv(docCurrency),
         escapeCsv((Number(d.subtotal) || 0).toFixed(2)),
         escapeCsv((Number(d.discount) || 0).toFixed(2)),
-        escapeCsv((Number(d.taxAmount) || 0).toFixed(2)),
+        escapeCsv((Number(d.taxAmount != null ? d.taxAmount : d.tax) || 0).toFixed(2)),
         escapeCsv(total.toFixed(2)),
         escapeCsv(paid.toFixed(2)),
         escapeCsv(balance.toFixed(2))
@@ -11694,9 +12770,8 @@ window.KivoApp = {
   },
 
   /**
-   * Export Excel (.xlsx) des documents filtrés avec 2 feuilles : "Documents" et "Lignes".
+   * Export Excel (.xlsx) stylé des documents filtrés avec 2 feuilles : "Documents" et "Lignes d'articles".
    * Réservé aux forfaits Pro et Business.
-   * Charge SheetJS (xlsx 0.18.5) dynamiquement au clic uniquement.
    */
   exportDocsExcel: function () {
     if (!this.canUse('exportExcel')) {
@@ -11710,89 +12785,242 @@ window.KivoApp = {
       return;
     }
 
-    const runExport = () => {
+    const self = this;
+    const runExport = async () => {
       try {
-        const currency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
+        const ExcelJS = window.ExcelJS;
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'KIVO MATIQUE';
+        wb.created = new Date();
 
-        // Feuille 1 : Documents
-        const docsData = docs.map(d => {
+        const defaultCurrency = (self.state && self.state.business && self.state.business.currency) || 'FCFA';
+        const isIntDef = ['FCFA', 'XOF', 'XAF'].includes(defaultCurrency);
+        const defNumFmt = isIntDef ? `#,##0 "${defaultCurrency}"` : `#,##0.00 "${defaultCurrency}"`;
+        const isOwner = !self.isTeamMember();
+        const primaryArgb = 'FF4F46E5';
+        const borderThin = {
+          top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+          right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+        };
+
+        const wsDocs = wb.addWorksheet('Documents', {
+          views: [{ state: 'frozen', xSplit: 0, ySplit: 1, showGridLines: true }]
+        });
+        const docCols = [
+          { header: 'N° Document',     key: 'num',       width: 18, align: 'left'   },
+          { header: 'Type',            key: 'type',      width: 12, align: 'center' },
+          { header: 'Client',          key: 'client',    width: 28, align: 'left'   },
+          ...(isOwner ? [{ header: 'Émis par', key: 'emitter', width: 26, align: 'left' }] : []),
+          { header: "Date d'émission", key: 'issueDate', width: 16, align: 'center' },
+          { header: 'Échéance',        key: 'dueDate',   width: 16, align: 'center' },
+          { header: 'Statut',          key: 'status',    width: 16, align: 'center' },
+          { header: 'Devise',          key: 'currency',  width: 10, align: 'center' },
+          { header: 'Sous-total HT',   key: 'subtotal',  width: 18, align: 'right'  },
+          { header: 'Remise',          key: 'discount',  width: 16, align: 'right'  },
+          { header: 'TVA',             key: 'tax',       width: 16, align: 'right'  },
+          { header: 'Total TTC',       key: 'total',     width: 20, align: 'right'  },
+          { header: 'Montant payé',    key: 'paid',      width: 18, align: 'right'  },
+          { header: 'Solde dû',        key: 'balance',   width: 18, align: 'right'  }
+        ];
+        wsDocs.columns = docCols.map(c => ({ key: c.key, width: c.width }));
+
+        const hdr1 = wsDocs.getRow(1);
+        hdr1.height = 25;
+        docCols.forEach((c, idx) => {
+          const cell = hdr1.getCell(idx + 1);
+          cell.value = c.header;
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: primaryArgb } };
+          cell.alignment = { horizontal: c.align, vertical: 'middle', indent: c.align === 'left' ? 1 : 0 };
+          cell.border = borderThin;
+        });
+
+        let sumSub = 0, sumDisc = 0, sumTax = 0, sumTot = 0, sumPaid = 0, sumBal = 0;
+        const itemRows = [];
+
+        docs.forEach((d, rIdx) => {
+          self._repairDocumentTotals(d);
           const typeLabel = d.type === 'invoice' ? 'Facture' : (d.type === 'quote' ? 'Devis' : d.type || '-');
           const s = (d.status || '').toLowerCase().trim();
           const isPaid = s === 'paid' || s === 'payée' || s === 'payee';
-          const paid = Number(d.amountPaid != null ? d.amountPaid : (isPaid ? d.total : 0)) || 0;
+          const docCurrency = d.currency || defaultCurrency;
+          const isInt = ['FCFA', 'XOF', 'XAF'].includes(docCurrency);
+          const docFmt = isInt ? `#,##0 "${docCurrency}"` : `#,##0.00 "${docCurrency}"`;
+          const sub = Number(d.subtotal) || 0;
+          const disc = Number(d.discount) || 0;
+          const tax = Number(d.taxAmount != null ? d.taxAmount : d.tax) || 0;
           const total = Number(d.total) || 0;
+          const paid = Number(d.amountPaid != null ? d.amountPaid : (isPaid ? total : 0)) || 0;
           const balance = Math.max(0, total - paid);
 
-          return {
-            'Numéro': d.number || '-',
-            'Type': typeLabel,
-            'Client': d.clientName || '-',
-            'Date d\'émission': this.fmtDate(d.createdAt || d.issueDate || d.date),
-            'Échéance': this.fmtDate(d.dueDate),
-            'Statut': d.status || '-',
-            'Devise': currency,
-            'Sous-total HT': Number(d.subtotal) || 0,
-            'Remise': Number(d.discount) || 0,
-            'TVA': Number(d.taxAmount) || 0,
-            'Total TTC': total,
-            'Montant payé': paid,
-            'Solde dû': balance
-          };
-        });
+          sumSub += sub; sumDisc += disc; sumTax += tax; sumTot += total; sumPaid += paid; sumBal += balance;
 
-        // Feuille 2 : Lignes d'articles
-        const itemsData = [];
-        docs.forEach(d => {
-          const typeLabel = d.type === 'invoice' ? 'Facture' : (d.type === 'quote' ? 'Devis' : d.type || '-');
-          const items = Array.isArray(d.items) ? d.items : [];
-          items.forEach(it => {
-            const qty = Number(it.quantity) || 0;
-            const price = Number(it.unitPrice || it.price) || 0;
-            const tax = Number(it.taxRate != null ? it.taxRate : (d.taxRate != null ? d.taxRate : 0)) || 0;
-            const totalLine = Number(it.total != null ? it.total : (qty * price)) || 0;
-            itemsData.push({
-              'Numéro Document': d.number || '-',
-              'Type': typeLabel,
-              'Client': d.clientName || '-',
-              'Description': it.description || it.name || '-',
-              'Quantité': qty,
-              'Prix unitaire': price,
-              'TVA (%)': tax,
-              'Total ligne HT': totalLine
+          const issueUtc = self._parseExcelDateUtc(d.issueDate || d.date || d.createdAt);
+          const dueUtc = self._parseExcelDateUtc(d.dueDate);
+          const emitterStr = [d.createdByName, d.createdByEmail].filter(Boolean).join(' — ') || '-';
+
+          const rowVals = {
+            num: d.number || '-',
+            type: typeLabel,
+            client: d.clientName || '-',
+            ...(isOwner ? { emitter: emitterStr } : {}),
+            issueDate: issueUtc || self.fmtDate(d.issueDate || d.date || d.createdAt) || '-',
+            dueDate: dueUtc || (d.dueDate ? self.fmtDate(d.dueDate) : '-'),
+            status: self._translateDocStatusLabel(d.status, d.type),
+            currency: docCurrency,
+            subtotal: sub,
+            discount: disc,
+            tax: tax,
+            total: total,
+            paid: paid,
+            balance: balance
+          };
+
+          const row = wsDocs.getRow(rIdx + 2);
+          row.height = 22;
+          const zebra = (rIdx % 2 === 1) ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } } : null;
+
+          docCols.forEach((colDef, cIdx) => {
+            const cell = row.getCell(cIdx + 1);
+            const v = rowVals[colDef.key];
+            cell.value = v;
+            cell.font = { name: 'Calibri', size: 9.5, bold: (colDef.key === 'num' || colDef.key === 'total'), color: { argb: 'FF1E293B' } };
+            cell.alignment = { horizontal: colDef.align, vertical: 'middle', indent: colDef.align === 'left' ? 1 : 0 };
+            cell.border = borderThin;
+            if (zebra) cell.fill = zebra;
+            if ((colDef.key === 'issueDate' || colDef.key === 'dueDate') && v instanceof Date) {
+              cell.numFmt = 'dd/mm/yyyy';
+            } else if (['subtotal', 'discount', 'tax', 'total', 'paid', 'balance'].includes(colDef.key)) {
+              cell.numFmt = docFmt;
+            }
+          });
+
+          const docItems = self._unwrapDocItems(d.items);
+          docItems.forEach((it, idx) => {
+            const qty = Number(it.quantity != null ? it.quantity : it.qty) || 0;
+            const price = Number(it.unitPrice != null ? it.unitPrice : it.price) || 0;
+            const rowDisc = Number(it.discount) || 0;
+            const taxPct = Number(it.taxRate != null ? it.taxRate : (it.tax_rate != null ? it.tax_rate : (d.taxRate != null ? d.taxRate : 0))) || 0;
+            let ht = Number(it.totalHT);
+            if (isNaN(ht)) {
+              ht = qty * price * (1 - (rowDisc > 0 && rowDisc <= 100 ? rowDisc / 100 : 0));
+            }
+            const ttc = Number(it.totalTTC != null ? it.totalTTC : (ht * (1 + taxPct / 100))) || 0;
+            itemRows.push({
+              docNum: d.number || '-',
+              type: typeLabel,
+              client: d.clientName || '-',
+              lineNum: it.num || (idx + 1),
+              desc: it.description || it.name || '-',
+              qty: qty,
+              unit: it.unit || '-',
+              price: price,
+              discount: rowDisc,
+              taxRate: taxPct,
+              totalHT: ht,
+              totalTTC: ttc,
+              fmt: docFmt
             });
           });
         });
 
-        const wb = window.XLSX.utils.book_new();
-        const wsDocs = window.XLSX.utils.json_to_sheet(docsData);
-        window.XLSX.utils.book_append_sheet(wb, wsDocs, 'Documents');
+        const totRowIdx = docs.length + 2;
+        const totRow = wsDocs.getRow(totRowIdx);
+        totRow.height = 24;
+        const sumMap = { subtotal: sumSub, discount: sumDisc, tax: sumTax, total: sumTot, paid: sumPaid, balance: sumBal };
+        docCols.forEach((colDef, cIdx) => {
+          const cell = totRow.getCell(cIdx + 1);
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF0F172A' } },
+            bottom: { style: 'double', color: { argb: 'FF0F172A' } }
+          };
+          if (cIdx === 0) {
+            cell.value = `Total (${docs.length})`;
+            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+            cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+          } else if (sumMap[colDef.key] !== undefined) {
+            cell.value = sumMap[colDef.key];
+            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: colDef.key === 'total' ? primaryArgb : 'FF0F172A' } };
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+            cell.numFmt = defNumFmt;
+          }
+        });
 
-        if (itemsData.length > 0) {
-          const wsItems = window.XLSX.utils.json_to_sheet(itemsData);
-          window.XLSX.utils.book_append_sheet(wb, wsItems, 'Lignes');
-        }
+        const wsItems = wb.addWorksheet("Lignes d'articles", {
+          views: [{ state: 'frozen', xSplit: 0, ySplit: 1, showGridLines: true }]
+        });
+        const itemCols = [
+          { header: 'N° Document',   key: 'docNum',   width: 18, align: 'left'   },
+          { header: 'Type',          key: 'type',     width: 11, align: 'center' },
+          { header: 'Client',        key: 'client',   width: 26, align: 'left'   },
+          { header: 'N°',            key: 'lineNum',  width: 6,  align: 'center' },
+          { header: 'Description',   key: 'desc',     width: 36, align: 'left'   },
+          { header: 'Quantité',      key: 'qty',      width: 11, align: 'center' },
+          { header: 'Unité',         key: 'unit',     width: 12, align: 'center' },
+          { header: 'Prix unitaire', key: 'price',    width: 18, align: 'right'  },
+          { header: 'Remise (%)',    key: 'discount', width: 12, align: 'center' },
+          { header: 'TVA (%)',       key: 'taxRate',  width: 11, align: 'center' },
+          { header: 'Total HT',      key: 'totalHT',  width: 19, align: 'right'  },
+          { header: 'Total TTC',     key: 'totalTTC', width: 19, align: 'right'  }
+        ];
+        wsItems.columns = itemCols.map(c => ({ key: c.key, width: c.width }));
 
+        const hdr2 = wsItems.getRow(1);
+        hdr2.height = 25;
+        itemCols.forEach((c, idx) => {
+          const cell = hdr2.getCell(idx + 1);
+          cell.value = c.header;
+          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: primaryArgb } };
+          cell.alignment = { horizontal: c.align, vertical: 'middle', indent: c.align === 'left' ? 1 : 0 };
+          cell.border = borderThin;
+        });
+
+        itemRows.forEach((it, idx) => {
+          const r = wsItems.getRow(idx + 2);
+          const descStr = String(it.desc || '-');
+          const lc = Math.max(1, descStr.split('\n').length, Math.ceil(descStr.length / 34));
+          r.height = Math.max(21, Math.min(85, lc * 14 + 6));
+          const zebra = (idx % 2 === 1) ? { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } } : null;
+
+          itemCols.forEach((colDef, cIdx) => {
+            const cell = r.getCell(cIdx + 1);
+            let v = it[colDef.key];
+            if (colDef.key === 'discount' || colDef.key === 'taxRate') v = (Number(v) || 0) / 100;
+            cell.value = v;
+            cell.font = { name: 'Calibri', size: 9.5, bold: colDef.key === 'totalTTC', color: { argb: 'FF1E293B' } };
+            cell.alignment = { horizontal: colDef.align, vertical: 'middle', wrapText: colDef.key === 'desc', indent: colDef.align === 'left' ? 1 : 0 };
+            cell.border = borderThin;
+            if (zebra) cell.fill = zebra;
+            if (colDef.key === 'lineNum') cell.numFmt = '0';
+            else if (colDef.key === 'qty') cell.numFmt = '#,##0.##';
+            else if (colDef.key === 'discount' || colDef.key === 'taxRate') cell.numFmt = '0.## %';
+            else if (['price', 'totalHT', 'totalTTC'].includes(colDef.key)) cell.numFmt = it.fmt || defNumFmt;
+          });
+        });
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
         const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-        window.XLSX.writeFile(wb, `kivo-documents-${today}.xlsx`);
-        this.showToast('Export Excel généré avec succès.', 'success');
+        a.href = url;
+        a.download = `kivo-documents-${today}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        self.showToast('Export Excel généré avec succès.', 'success');
       } catch (err) {
         console.error('[KivoApp] exportDocsExcel error:', err);
-        this.showToast("Erreur lors de la génération de l'export Excel.", 'error');
+        self.showToast("Erreur lors de la génération de l'export Excel.", 'error');
       }
     };
 
-    if (window.XLSX) {
-      runExport();
-    } else {
-      this.showToast('Chargement du module Excel...', 'info');
-      const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-      script.onload = () => runExport();
-      script.onerror = () => {
-        this.showToast("Impossible de charger le module d'export Excel. Vérifiez votre connexion.", 'error');
-      };
-      document.head.appendChild(script);
-    }
+    this._ensureExcelJs(runExport);
   },
 
   /**
@@ -14586,6 +15814,10 @@ window.KivoApp = {
     // Adapter l'onglet Notifications au forfait actif (jamais demander Business à un compte Business)
     this._updateNotificationsCardForPlan(plan);
 
+    // Multi-entreprises : liste + sélecteur sidebar
+    this.renderCompaniesSettings();
+    this.renderCompanySwitcher();
+
     // Sauvegarder l'état initial des champs pour le dirty state et l'annulation
     this._snapshotSettingsState();
 
@@ -14920,6 +16152,8 @@ window.KivoApp = {
       'securite': { id: 'card-profile-security', slug: 'securite', key: 'security' },
       'plan': { id: 'card-profile-plan', slug: 'forfait', key: 'plan' },
       'forfait': { id: 'card-profile-plan', slug: 'forfait', key: 'plan' },
+      'companies': { id: 'card-profile-companies', slug: 'entreprises', key: 'companies' },
+      'entreprises': { id: 'card-profile-companies', slug: 'entreprises', key: 'companies' },
       'support': { id: 'card-profile-support', slug: 'support', key: 'support' }
     };
 
@@ -14927,7 +16161,7 @@ window.KivoApp = {
 
     // Un membre d'équipe ne gère pas la facturation, les moyens de paiement,
     // l'apparence de l'entreprise ni le forfait : on le renvoie vers son profil.
-    const companyOnlyTabs = ['billing', 'payments', 'appearance', 'plan'];
+    const companyOnlyTabs = ['billing', 'payments', 'appearance', 'plan', 'companies'];
     if (this.isTeamMember() && companyOnlyTabs.includes(target.key)) {
       if (pushHash && window.history && window.history.replaceState) {
         window.history.replaceState(null, '', '#settings/identite');
@@ -14954,6 +16188,8 @@ window.KivoApp = {
         this.renderProfilePlanSection();
       } else if (target.key === 'notifications') {
         this._updateNotificationsCardForPlan(this.getPlan());
+      } else if (target.key === 'companies') {
+        this.renderCompaniesSettings();
       }
     }
 
@@ -15295,26 +16531,11 @@ window.KivoApp = {
       }, 2000);
     }
 
-    // Synchronisation Supabase
+    // Synchronisation Supabase (entreprise active : primaire ou secondaire)
     if (window.KivoDb && this.supabaseConnected) {
-      window.KivoDb.saveSettings({
-        company_name: biz.name,
-        owner: biz.owner,
-        email: biz.email,
-        phone: biz.phone,
-        address: biz.address,
-        website: biz.website || '',
-        fiscal_id: biz.taxId,
+      this.saveSettingsToCloud({
         rccm: biz.rccm || '',
-        niu: biz.niu || '',
-        currency: biz.currency,
-        invoice_prefix: biz.invoicePrefix || 'FAC-2026-',
-        quote_prefix: biz.quotePrefix || 'DEV-2026-',
-        default_vat_rate: biz.defaultVatRate !== undefined ? biz.defaultVatRate : 0,
-        logo_url: biz.logoUrl || '',
-        primary_color: biz.primaryColor || '#4F46E5',
-        secondary_color: biz.secondaryColor || '#64748B',
-        payment_methods: biz.paymentMethods || []
+        niu: biz.niu || ''
       }).then(() => {
         console.log('[KivoApp] Settings saved to Supabase');
       }).catch(err => {

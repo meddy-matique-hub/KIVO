@@ -8,57 +8,57 @@ window.KivoTemplates = {
 
   // ── Template Registry (52 models — 7 Gratuit + 20 Pro + 25 Business) ───
   builtIn: [
-    { id: 'minimalist',   name: 'Minimalist',      desc: 'Clair et concis, design épuré officiel KIVO.' },
-    { id: 'corporate',    name: 'Corporate',       desc: 'Formel, bandeau bleu marine et structure nette.' },
-    { id: 'elegant',      name: 'Elegant',         desc: 'Raffiné, dorure subtile et typographie noble.' },
-    { id: 'modern',       name: 'Modern',          desc: 'Vibrant, dégradé coloré et badges arrondis.' },
-    { id: 'clean',        name: 'Modern Clean',    desc: 'Clair, précis, liseré cyan et lisibilité optimale.' },
-    { id: 'editorial',    name: 'Editorial',       desc: 'Typographie forte, contraste noir et rouge.' },
-    { id: 'premium',      name: 'Premium',         desc: 'Édition exclusive sombre personnalisable à souhait.' },
-    { id: 'strategy',     name: 'Studio Slate',    desc: 'Bandeau ardoise avec titre projet et colonne totaux.' },
-    { id: 'ribbon',       name: 'Crimson Navy',    desc: 'Double ruban rose et marine avec badges structurés.' },
-    { id: 'ledger',       name: 'Prestige Ledger', desc: 'Style mémorandum encadré marine, or et bordures.' },
-    { id: 'prism',        name: 'Midnight Prism',  desc: 'En-tête géométrique prisme marine et accents or.' },
-    { id: 'horizon',      name: 'Teal Horizon',    desc: 'Lignes épurées bleu pétrole et bloc total pastel.' },
-    { id: 'violet',       name: 'Violet Studio',   desc: 'Design agence violet moderne avec pied structuré.' },
-    { id: 'cobalt',       name: 'Cobalt Pill',     desc: 'Lignes en pilules arrondies bleu roi et fond doux.' },
-    { id: 'sage',         name: 'Botanical Sage',  desc: 'Éditorial vert sauge raffiné sur papier crème.' },
-    { id: 'mint',         name: 'Mint Curve',      desc: 'Moderne vert menthe avec pilules et arches épurées.' },
-    { id: 'amber',        name: 'Amber Pixel',     desc: 'En-tête bicolore rouge et ambre à grille géométrique.' },
-    { id: 'terracotta',   name: 'Terracotta Cut',  desc: 'Rubans terre cuite à découpe diagonale haute et basse.' },
-    { id: 'olive',        name: 'Olive Ledger',    desc: 'En-tête bicolore bronze olive et badge Total Dû.' },
-    { id: 'ocean',        name: 'Ocean Wave',      desc: 'Fond ardoise clair, tableau dégradé et vague fluide.' },
-    { id: 'amberline',    name: 'Amber Classic',   desc: 'Lignes architecturales ambre avec bloc infos encadré.' },
-    { id: 'emeraldframe', name: 'Emerald Frame',   desc: 'Cadre anthracite à encoches et accents vert émeraude.' },
-    { id: 'skyblue',      name: 'Sky Wave',        desc: 'Bleu azur structuré avec vague courbée en pied de page.' },
-    { id: 'noirslant',    name: 'Noir Slant',      desc: 'Bandeau incliné anthracite et panneau paiement biseauté.' },
-    { id: 'azurearrow',   name: 'Azure Chevron',   desc: 'Bandeaux fléchés bleu cobalt et totaux en chevron.' },
-    { id: 'tealcurve',    name: 'Teal Wave',       desc: 'Double vague courbée bleu sarcelle et anthracite.' },
-    { id: 'cobaltarc',    name: 'Cobalt Frame',    desc: 'Titre vertical azur, barres marine et formes arrondies.' },
-    { id: 'skysplit',     name: 'Split Sky',       desc: 'Moitié supérieure épurée et bloc inférieur bleu ciel.' },
-    { id: 'indigoedge',   name: 'Indigo Edge',     desc: 'Angles arrondis bleu roi et en-tête biseauté.' },
-    { id: 'studiosplit',  name: 'Studio Split',    desc: 'Colonne verticale grisée et barre orange ambre.' },
-    { id: 'amberdots',    name: 'Amber Dots',      desc: 'Design aéré ponctué de cercles géométriques ambre.' },
-    { id: 'flamecorner',  name: 'Flame Corner',    desc: 'Terre cuite dynamique avec bloc contact incliné.' },
-    { id: 'cobaltbanner', name: 'Cobalt Banner',   desc: 'Bandeau total bleu cobalt et pied légal anthracite.' },
-    { id: 'execnotch',    name: 'Executive Notch', desc: 'En-tête bleu nuit découpé et tableau bleu royal.' },
-    { id: 'monoslate',    name: 'Mono Slate',      desc: 'Badge logo vertical ardoise et lignes gris sobre.' },
-    { id: 'crimsoncard',  name: 'Crimson Card',    desc: 'Carte verticale rouge pour logo/client et total bicolore.' },
-    { id: 'greenwave',    name: 'Green Wave',      desc: 'Vagues courbées vert émeraude et tableau quadrillé.' },
-    { id: 'monoeditorial',  name: 'Mono Editorial',  desc: 'Haut clair éditorial avec bloc tableau noir et pilule totale.' },
-    { id: 'tealrounded',    name: 'Teal Rounded',    desc: 'Cartes arrondies bleu pétrole avec pastilles orange ambre.' },
-    { id: 'peachblur',      name: 'Peach Glow',      desc: 'Halo corail doux, bloc sombre arrondi et contraste épuré.' },
-    { id: 'forestcard',     name: 'Forest Mint',     desc: 'En-tête menthe courbé, lignes sable et base vert forêt.' },
-    { id: 'geoarchitect',   name: 'Geo Gold',        desc: 'Motif géométrique or, badge ardoise et tableau champagne.' },
-    { id: 'royalarch',      name: 'Royal Folder',    desc: 'Arche violet royal, tableau en pilules et carte dorée.' },
-    { id: 'plumsplit',      name: 'Plum Editorial',  desc: 'Colonne latérale anthracite/violette et tableau lilas doux.' },
-    { id: 'bauhausblue',    name: 'Bauhaus Navy',    desc: 'Tuiles géométriques bleu marine et pied structuré contrasté.' },
-    { id: 'embernoir',      name: 'Ember Noir',      desc: 'En-tête noir profond et doubles cartes orange vif.' },
-    { id: 'sandcoral',      name: 'Sand Coral',      desc: 'Papier crème, bandeau corail arrondi et cartes duales.' },
-    { id: 'vintagesepia',   name: 'Vintage Kraft',   desc: 'Style papier kraft rétro avec filets sombres classiques.' },
-    { id: 'aquagrid',       name: 'Aqua Grid',       desc: 'Cadre bleu cyan biseauté et grille structurée complète.' },
-    { id: 'jadewedge',      name: 'Jade Wedge',      desc: 'Diagonale verte émeraude et bandeau inférieur coordonné.' },
-    { id: 'flamecard',      name: 'Flame Red',       desc: 'Carte latérale rouge carmin et tableau bicolore or.' },
+    { id: 'minimalist', name: 'Minimalist', desc: 'Clair et concis, design épuré officiel KIVO.' },
+    { id: 'corporate', name: 'Corporate', desc: 'Formel, bandeau bleu marine et structure nette.' },
+    { id: 'elegant', name: 'Elegant', desc: 'Raffiné, dorure subtile et typographie noble.' },
+    { id: 'modern', name: 'Modern', desc: 'Vibrant, dégradé coloré et badges arrondis.' },
+    { id: 'clean', name: 'Modern Clean', desc: 'Clair, précis, liseré cyan et lisibilité optimale.' },
+    { id: 'editorial', name: 'Editorial', desc: 'Typographie forte, contraste noir et rouge.' },
+    { id: 'premium', name: 'Premium', desc: 'Édition exclusive sombre personnalisable à souhait.' },
+    { id: 'strategy', name: 'Studio Slate', desc: 'Bandeau ardoise avec titre projet et colonne totaux.' },
+    { id: 'ribbon', name: 'Crimson Navy', desc: 'Double ruban rose et marine avec badges structurés.' },
+    { id: 'ledger', name: 'Prestige Ledger', desc: 'Style mémorandum encadré marine, or et bordures.' },
+    { id: 'prism', name: 'Midnight Prism', desc: 'En-tête géométrique prisme marine et accents or.' },
+    { id: 'horizon', name: 'Teal Horizon', desc: 'Lignes épurées bleu pétrole et bloc total pastel.' },
+    { id: 'violet', name: 'Violet Studio', desc: 'Design agence violet moderne avec pied structuré.' },
+    { id: 'cobalt', name: 'Cobalt Pill', desc: 'Lignes en pilules arrondies bleu roi et fond doux.' },
+    { id: 'sage', name: 'Botanical Sage', desc: 'Éditorial vert sauge raffiné sur papier crème.' },
+    { id: 'mint', name: 'Mint Curve', desc: 'Moderne vert menthe avec pilules et arches épurées.' },
+    { id: 'amber', name: 'Amber Pixel', desc: 'En-tête bicolore rouge et ambre à grille géométrique.' },
+    { id: 'terracotta', name: 'Terracotta Cut', desc: 'Rubans terre cuite à découpe diagonale haute et basse.' },
+    { id: 'olive', name: 'Olive Ledger', desc: 'En-tête bicolore bronze olive et badge Total Dû.' },
+    { id: 'ocean', name: 'Ocean Wave', desc: 'Fond ardoise clair, tableau dégradé et vague fluide.' },
+    { id: 'amberline', name: 'Amber Classic', desc: 'Lignes architecturales ambre avec bloc infos encadré.' },
+    { id: 'emeraldframe', name: 'Emerald Frame', desc: 'Cadre anthracite à encoches et accents vert émeraude.' },
+    { id: 'skyblue', name: 'Sky Wave', desc: 'Bleu azur structuré avec vague courbée en pied de page.' },
+    { id: 'noirslant', name: 'Noir Slant', desc: 'Bandeau incliné anthracite et panneau paiement biseauté.' },
+    { id: 'azurearrow', name: 'Azure Chevron', desc: 'Bandeaux fléchés bleu cobalt et totaux en chevron.' },
+    { id: 'tealcurve', name: 'Teal Wave', desc: 'Double vague courbée bleu sarcelle et anthracite.' },
+    { id: 'cobaltarc', name: 'Cobalt Frame', desc: 'Titre vertical azur, barres marine et formes arrondies.' },
+    { id: 'skysplit', name: 'Split Sky', desc: 'Moitié supérieure épurée et bloc inférieur bleu ciel.' },
+    { id: 'indigoedge', name: 'Indigo Edge', desc: 'Angles arrondis bleu roi et en-tête biseauté.' },
+    { id: 'studiosplit', name: 'Studio Split', desc: 'Colonne verticale grisée et barre orange ambre.' },
+    { id: 'amberdots', name: 'Amber Dots', desc: 'Design aéré ponctué de cercles géométriques ambre.' },
+    { id: 'flamecorner', name: 'Flame Corner', desc: 'Terre cuite dynamique avec bloc contact incliné.' },
+    { id: 'cobaltbanner', name: 'Cobalt Banner', desc: 'Bandeau total bleu cobalt et pied légal anthracite.' },
+    { id: 'execnotch', name: 'Executive Notch', desc: 'En-tête bleu nuit découpé et tableau bleu royal.' },
+    { id: 'monoslate', name: 'Mono Slate', desc: 'Badge logo vertical ardoise et lignes gris sobre.' },
+    { id: 'crimsoncard', name: 'Crimson Card', desc: 'Carte verticale rouge pour logo/client et total bicolore.' },
+    { id: 'greenwave', name: 'Green Wave', desc: 'Vagues courbées vert émeraude et tableau quadrillé.' },
+    { id: 'monoeditorial', name: 'Mono Editorial', desc: 'Haut clair éditorial avec bloc tableau noir et pilule totale.' },
+    { id: 'tealrounded', name: 'Teal Rounded', desc: 'Cartes arrondies bleu pétrole avec pastilles orange ambre.' },
+    { id: 'peachblur', name: 'Peach Glow', desc: 'Halo corail doux, bloc sombre arrondi et contraste épuré.' },
+    { id: 'forestcard', name: 'Forest Mint', desc: 'En-tête menthe courbé, lignes sable et base vert forêt.' },
+    { id: 'geoarchitect', name: 'Geo Gold', desc: 'Motif géométrique or, badge ardoise et tableau champagne.' },
+    { id: 'royalarch', name: 'Royal Folder', desc: 'Arche violet royal, tableau en pilules et carte dorée.' },
+    { id: 'plumsplit', name: 'Plum Editorial', desc: 'Colonne latérale anthracite/violette et tableau lilas doux.' },
+    { id: 'bauhausblue', name: 'Bauhaus Navy', desc: 'Tuiles géométriques bleu marine et pied structuré contrasté.' },
+    { id: 'embernoir', name: 'Ember Noir', desc: 'En-tête noir profond et doubles cartes orange vif.' },
+    { id: 'sandcoral', name: 'Sand Coral', desc: 'Papier crème, bandeau corail arrondi et cartes duales.' },
+    { id: 'vintagesepia', name: 'Vintage Kraft', desc: 'Style papier kraft rétro avec filets sombres classiques.' },
+    { id: 'aquagrid', name: 'Aqua Grid', desc: 'Cadre bleu cyan biseauté et grille structurée complète.' },
+    { id: 'jadewedge', name: 'Jade Wedge', desc: 'Diagonale verte émeraude et bandeau inférieur coordonné.' },
+    { id: 'flamecard', name: 'Flame Red', desc: 'Carte latérale rouge carmin et tableau bicolore or.' },
     { id: 'champagneslate', name: 'Champagne Slate', desc: 'Luxe or champagne et anthracite à pied biseauté.' }
   ],
 
@@ -96,24 +96,24 @@ window.KivoTemplates = {
     amberdots: { primary: '#F59E0B', secondary: '#1F2937', bg: '#FFFFFF' },
     flamecorner: { primary: '#EA580C', secondary: '#1E293B', bg: '#FFFFFF' },
     cobaltbanner: { primary: '#0284C7', secondary: '#3F3F46', bg: '#F1F5F9' },
-    execnotch:    { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
-    monoslate:    { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
-    crimsoncard:  { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
-    greenwave:    { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' },
-    monoeditorial:  { primary: '#1C1E21', secondary: '#475569', bg: '#F3F4F6' },
-    tealrounded:    { primary: '#0B435B', secondary: '#E67E22', bg: '#F8FAFC' },
-    peachblur:      { primary: '#1F2937', secondary: '#F59E6C', bg: '#FDFCFB' },
-    forestcard:     { primary: '#214732', secondary: '#5BB381', bg: '#FFFFFF' },
-    geoarchitect:   { primary: '#1E2229', secondary: '#C9AE82', bg: '#F8F8F7' },
-    royalarch:      { primary: '#3E2873', secondary: '#E5C687', bg: '#FFFFFF' },
-    plumsplit:      { primary: '#6D529D', secondary: '#2E3036', bg: '#F4F4F6' },
-    bauhausblue:    { primary: '#3B4677', secondary: '#64748B', bg: '#F8F9FA' },
-    embernoir:      { primary: '#E57330', secondary: '#0B0B0D', bg: '#F9FAFB' },
-    sandcoral:      { primary: '#EB7856', secondary: '#141519', bg: '#F9F4DF' },
-    vintagesepia:   { primary: '#2B2825', secondary: '#8C6D46', bg: '#DFC7A7' },
-    aquagrid:       { primary: '#0881A3', secondary: '#00A8CC', bg: '#FFFFFF' },
-    jadewedge:      { primary: '#047857', secondary: '#10B981', bg: '#FFFFFF' },
-    flamecard:      { primary: '#C61D23', secondary: '#FBBF24', bg: '#FFFFFF' },
+    execnotch: { primary: '#0284C7', secondary: '#0B1E33', bg: '#FFFFFF' },
+    monoslate: { primary: '#4B4E53', secondary: '#9CA3AF', bg: '#FFFFFF' },
+    crimsoncard: { primary: '#C81E2B', secondary: '#FACC15', bg: '#FFFFFF' },
+    greenwave: { primary: '#22C55E', secondary: '#15803D', bg: '#FFFFFF' },
+    monoeditorial: { primary: '#1C1E21', secondary: '#475569', bg: '#F3F4F6' },
+    tealrounded: { primary: '#0B435B', secondary: '#E67E22', bg: '#F8FAFC' },
+    peachblur: { primary: '#1F2937', secondary: '#F59E6C', bg: '#FDFCFB' },
+    forestcard: { primary: '#214732', secondary: '#5BB381', bg: '#FFFFFF' },
+    geoarchitect: { primary: '#1E2229', secondary: '#C9AE82', bg: '#F8F8F7' },
+    royalarch: { primary: '#3E2873', secondary: '#E5C687', bg: '#FFFFFF' },
+    plumsplit: { primary: '#6D529D', secondary: '#2E3036', bg: '#F4F4F6' },
+    bauhausblue: { primary: '#3B4677', secondary: '#64748B', bg: '#F8F9FA' },
+    embernoir: { primary: '#E57330', secondary: '#0B0B0D', bg: '#F9FAFB' },
+    sandcoral: { primary: '#EB7856', secondary: '#141519', bg: '#F9F4DF' },
+    vintagesepia: { primary: '#2B2825', secondary: '#8C6D46', bg: '#DFC7A7' },
+    aquagrid: { primary: '#0881A3', secondary: '#00A8CC', bg: '#FFFFFF' },
+    jadewedge: { primary: '#047857', secondary: '#10B981', bg: '#FFFFFF' },
+    flamecard: { primary: '#C61D23', secondary: '#FBBF24', bg: '#FFFFFF' },
     champagneslate: { primary: '#C29B61', secondary: '#2D2E32', bg: '#FFFFFF' }
   },
 
@@ -229,7 +229,9 @@ window.KivoTemplates = {
     const STATUS_MAP = {
       draft: 'Brouillon', brouillon: 'Brouillon',
       sent: 'Envoyée', 'envoyée': 'Envoyée',
-      paid: 'Payée', 'payée': 'Payée',
+      viewed: 'Consultée', 'consultée': 'Consultée',
+      accepted: 'Acceptée', 'acceptée': 'Acceptée',
+      paid: 'Payée', 'payée': 'Payée', payee: 'Payée',
       overdue: 'En retard', 'en retard': 'En retard',
       cancelled: 'Annulée', 'annulée': 'Annulée',
       refunded: 'Remboursée', 'remboursée': 'Remboursée'
@@ -244,11 +246,15 @@ window.KivoTemplates = {
     const docNum = clean(raw.docNum || raw.number) || (isQuote ? 'DEV-2026-0001' : 'FAC-2026-0001');
     const currency = clean(raw.currency) || rawBiz.currency || 'FCFA';
 
-    // 5. Items
+    // 5. Items (supporte tableau direct, objet { lines: [...] } ou chaîne JSON)
     let rawItems = [];
     if (Array.isArray(raw.items)) rawItems = raw.items;
+    else if (raw.items && typeof raw.items === 'object' && Array.isArray(raw.items.lines)) rawItems = raw.items.lines;
     else if (typeof raw.items === 'string') {
-      try { rawItems = JSON.parse(raw.items); } catch (_) { rawItems = []; }
+      try {
+        const parsed = JSON.parse(raw.items);
+        rawItems = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.lines) ? parsed.lines : []);
+      } catch (_) { rawItems = []; }
     }
     const items = rawItems.map((it, idx) => {
       const qty = Number(it.quantity || it.qty) || 1;
@@ -949,7 +955,7 @@ window.KivoTemplates = {
         ${(d.showThankYou !== false && d.thankYouText) ? `<div style="text-align:center;font-size:13.5px;font-weight:700;color:${o.thankCol || ac};margin:6px 0 8px 0;">${d.thankYouText}</div>` : ''}
 
         ${(bizLine || legalHtml) ? `
-          <div style="border-top:1px solid ${borderCol};padding-top:9px;text-align:center;font-size:12px;font-weight:500;color:${footerMutedCol};line-height:1.55;">
+          <div style="border-top:1px solid ${borderCol};padding:9px 14px 0 14px;text-align:center;font-size:12px;font-weight:500;color:${footerMutedCol};line-height:1.55;word-break:break-word;overflow-wrap:anywhere;">
             ${bizLine ? `<div>${bizLine}</div>` : ''}
             ${legalHtml}
           </div>` : ''}
@@ -3524,17 +3530,17 @@ window.KivoTemplates = {
           </table>
 
           ${this.renderAnchoredFooter(d, {
-            ac: acDark ? '#FFFFFF' : ac,
-            sec,
-            isDark: acDark,
-            headCol: acTxt,
-            mutedCol: acDark ? '#CBD5E1' : '#475569',
-            textCol: acTxt,
-            boxBg: acDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
-            borderCol: acDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.15)',
-            thankCol: acTxt,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '280px', valueColor: acTxt })
-          })}
+      ac: acDark ? '#FFFFFF' : ac,
+      sec,
+      isDark: acDark,
+      headCol: acTxt,
+      mutedCol: acDark ? '#CBD5E1' : '#475569',
+      textCol: acTxt,
+      boxBg: acDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+      borderCol: acDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.15)',
+      thankCol: acTxt,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '280px', valueColor: acTxt })
+    })}
         </div>
       </div>`;
   },
@@ -3595,10 +3601,10 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          boxBg: cardBg,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: cardBg,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
+    })}
       </div>`;
   },
 
@@ -3643,9 +3649,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;position:relative;z-index:2;">
           <div style="border-left:5px solid ${ac};background:${isDarkBg ? '#1E222B' : '#FFFFFF'};border-radius:0 18px 18px 0;padding:10px 16px;box-shadow:0 4px 16px rgba(15,23,42,0.06);">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: isDarkBg ? '#252A36' : '#F8FAFC', totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '265px', rowBg: isDarkBg ? '#252A36' : '#F8FAFC', totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
         </div>
       </div>`;
@@ -3699,17 +3705,17 @@ window.KivoTemplates = {
 
         <div style="margin-top:auto;background:${ac};color:${acTxt};padding:18px 36px 20px 36px;">
           ${this.renderAnchoredFooter(d, {
-            ac: acDark ? '#FFFFFF' : ac,
-            sec,
-            isDark: acDark,
-            headCol: acTxt,
-            mutedCol: acDark ? '#D1FAE5' : '#475569',
-            textCol: acTxt,
-            boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#F8FAFC',
-            borderCol: acDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1',
-            thankCol: acTxt,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '275px', valueColor: acTxt })
-          })}
+      ac: acDark ? '#FFFFFF' : ac,
+      sec,
+      isDark: acDark,
+      headCol: acTxt,
+      mutedCol: acDark ? '#D1FAE5' : '#475569',
+      textCol: acTxt,
+      boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#F8FAFC',
+      borderCol: acDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1',
+      thankCol: acTxt,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: acDark ? '#FFFFFF' : sec, sec, isDark: acDark, width: '275px', valueColor: acTxt })
+    })}
         </div>
       </div>`;
   },
@@ -3759,9 +3765,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 36px 14px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac: sec, sec: ac, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: sec, totalTxt: secTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac: sec, sec: ac, isDark: isDarkBg, width: '270px', rowBg: bg, totalBg: sec, totalTxt: secTxt })
+    })}
           </div>
           <div style="height:10px;background:linear-gradient(90deg,${ac} 0%,${ac} 65%,${sec} 65%,${sec} 100%);"></div>
         </div>
@@ -3820,10 +3826,10 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 36px 16px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              boxBg: this.hexToRgba(sec, 0.25),
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: this.hexToRgba(sec, 0.28), totalBg: sec, totalTxt: secTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: this.hexToRgba(sec, 0.25),
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: this.hexToRgba(sec, 0.28), totalBg: sec, totalTxt: secTxt })
+    })}
           </div>
           <div style="height:20px;background:${ac};border-radius:20px 20px 0 0;"></div>
         </div>
@@ -3895,10 +3901,10 @@ window.KivoTemplates = {
           </div>
 
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            boxBg: lilacBg,
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '255px', rowBg: lilacBg, totalBg: ac, totalTxt: acTxt })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: lilacBg,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '255px', rowBg: lilacBg, totalBg: ac, totalTxt: acTxt })
+    })}
         </div>
       </div>`;
   },
@@ -3965,17 +3971,17 @@ window.KivoTemplates = {
           </div>
           <div style="background:${ac};color:${acTxt};padding:18px 36px 20px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac: acDark ? '#FFFFFF' : ac,
-              sec,
-              isDark: acDark,
-              headCol: acTxt,
-              mutedCol: acDark ? '#E2E8F0' : '#475569',
-              textCol: acTxt,
-              boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
-              borderCol: acDark ? 'rgba(255,255,255,0.22)' : '#CBD5E1',
-              thankCol: acTxt,
-              totalsHtml: '<div></div>'
-            })}
+      ac: acDark ? '#FFFFFF' : ac,
+      sec,
+      isDark: acDark,
+      headCol: acTxt,
+      mutedCol: acDark ? '#E2E8F0' : '#475569',
+      textCol: acTxt,
+      boxBg: acDark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
+      borderCol: acDark ? 'rgba(255,255,255,0.22)' : '#CBD5E1',
+      thankCol: acTxt,
+      totalsHtml: '<div></div>'
+    })}
           </div>
         </div>
       </div>`;
@@ -4023,9 +4029,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac, sec, isDark: isDarkBg, width: '275px' })
+    })}
           </div>
           <div style="height:24px;background:linear-gradient(125deg,${ac} 0%,${ac} 22%,${sec} 22%,${sec} 100%);"></div>
         </div>
@@ -4083,10 +4089,10 @@ window.KivoTemplates = {
 
         <div style="padding:0 36px 24px 36px;">
           ${this.renderAnchoredFooter(d, {
-            ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-            boxBg: this.hexToRgba(ac, 0.16),
-            totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: sec, sec: ac, isDark: isDarkBg, width: '270px' })
-          })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: this.hexToRgba(ac, 0.16),
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'pill', ac: sec, sec: ac, isDark: isDarkBg, width: '270px' })
+    })}
         </div>
       </div>`;
   },
@@ -4128,11 +4134,11 @@ window.KivoTemplates = {
         </div>
 
         ${this.renderAnchoredFooter(d, {
-          ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-          boxBg: isDarkBg ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)',
-          borderCol: ac,
-          totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#2B2825' : 'rgba(255,255,255,0.45)', totalBg: ac, totalTxt: acTxt })
-        })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: isDarkBg ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)',
+      borderCol: ac,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '270px', rowBg: isDarkBg ? '#2B2825' : 'rgba(255,255,255,0.45)', totalBg: ac, totalTxt: acTxt })
+    })}
       </div>`;
   },
 
@@ -4177,10 +4183,10 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 36px 14px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              boxBg: cellTint, borderCol: gridBdr,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: cellTint, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      boxBg: cellTint, borderCol: gridBdr,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: cellTint, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:22px;background:linear-gradient(90deg,${sec} 0%,${ac} 100%);clip-path:polygon(14% 0,86% 0,100% 100%,0 100%);"></div>
         </div>
@@ -4231,9 +4237,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 38px 14px 38px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowTint, totalBg: ac, totalTxt: acTxt })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'filledBox', ac, sec, isDark: isDarkBg, width: '275px', rowBg: rowTint, totalBg: ac, totalTxt: acTxt })
+    })}
           </div>
           <div style="height:22px;background:${ac};"></div>
         </div>
@@ -4313,9 +4319,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 36px 14px 36px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
+    })}
           </div>
           <div style="height:22px;background:linear-gradient(120deg,transparent 0%,transparent 48%,${sec} 48%,${sec} 51%,${ac} 51%,${ac} 100%);"></div>
         </div>
@@ -4361,9 +4367,9 @@ window.KivoTemplates = {
         <div style="margin-top:auto;">
           <div style="padding:0 40px 16px 40px;">
             ${this.renderAnchoredFooter(d, {
-              ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
-              totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
-            })}
+      ac, sec, isDark: isDarkBg, headCol, mutedCol, textCol,
+      totalsHtml: this.renderTotalsCustom(d, { variant: 'splitBar', ac: sec, sec: ac, isDark: isDarkBg, width: '275px' })
+    })}
           </div>
           <div style="height:26px;background:linear-gradient(125deg,${sec} 0%,${sec} 66%,${ac} 66%,${ac} 100%);"></div>
         </div>
@@ -4411,26 +4417,26 @@ window.KivoTemplates = {
       case 'amberdots': html = this.renderAmberdots(d); break;
       case 'flamecorner': html = this.renderFlamecorner(d); break;
       case 'cobaltbanner': html = this.renderCobaltbanner(d); break;
-      case 'execnotch':    html = this.renderExecnotch(d); break;
-      case 'monoslate':    html = this.renderMonoslate(d); break;
-      case 'crimsoncard':  html = this.renderCrimsoncard(d); break;
-      case 'greenwave':    html = this.renderGreenwave(d); break;
-      case 'monoeditorial':  html = this.renderMonoeditorial(d); break;
-      case 'tealrounded':    html = this.renderTealrounded(d); break;
-      case 'peachblur':      html = this.renderPeachblur(d); break;
-      case 'forestcard':     html = this.renderForestcard(d); break;
-      case 'geoarchitect':   html = this.renderGeoarchitect(d); break;
-      case 'royalarch':      html = this.renderRoyalarch(d); break;
-      case 'plumsplit':      html = this.renderPlumsplit(d); break;
-      case 'bauhausblue':    html = this.renderBauhausblue(d); break;
-      case 'embernoir':      html = this.renderEmbernoir(d); break;
-      case 'sandcoral':      html = this.renderSandcoral(d); break;
-      case 'vintagesepia':   html = this.renderVintagesepia(d); break;
-      case 'aquagrid':       html = this.renderAquagrid(d); break;
-      case 'jadewedge':      html = this.renderJadewedge(d); break;
-      case 'flamecard':      html = this.renderFlamecard(d); break;
+      case 'execnotch': html = this.renderExecnotch(d); break;
+      case 'monoslate': html = this.renderMonoslate(d); break;
+      case 'crimsoncard': html = this.renderCrimsoncard(d); break;
+      case 'greenwave': html = this.renderGreenwave(d); break;
+      case 'monoeditorial': html = this.renderMonoeditorial(d); break;
+      case 'tealrounded': html = this.renderTealrounded(d); break;
+      case 'peachblur': html = this.renderPeachblur(d); break;
+      case 'forestcard': html = this.renderForestcard(d); break;
+      case 'geoarchitect': html = this.renderGeoarchitect(d); break;
+      case 'royalarch': html = this.renderRoyalarch(d); break;
+      case 'plumsplit': html = this.renderPlumsplit(d); break;
+      case 'bauhausblue': html = this.renderBauhausblue(d); break;
+      case 'embernoir': html = this.renderEmbernoir(d); break;
+      case 'sandcoral': html = this.renderSandcoral(d); break;
+      case 'vintagesepia': html = this.renderVintagesepia(d); break;
+      case 'aquagrid': html = this.renderAquagrid(d); break;
+      case 'jadewedge': html = this.renderJadewedge(d); break;
+      case 'flamecard': html = this.renderFlamecard(d); break;
       case 'champagneslate': html = this.renderChampagneslate(d); break;
-      default:             html = this.renderMinimalist(d); break;
+      default: html = this.renderMinimalist(d); break;
     }
 
     return html;
