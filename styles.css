@@ -1530,8 +1530,8 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 
 .doc-master-table {
   width: 100%;
-  min-width: 1040px;
-  table-layout: fixed;
+  min-width: 100%;
+  table-layout: auto;
   border-collapse: separate !important;
   border-spacing: 0 10px !important;
   background: transparent !important;
@@ -1540,6 +1540,12 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .col-doc-client,
 .col-th-client {
   overflow: hidden;
+  max-width: 165px;
+}
+
+.col-doc-emitter,
+.col-th-emitter {
+  max-width: 170px;
 }
 
 .col-doc-client .client-name-cell {
@@ -1555,12 +1561,12 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   background: transparent !important;
   border: none !important;
   border-bottom: none !important;
-  padding: 0.5rem 0.85rem !important;
-  font-size: 0.72rem !important;
+  padding: 0.5rem 0.65rem !important;
+  font-size: 0.7rem !important;
   font-weight: 700 !important;
   color: #64748B !important;
   text-transform: uppercase !important;
-  letter-spacing: 0.04em !important;
+  letter-spacing: 0.03em !important;
   white-space: nowrap;
 }
 
@@ -1568,30 +1574,44 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   color: #94A3B8 !important;
 }
 
-/* Séparation nette et alignement des colonnes Date d'émission et Échéance */
+/* Séparation nette et alignement des colonnes Date d'émission, Échéance, Statut et Actions */
+.doc-master-table thead th.col-th-num,
+.doc-master-table tbody td.col-doc-num {
+  white-space: nowrap !important;
+}
+
 .doc-master-table thead th.col-th-issue-date,
 .doc-master-table tbody td.col-doc-issue-date {
   text-align: left !important;
-  padding-right: 0.85rem !important;
+  padding-right: 0.75rem !important;
   white-space: nowrap !important;
 }
 
 .doc-master-table thead th.col-th-due-date,
 .doc-master-table tbody td.col-doc-due-date {
   text-align: left !important;
-  padding-left: 0.85rem !important;
+  padding-left: 0.75rem !important;
   white-space: nowrap !important;
 }
 
-/* Sticky Action Column Header */
+.doc-master-table thead th.col-th-total,
+.doc-master-table tbody td.col-doc-total {
+  white-space: nowrap !important;
+}
+
+.doc-master-table thead th.col-th-status,
+.doc-master-table tbody td.col-doc-status {
+  white-space: nowrap !important;
+  padding-right: 0.75rem !important;
+}
+
 .doc-master-table thead th.col-th-action {
-  position: sticky;
-  right: 0;
-  z-index: 5;
-  background: var(--bg-body, #F8FAFC) !important;
-  min-width: 60px;
-  width: 7%;
+  position: static;
+  min-width: 72px;
+  padding-left: 0.5rem !important;
+  padding-right: 0.85rem !important;
   text-align: right;
+  white-space: nowrap !important;
 }
 [data-theme="dark"] .doc-master-table thead th.col-th-action {
   background: var(--bg-body, #0F172A) !important;
@@ -1612,9 +1632,9 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
    Replaces permanent status tinting so rows stay crisp & elegant
    ======================================================== */
 .doc-master-table tbody tr td {
-  padding: 0.9rem 0.85rem !important;
+  padding: 0.85rem 0.65rem !important;
   vertical-align: middle !important;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #1E293B;
   background-color: #FFFFFF !important;
   border-top: 1px solid #E2E8F0 !important;
@@ -1654,19 +1674,15 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
   border-right-color: #CBD5E1 !important;
 }
 
-/* Sticky Action Column in body cells */
+/* Action Column in body cells (no sticky overlap) */
 .doc-master-table tbody td.col-doc-action {
-  position: sticky;
-  right: 0;
-  z-index: 4;
+  position: static;
   background-color: #FFFFFF !important;
-  min-width: 60px;
-  width: 7%;
-  padding-left: 0.5rem !important;
-  padding-right: 1.15rem !important;
+  min-width: 68px;
+  padding-left: 0.45rem !important;
+  padding-right: 0.85rem !important;
   text-align: right !important;
   white-space: nowrap !important;
-  box-shadow: -4px 0 6px -2px rgba(15, 23, 42, 0.03);
 }
 
 .doc-master-table tbody tr:nth-child(even) td.col-doc-action {

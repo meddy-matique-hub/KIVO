@@ -920,9 +920,10 @@ window.KivoTemplates = {
     const ac = o.ac || d.primaryColor || '#4F46E5';
     const isDark = !!o.isDark;
     const headCol = o.headCol || (isDark ? '#FFFFFF' : '#0F172A');
-    const mutedCol = o.mutedCol || (isDark ? '#94A3B8' : '#64748B');
-    const textCol = o.textCol || (isDark ? '#E2E8F0' : '#334155');
-    const borderCol = o.borderCol || (isDark ? '#2D323F' : '#E2E8F0');
+    const footerMutedCol = isDark ? '#CBD5E1' : '#475569';
+    const mutedCol = o.mutedCol || footerMutedCol;
+    const textCol = o.textCol || (isDark ? '#E2E8F0' : '#1E293B');
+    const borderCol = o.borderCol || (isDark ? '#334155' : '#CBD5E1');
     const block = this.renderTermsNotesBlock(d, headCol, textCol, isDark);
     const legalHtml = this.formatLegalLine(d);
     const bizPhone = d.biz && d.biz.phone ? (this.formatPhoneNumber(d.biz.phone) || d.biz.phone) : '';
@@ -937,7 +938,7 @@ window.KivoTemplates = {
         </div>
 
         ${hasBottomMeta ? `
-          <div style="display:grid;grid-template-columns:${(block.payHtml && (block.hasNotes || block.showSoloTerms)) ? '1fr 1fr' : '1fr'};gap:18px;padding:12px 14px;background:${o.boxBg || (isDark ? '#1E222B' : '#F8FAFC')};border:1px solid ${borderCol};border-radius:6px;margin-bottom:12px;font-size:12px;color:${mutedCol};line-height:1.5;">
+          <div style="display:grid;grid-template-columns:${(block.payHtml && (block.hasNotes || block.showSoloTerms)) ? '1fr 1fr' : '1fr'};gap:18px;padding:12px 14px;background:${o.boxBg || (isDark ? '#1E222B' : '#F8FAFC')};border:1px solid ${borderCol};border-radius:6px;margin-bottom:12px;font-size:12.5px;color:${textCol};line-height:1.55;">
             ${block.payHtml ? `<div>${block.payHtml}</div>` : ''}
             ${(block.showSoloTerms || block.hasNotes) ? `<div>
               ${block.showSoloTerms ? `<div style="margin-bottom:${block.hasNotes ? '6px' : '0'};"><strong style="color:${headCol};display:block;">${block.termsLabel}</strong>${d.terms}</div>` : ''}
@@ -945,10 +946,10 @@ window.KivoTemplates = {
             </div>` : ''}
           </div>` : ''}
 
-        ${(d.showThankYou !== false && d.thankYouText) ? `<div style="text-align:center;font-size:13px;font-weight:700;color:${o.thankCol || ac};margin:6px 0 8px 0;">${d.thankYouText}</div>` : ''}
+        ${(d.showThankYou !== false && d.thankYouText) ? `<div style="text-align:center;font-size:13.5px;font-weight:700;color:${o.thankCol || ac};margin:6px 0 8px 0;">${d.thankYouText}</div>` : ''}
 
         ${(bizLine || legalHtml) ? `
-          <div style="border-top:1px solid ${borderCol};padding-top:8px;text-align:center;font-size:11.5px;color:${mutedCol};line-height:1.5;">
+          <div style="border-top:1px solid ${borderCol};padding-top:9px;text-align:center;font-size:12px;font-weight:500;color:${footerMutedCol};line-height:1.55;">
             ${bizLine ? `<div>${bizLine}</div>` : ''}
             ${legalHtml}
           </div>` : ''}
@@ -1609,17 +1610,17 @@ window.KivoTemplates = {
 
         <!-- Footer / Mentions légales -->
         ${d.showLegalNotices !== false ? `
-        <div style="text-align:center;font-size:12px;font-weight:400;color:${isDark ? '#94A3B8' : '#6B7280'};padding-top:10px;border-top:1px solid ${isDark ? '#2D323F' : '#E2E8F0'};line-height:1.6;">
+        <div style="text-align:center;font-size:12px;font-weight:500;color:${isDark ? '#CBD5E1' : '#475569'};padding-top:10px;border-top:1px solid ${isDark ? '#334155' : '#CBD5E1'};line-height:1.6;">
           <div>${[(d.biz && d.biz.name) || (d.biz && d.biz.owner) || '', d.biz && d.biz.address, d.biz && d.biz.phone, d.biz && d.biz.email].filter(Boolean).join(' · ')}</div>
-          ${d.legalNotices ? `<div style="margin-top:4px;font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};">${d.legalNotices}</div>` : ''}
+          ${d.legalNotices ? `<div style="margin-top:4px;font-size:12px;color:${isDark ? '#CBD5E1' : '#475569'};">${d.legalNotices}</div>` : ''}
           ${(() => {
           const legals = [];
           if (d.biz && d.biz.rccm) legals.push(`RCCM : <strong>${d.biz.rccm}</strong>`);
           if (d.biz && d.biz.niu) legals.push(`NIU : <strong>${d.biz.niu}</strong>`);
           if (legals.length === 0 && d.biz && d.biz.taxId) legals.push(`${this.getLegalLabel(d.biz)} : <strong>${d.biz.taxId}</strong>`);
-          return legals.length > 0 ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
+          return legals.length > 0 ? `<div style="font-size:12px;color:${isDark ? '#CBD5E1' : '#475569'};margin-top:2px;">${legals.join(' · ')}</div>` : '';
         })()}
-          ${(d.client && d.client.taxId) ? `<div style="font-size:12px;color:${isDark ? '#94A3B8' : '#6B7280'};margin-top:2px;">Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>` : ''}
+          ${(d.client && d.client.taxId) ? `<div style="font-size:12px;color:${isDark ? '#CBD5E1' : '#475569'};margin-top:2px;">Client : ${d.client.name || ''} · ${d.client.legalFieldName || 'N° Fiscal'} : <strong>${d.client.taxId}</strong></div>` : ''}
         </div>` : ''}
       </div>
     `;

@@ -5787,9 +5787,9 @@ window.KivoApp = {
         statusTextEl.textContent = `Ce document est ${readableStatus}. Les modifications directes sont verrouillées pour préserver l'historique comptable.`;
       }
     }
-    const formPanel = document.querySelector('.builder-form-panel') || document.querySelector('.builder-editor-scroll') || document.getElementById('view-document-builder');
-    if (formPanel) {
-      const inputs = formPanel.querySelectorAll('input:not(#builder-unlock-btn), select, textarea, button:not(#builder-unlock-btn):not(.btn-back-dashboard):not(#btn-save-builder-doc)');
+    const editorCol = document.getElementById('builder-editor-col');
+    if (editorCol) {
+      const inputs = editorCol.querySelectorAll('input:not(#builder-unlock-btn), select, textarea, button:not(#builder-unlock-btn)');
       inputs.forEach(el => {
         if (el.id === 'builder-unlock-btn') return;
         el.disabled = locked;
@@ -5800,12 +5800,17 @@ window.KivoApp = {
         }
       });
     }
-    const saveBtn = document.getElementById('btn-save-builder-doc');
-    if (saveBtn) {
+    // Garder toujours actifs les boutons d'action rapides : Brouillon, Télécharger, Imprimer, Partager
+    const draftBtn = document.getElementById('builder-save-draft-btn');
+    if (draftBtn) {
+      draftBtn.disabled = false;
+      draftBtn.classList.remove('builder-input-locked');
+    }
+    document.querySelectorAll('.btn-builder-primary, .btn-builder-mobile-save, #btn-save-builder-doc').forEach(saveBtn => {
       saveBtn.disabled = locked;
       saveBtn.style.opacity = locked ? '0.5' : '1';
       saveBtn.style.cursor = locked ? 'not-allowed' : 'pointer';
-    }
+    });
   },
 
   /**
@@ -6090,14 +6095,14 @@ window.KivoApp = {
         ? window.KivoTemplates.isHexDark(sheetBg)
         : (templateId === 'premium' || sheetBg === '#181A20');
       const textColor = isDarkSheet ? '#F1F5F9' : '#1E293B';
-      const mutedColor = isDarkSheet ? '#94A3B8' : '#64748B';
+      const mutedColor = isDarkSheet ? '#CBD5E1' : '#475569';
       const primaryColor = (docData && docData.primaryColor) || '#1E3A5F';
       const docTitleLabel = (docData && docData.docTitleText) || ((docData && docData.docType === 'quote') ? 'DEVIS' : 'FACTURE');
       const docNumberLabel = (docData && (docData.docNum || docData.number)) || '';
 
       const makePageContinueFooter = () => {
         const note = document.createElement('div');
-        note.style.cssText = `padding:10px 40px 18px 40px;display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:${mutedColor};border-top:1px dashed ${isDarkSheet ? '#334155' : '#CBD5E1'};margin-top:auto;`;
+        note.style.cssText = `padding:10px 40px 18px 40px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:${isDarkSheet ? '#CBD5E1' : '#475569'};border-top:1px dashed ${isDarkSheet ? '#334155' : '#CBD5E1'};margin-top:auto;`;
         note.innerHTML = `<span>${docTitleLabel}${docNumberLabel ? ' · ' + docNumberLabel : ''}</span><strong style="color:${primaryColor};">Suite sur la page suivante →</strong>`;
         return note;
       };
@@ -7112,12 +7117,13 @@ window.KivoApp = {
     }, 1500); // Sauvegarde fluide après 1,5s
   },
 
-  executeBuilderDraftSave: async function (isSync = false) {
-    if (this._isDraftFinalizing || !this.canUse('autosave')) return;
-    if (!isSync && this.activeView !== 'document-builder') return;
+  executeBuilderDraftSave: async function (isSync = false, opts = {}) {
+    if (this._isDraftFinalizing || !this.canUse('autosave')) return false;
+    if (!isSync && this.activeView !== 'document-builder') return false;
 
+    const forceDraft = !!(opts && opts.forceDraft);
     const getVal = id => (document.getElementById(id) ? document.getElementById(id).value : '');
-    const docId = getVal('builder-doc-id') || this._currentDraftDocId || ('draft_' + Date.now());
+    let docId = getVal('builder-doc-id') || this._currentDraftDocId || ('draft_' + Date.now());
     this._currentDraftDocId = docId;
 
     const clientId = getVal('builder-doc-client-select');
@@ -7129,7 +7135,30 @@ window.KivoApp = {
       address: getVal('builder-client-address') || ''
     };
 
-    const existingDraftDoc = (this.state.documents || []).find(d => d && d.id === docId) || null;
+    let existingDraftDoc = (this.state.documents || []).find(d => d && d.id === docId) || null;
+    const isFinalizedInState = !!(existingDraftDoc && existingDraftDoc.status && !['draft', 'brouillon'].includes(String(existingDraftDoc.status).toLowerCase().trim()));
+    const isReopenedByUser = !this._isBuilderLocked && (getVal('builder-doc-status') || '').toLowerCase().trim() === 'draft';
+
+    // Si une facture déjà finalisée (Envoyée/Payée/Consultée) est ouverte et que l'utilisateur clique "Brouillon":
+    // - s'il ne l'a pas encore rouverte pour écrasement, on crée un nouveau brouillon autonome (pour préserver la facture d'origine) ;
+    // - s'il l'a explicitement rouverte ("Rouvrir pour modifier"), on la repasse en Brouillon.
+    if (isFinalizedInState) {
+      if (!forceDraft) return false;
+      if (!isReopenedByUser) {
+        const docType = getVal('builder-doc-type') || 'invoice';
+        const newDraftId = this.generateUUID();
+        const newDraftNum = this.generateDocumentNumber(docType);
+        docId = newDraftId;
+        this._currentDraftDocId = newDraftId;
+        this._cloudDraftId = newDraftId;
+        const idInput = document.getElementById('builder-doc-id');
+        if (idInput) idInput.value = newDraftId;
+        const numInput = document.getElementById('builder-doc-number');
+        if (numInput) numInput.value = newDraftNum;
+        this.setBuilderLockState(false);
+        existingDraftDoc = null;
+      }
+    }
     const showVatDraft = document.getElementById('builder-toggle-vat') ? document.getElementById('builder-toggle-vat').checked : true;
     const items = [];
     let subtotal = 0;
@@ -7155,10 +7184,6 @@ window.KivoApp = {
     });
 
     const existingDoc = existingDraftDoc;
-    const isFinalizedExisting = !!(existingDoc && existingDoc.status && !['draft', 'brouillon'].includes(String(existingDoc.status).toLowerCase().trim()));
-    if (isFinalizedExisting) {
-      return;
-    }
     // Un brouillon enregistré automatiquement DOIT toujours apparaître avec le statut 'draft' (Brouillon)
     // dans Facturations (et non 'sent'). Il ne passe à 'sent'/'paid' qu'au clic final sur "Enregistrer".
     const resolvedStatus = 'draft';
@@ -7279,9 +7304,9 @@ window.KivoApp = {
     }
 
     // 2. Sauvegarde dans la liste des documents (statut "Brouillon") & Supabase en arrière-plan
-    // Dès qu'un client ou au moins une ligne de produit existe (ex: devis/facture multi-pages)
+    // Dès qu'un client ou au moins une ligne de produit existe, ou sur clic explicite sur "Brouillon"
     const hasValidClientName = !!(draftData.clientName && draftData.clientName.trim() !== '' && draftData.clientName !== 'Client sans nom');
-    const hasAnyContent = hasValidClientName || items.length > 0;
+    const hasAnyContent = forceDraft || hasValidClientName || items.length > 0;
     if (hasAnyContent) {
       const actor = this.getCurrentActorInfo();
       if (!this._cloudDraftId) {
@@ -7318,10 +7343,11 @@ window.KivoApp = {
         this.saveState();
       } catch (_) {}
 
-      if (!this._builderLocked && window.KivoDb && this.supabaseConnected && window.KivoAuth?.user) {
+      if ((!this._builderLocked || forceDraft) && window.KivoDb && this.supabaseConnected && window.KivoAuth?.user) {
         try {
           const draftPush = window.KivoDb.saveDocument(fullDraftRecord).catch(e => console.warn('[KivoApp] Cloud draft push warning:', e));
           this._pendingDraftCloudPush = { docId: cloudDocId, promise: draftPush };
+          if (forceDraft) await draftPush;
         } catch (e) {
           console.warn('[KivoApp] Supabase draft auto-save error:', e);
         }
@@ -7341,10 +7367,12 @@ window.KivoApp = {
     if (this.activeView === 'documents') {
       this.renderDocumentsTable();
     }
+    return true;
   },
 
   /**
    * Enregistrement manuel immédiat avec le statut Brouillon (dans Facturations).
+   * Fonctionne sur un nouveau document, un brouillon existant ET une facture déjà finalisée.
    * Gratuit : bloqué (0 sauvegarde brouillon). Pro & Business : autorisé.
    */
   saveDraftFromBuilder: async function () {
@@ -7358,8 +7386,10 @@ window.KivoApp = {
       clearTimeout(this._draftTimer);
       this._draftTimer = null;
     }
-    await this.executeBuilderDraftSave(true);
-    this.showToast('Brouillon enregistré dans Facturations (statut Brouillon).', 'success');
+    const ok = await this.executeBuilderDraftSave(true, { forceDraft: true });
+    if (ok) {
+      this.showToast('Brouillon enregistré dans Facturations (statut Brouillon).', 'success');
+    }
   },
 
   checkForBuilderDraft: function (isExistingDoc = false) {
