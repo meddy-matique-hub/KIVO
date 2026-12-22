@@ -13,7 +13,8 @@ const ALLOWED_PERMISSION_KEYS = [
   'analytics',
   'services',
   'catalog',
-  'ai'
+  'ai',
+  'caisse'
 ];
 
 const DEFAULT_MEMBER_PERMISSIONS = {
@@ -23,7 +24,8 @@ const DEFAULT_MEMBER_PERMISSIONS = {
   analytics: true,
   services: true,
   catalog: false,
-  ai: false
+  ai: false,
+  caisse: false
 };
 
 function normalizeMemberPermissions(raw) {

@@ -2123,7 +2123,7 @@ window.KivoApp = {
     }
 
     const publicViews = ['landing', 'auth', 'public-doc', 'pricing'];
-    const appViews = ['dashboard', 'documents', 'document-builder', 'clients', 'services', 'products-services', 'catalog', 'reminders', 'analytics', 'settings', 'ai', 'team', 'integrations', 'subscription-return', 'support'];
+    const appViews = ['dashboard', 'documents', 'document-builder', 'clients', 'services', 'products-services', 'catalog', 'reminders', 'analytics', 'caisse', 'settings', 'ai', 'team', 'integrations', 'subscription-return', 'support'];
     const validViews = [...publicViews, ...appViews, 'onboarding'];
 
     if (!validViews.includes(viewName)) {
@@ -3564,6 +3564,11 @@ window.KivoApp = {
         break;
       case 'analytics':
         this.renderAnalytics();
+        break;
+      case 'caisse':
+        if (window.KivoCaisse && typeof window.KivoCaisse.open === 'function') {
+          window.KivoCaisse.open();
+        }
         break;
       case 'team':
         this.renderTeam();
@@ -10411,7 +10416,7 @@ window.KivoApp = {
     if (idInput) idInput.value = memberId;
     if (labelEl) labelEl.textContent = member.name ? `${member.name} (${member.email})` : member.email;
 
-    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai'].forEach(k => {
+    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai', 'caisse'].forEach(k => {
       const chk = document.getElementById(`perm-chk-${k}`);
       if (chk) chk.checked = current[k] === true;
     });
@@ -10424,7 +10429,7 @@ window.KivoApp = {
     if (!memberId) return;
 
     const permissions = {};
-    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai'].forEach(k => {
+    ['invoices', 'quotes', 'clients', 'analytics', 'services', 'catalog', 'ai', 'caisse'].forEach(k => {
       const chk = document.getElementById(`perm-chk-${k}`);
       permissions[k] = !!(chk && chk.checked);
     });
@@ -17393,10 +17398,11 @@ window.KivoApp = {
       analytics: true,
       services: true,
       catalog: false,
-      ai: false
+      ai: false,
+      caisse: false
     };
     if (!this.isTeamMember()) {
-      return { invoices: true, quotes: true, clients: true, analytics: true, services: true, catalog: true, ai: true };
+      return { invoices: true, quotes: true, clients: true, analytics: true, services: true, catalog: true, ai: true, caisse: true };
     }
     const raw = (this._workspace && this._workspace.permissions) || (this._company && this._company.permissions) || null;
     if (!raw || typeof raw !== 'object') return defaults;
@@ -17418,6 +17424,7 @@ window.KivoApp = {
     const p = this.getMemberPermissions();
     if (k === 'documents' || k === 'document-builder') return !!(p.invoices || p.quotes);
     if (k === 'products-services') return !!p.services;
+    if (k === 'caisse') return !!p.caisse;
     if (Object.prototype.hasOwnProperty.call(p, k)) return !!p[k];
     return false;
   },
@@ -17476,6 +17483,12 @@ window.KivoApp = {
         view: 'analytics',
         label: 'Statistiques',
         icon: '<line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" />'
+      },
+      {
+        show: !!perms.caisse,
+        view: 'caisse',
+        label: 'KIVO Caisse',
+        icon: '<path d="M3 3h18v4H3z" /><path d="M4 7h16v14H4z" /><path d="M8 11h8" /><path d="M8 15h4" />'
       },
       {
         show: true,
