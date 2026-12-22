@@ -1540,13 +1540,13 @@ h3 { font-size: 1.15rem; line-height: 1.4; }
 .col-doc-client,
 .col-th-client {
   overflow: hidden;
-  max-width: 132px;
+  max-width: 118px;
 }
 
 .col-doc-emitter,
 .col-th-emitter {
   overflow: hidden;
-  max-width: 135px;
+  max-width: 118px;
 }
 
 .col-doc-client .client-name-cell {

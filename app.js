@@ -4534,9 +4534,21 @@ window.KivoApp = {
           if (chkDep && rowDep) rowDep.style.display = chkDep.checked ? 'flex' : 'none';
         }
         this.updateLiveInvoicePreview();
+        {
+          const previewCol = document.querySelector('.builder-preview-column');
+          if (previewCol && typeof ResizeObserver === 'function' && !this._previewResizeObserver) {
+            this._previewResizeObserver = new ResizeObserver(() => {
+              if (this.activeView === 'document-builder') {
+                this._resizeLivePreviewSheet();
+              }
+            });
+            this._previewResizeObserver.observe(previewCol);
+          }
+        }
         if (typeof requestAnimationFrame === 'function') {
           requestAnimationFrame(() => this._resizeLivePreviewSheet());
         }
+        setTimeout(() => { if (this.activeView === 'document-builder') this._resizeLivePreviewSheet(); }, 180);
         break;
       default:
         break;
@@ -5500,7 +5512,7 @@ window.KivoApp = {
     const emitterTitle = [rawEmitterName, rawEmitterEmail].filter(Boolean).join(' — ');
     const safeEmitterTitle = (typeof escapeHtml === 'function') ? escapeHtml(emitterTitle) : emitterTitle;
     const emitterCellHtml = (isOwnerViewer && (safeEmitterName || safeEmitterEmail))
-      ? `<div style="font-weight: 600; font-size: 0.78rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 126px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.69rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 126px;">${safeEmitterEmail}</div>` : ''}`
+      ? `<div style="font-weight: 600; font-size: 0.78rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px;">${safeEmitterName || safeEmitterEmail}</div>${safeEmitterEmail && safeEmitterName ? `<div style="font-size: 0.68rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 112px;">${safeEmitterEmail}</div>` : ''}`
       : `<span style="font-size: 0.78rem; color: var(--text-muted);">—</span>`;
 
     const isRecentlyUpdated = this._recentlyUpdatedDocId && (this._recentlyUpdatedDocId === doc.id);
@@ -7324,7 +7336,10 @@ window.KivoApp = {
     const el = previewContainer || document.getElementById('live-paper-preview-container');
     if (!el) return;
     const stackWrap = document.getElementById('builder-paper-stack') || el.parentElement;
-    const availW = (stackWrap && stackWrap.clientWidth) || el.clientWidth || window.innerWidth;
+    const previewCol = el.closest ? el.closest('.builder-preview-column') : document.querySelector('.builder-preview-column');
+    const stackW = stackWrap ? stackWrap.clientWidth : 0;
+    const colW = previewCol ? Math.max(0, previewCol.clientWidth - 48) : 0;
+    const availW = (stackW > 0 && colW > 0) ? Math.min(stackW, colW) : (stackW || colW || 0);
     if (!availW || availW <= 0) return;
 
     const firstChild = el.firstElementChild;
@@ -7334,8 +7349,8 @@ window.KivoApp = {
       ? (pagesCount * 1123 + Math.max(0, pagesCount - 1) * 22)
       : 1123;
 
-    const targetW = Math.max(240, availW - 28);
-    const scale = targetW >= 794 ? 1 : Math.max(0.3, targetW / 794);
+    const targetW = Math.max(220, availW - 24);
+    const scale = targetW >= 794 ? 1 : Math.max(0.28, targetW / 794);
 
     const scaledW = Math.round(794 * scale);
     const scaledH = Math.round(sheetH * scale);
