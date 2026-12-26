@@ -1678,7 +1678,6 @@ window.KivoApp = {
         'modal-change-password',
         'modal-connected-accounts',
         'modal-add-seat',
-        'modal-accounting-export',
         'modal-template-editor'
       ];
       modalIds.forEach(function(id) {
@@ -13185,83 +13184,211 @@ window.KivoApp = {
     }
   },
 
-  /** Export PDF de la liste des factures/devis */
+  /**
+   * Génère et télécharge directement un fichier PDF multi-pages à partir d'un contenu HTML.
+   */
+  _downloadHtmlAsPdf: async function (bodyHtml, filename, opts = {}) {
+    const JsPDF = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+    const isLandscape = opts.orientation === 'landscape';
+    const captureWidth = isLandscape ? 1123 : 794;
+    const pageAspect = isLandscape ? (210 / 297) : (297 / 210);
+
+    if (typeof html2canvas === 'undefined' || !JsPDF) {
+      const printWin = window.open('', '_blank');
+      if (printWin) {
+        printWin.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${filename}</title></head><body style="font-family:Inter,Arial,sans-serif;padding:24px;background:#FFF;color:#0F172A;">${bodyHtml}<script>window.onload=function(){window.print();};</script></body></html>`);
+        printWin.document.close();
+        this.showToast('Ouverture de la boîte d\'impression PDF...', 'info');
+      } else {
+        this.showToast('Module PDF indisponible. Vérifiez votre connexion.', 'error');
+      }
+      return;
+    }
+
+    let iframe = null;
+    let overlay = null;
+    try {
+      overlay = document.createElement('div');
+      overlay.id = 'kivo-pdf-loading-overlay';
+      overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,0.75);z-index:999999;display:flex;align-items:center;justify-content:center;color:#fff;font-family:Inter,sans-serif;backdrop-filter:blur(2px);';
+      overlay.innerHTML = `<div style="background:#1E293B;padding:20px 28px;border-radius:12px;display:flex;align-items:center;gap:14px;box-shadow:0 20px 40px rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.1);"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" style="animation:spin 0.9s linear infinite;"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span style="font-size:14px;font-weight:600;">Génération du PDF en cours...</span></div>`;
+      document.body.appendChild(overlay);
+
+      iframe = document.createElement('iframe');
+      iframe.style.cssText = `position:fixed;left:-12000px;top:0;width:${captureWidth}px;height:1400px;border:0;visibility:hidden;pointer-events:none;background:#FFFFFF;`;
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      doc.open();
+      doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+        :root{
+          --bg-card:#FFFFFF;--bg-main:#F8FAFC;--bg-subtle:#F1F5F9;
+          --text-primary:#0F172A;--text-secondary:#334155;--text-muted:#64748B;
+          --border-color:#E2E8F0;--primary:#4F46E5;--font-heading:Inter,Arial,sans-serif;
+        }
+        *{box-sizing:border-box;}
+        html,body{margin:0;padding:0;background:#FFFFFF;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Arial,sans-serif;width:${captureWidth}px;}
+        .kivo-pdf-wrap{padding:32px 36px;width:${captureWidth}px;background:#FFFFFF;}
+        .kivo-pdf-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #4F46E5;padding-bottom:14px;margin-bottom:18px;}
+        .kivo-pdf-title{margin:0;font-size:20px;font-weight:800;color:#0F172A;}
+        .kivo-pdf-sub{margin:4px 0 0;font-size:12px;color:#475569;}
+        table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px;}
+        th{background:#F1F5F9;text-align:left;padding:9px 8px;border-bottom:2px solid #CBD5E1;font-weight:700;color:#1E293B;text-transform:uppercase;font-size:10px;letter-spacing:0.03em;}
+        td{padding:8px;border-bottom:1px solid #E2E8F0;color:#1E293B;vertical-align:middle;}
+        tr:nth-child(even) td{background:#FAFAFA;}
+        ${opts.extraCss || ''}
+      </style></head><body><div class="kivo-pdf-wrap">${bodyHtml}</div></body></html>`);
+      doc.close();
+
+      await new Promise(r => setTimeout(r, 180));
+      const wrapEl = doc.querySelector('.kivo-pdf-wrap') || doc.body;
+      const fullH = Math.max(400, wrapEl.scrollHeight || doc.body.scrollHeight || 900);
+      iframe.style.height = fullH + 'px';
+
+      const canvas = await html2canvas(doc.body, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#FFFFFF',
+        width: captureWidth,
+        height: fullH,
+        windowWidth: captureWidth,
+        windowHeight: fullH,
+        scrollX: 0,
+        scrollY: 0
+      });
+
+      const pdf = new JsPDF({
+        orientation: isLandscape ? 'landscape' : 'portrait',
+        unit: 'mm',
+        format: 'a4',
+        compress: true
+      });
+      const pdfW = isLandscape ? 297 : 210;
+      const pdfH = isLandscape ? 210 : 297;
+      const pageHeightPx = Math.round(canvas.width * pageAspect);
+      const bodyRect = doc.body.getBoundingClientRect();
+      const rowBounds = Array.from(doc.querySelectorAll('tr')).map(tr => {
+        const r = tr.getBoundingClientRect();
+        return { top: (r.top - bodyRect.top) * 2, bottom: (r.bottom - bodyRect.top) * 2 };
+      });
+
+      let currentY = 0;
+      let pageIdx = 0;
+      const totalH = canvas.height;
+
+      while (currentY < totalH) {
+        const rem = totalH - currentY;
+        if (pageIdx > 0 && rem < 40) break;
+
+        let nextY = currentY + pageHeightPx;
+        let sliceH = pageHeightPx;
+        if (nextY >= totalH) {
+          sliceH = rem;
+          nextY = totalH;
+        } else {
+          for (const rb of rowBounds) {
+            if (nextY > rb.top + 4 && nextY < rb.bottom - 4 && rb.top > currentY + pageHeightPx * 0.35) {
+              nextY = Math.floor(rb.top);
+              sliceH = nextY - currentY;
+              break;
+            }
+          }
+        }
+        if (sliceH <= 15 && pageIdx > 0) break;
+
+        const pgCanvas = document.createElement('canvas');
+        pgCanvas.width = canvas.width;
+        pgCanvas.height = pageHeightPx;
+        const pgCtx = pgCanvas.getContext('2d');
+        pgCtx.fillStyle = '#FFFFFF';
+        pgCtx.fillRect(0, 0, pgCanvas.width, pgCanvas.height);
+        pgCtx.drawImage(canvas, 0, currentY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+        if (pageIdx > 0) pdf.addPage('a4', isLandscape ? 'landscape' : 'portrait');
+        pdf.addImage(pgCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pdfW, pdfH);
+        pageIdx++;
+        currentY = nextY;
+      }
+
+      pdf.save(filename);
+      this.showToast('Export PDF téléchargé avec succès.', 'success');
+    } catch (err) {
+      console.error('[KivoApp] _downloadHtmlAsPdf error:', err);
+      this.showToast("Erreur lors de la génération du fichier PDF.", 'error');
+    } finally {
+      if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }
+  },
+
+  /** Export PDF de la liste des factures/devis (téléchargement direct .pdf) */
   exportDocsPdf: function () {
     const docs = this.getFilteredDocuments();
     if (!docs || docs.length === 0) {
       this.showToast('Aucun document à exporter.', 'warning');
       return;
     }
-    const currency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
+    const defaultCurrency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
     const dateStr = new Date().toISOString().split('T')[0];
+    const esc = (typeof window.escapeHtml === 'function') ? window.escapeHtml : (s => String(s || ''));
+    const isOwner = !this.isTeamMember();
+    const bizName = esc(this.getBusinessName());
 
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      this.showToast('Veuillez autoriser les popups pour générer le PDF.', 'warning');
-      return;
-    }
-
+    let totalAmount = 0;
     const rowsHtml = docs.map(d => {
-      const isPaid = d.status === 'paid' || d.status === 'payée' || d.status === 'payee';
-      const statusLabel = isPaid ? 'Payée' : (d.status === 'sent' ? 'Envoyée' : (d.status === 'draft' ? 'Brouillon' : (d.status === 'overdue' ? 'En retard' : d.status)));
+      this._repairDocumentTotals(d);
+      const amt = Number(d.total) || 0;
+      totalAmount += amt;
+      const docCur = esc(d.currency || defaultCurrency);
+      const statusLabel = esc(this._translateDocStatusLabel(d.status, d.type));
+      const emitter = esc([d.createdByName, d.createdByEmail].filter(Boolean).join(' — ') || '—');
       return `
         <tr>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:600;">${d.number || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${d.type === 'quote' ? 'Devis' : 'Facture'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${d.clientName || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${d.issueDate || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${d.dueDate || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${statusLabel}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;">${(d.total || 0).toLocaleString('fr-FR')} ${currency}</td>
+          <td style="font-weight:700;white-space:nowrap;">${esc(d.number || '-')}</td>
+          <td>${d.type === 'quote' ? 'Devis' : 'Facture'}</td>
+          <td>${esc(d.clientName || '-')}</td>
+          ${isOwner ? `<td style="font-size:10.5px;color:#475569;">${emitter}</td>` : ''}
+          <td style="white-space:nowrap;">${esc(this.fmtDate(d.issueDate || d.date || d.createdAt))}</td>
+          <td style="white-space:nowrap;">${esc(this.fmtDate(d.dueDate))}</td>
+          <td style="white-space:nowrap;">${statusLabel}</td>
+          <td style="text-align:right;font-weight:700;white-space:nowrap;">${amt.toLocaleString('fr-FR')} ${docCur}</td>
         </tr>
       `;
     }).join('');
 
-    const totalAmount = docs.reduce((sum, d) => sum + (d.total || 0), 0);
+    const htmlBody = `
+      <div class="kivo-pdf-head">
+        <div>
+          <h1 class="kivo-pdf-title">${bizName} — Liste des Documents</h1>
+          <p class="kivo-pdf-sub">Exporté le ${new Date().toLocaleDateString('fr-FR')} • ${docs.length} document(s)</p>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:10px;text-transform:uppercase;color:#64748B;font-weight:700;">Total cumulé</div>
+          <div style="font-size:17px;font-weight:800;color:#4F46E5;">${totalAmount.toLocaleString('fr-FR')} ${esc(defaultCurrency)}</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Numéro</th>
+            <th>Type</th>
+            <th>Client</th>
+            ${isOwner ? '<th>Émis par</th>' : ''}
+            <th>Émission</th>
+            <th>Échéance</th>
+            <th>Statut</th>
+            <th style="text-align:right;">Montant TTC</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
 
-    printWin.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>KIVO_Documents_${dateStr}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
-          h1 { margin: 0 0 4px; font-size: 20px; color: #1E293B; }
-          p { margin: 0 0 16px; font-size: 13px; color: #64748B; }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
-          th { background: #F8FAFC; text-align: left; padding: 8px 10px; border-bottom: 2px solid #CBD5E1; font-weight: 700; color: #334155; }
-          @media print { body { padding: 0; } @page { margin: 1.5cm; } }
-        </style>
-      </head>
-      <body>
-        <h1>KIVO MATIQUE — Liste des Documents</h1>
-        <p>Exporté le ${new Date().toLocaleDateString('fr-FR')} • ${docs.length} document(s) • Total : ${totalAmount.toLocaleString('fr-FR')} ${currency}</p>
-        <table>
-          <thead>
-            <tr>
-              <th>Numéro</th>
-              <th>Type</th>
-              <th>Client</th>
-              <th>Date d'émission</th>
-              <th>Échéance</th>
-              <th>Statut</th>
-              <th style="text-align:right;">Montant TTC</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
-      </body>
-      </html>
-    `);
-    printWin.document.close();
-    this.showToast('Génération du PDF des documents en cours...', 'info');
+    this._downloadHtmlAsPdf(htmlBody, `KIVO_Documents_${dateStr}.pdf`, { orientation: 'landscape' });
   },
 
-  /** Export PDF de la liste des clients */
+  /** Export PDF de la liste des clients (téléchargement direct .pdf) */
   exportClientsPdf: function () {
     const clients = (this.state && this.state.clients) || [];
     if (!clients || clients.length === 0) {
@@ -13270,74 +13397,57 @@ window.KivoApp = {
     }
     const currency = (this.state && this.state.business && this.state.business.currency) || 'FCFA';
     const dateStr = new Date().toISOString().split('T')[0];
-
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      this.showToast('Veuillez autoriser les popups pour générer le PDF.', 'warning');
-      return;
-    }
+    const esc = (typeof window.escapeHtml === 'function') ? window.escapeHtml : (s => String(s || ''));
+    const bizName = esc(this.getBusinessName());
 
     const rowsHtml = clients.map(c => {
       const clientDocs = (this.state.documents || []).filter(d => d.clientId === c.id || d.clientName === c.name);
-      const totalInvoiced = clientDocs.reduce((sum, d) => sum + (d.total || 0), 0);
+      const totalInvoiced = clientDocs.reduce((sum, d) => sum + (Number(d.total) || 0), 0);
       const totalPaid = clientDocs
-        .filter(d => d.status === 'paid' || d.status === 'accepted')
-        .reduce((sum, d) => sum + (d.amountPaid || d.total || 0), 0);
+        .filter(d => {
+          const st = String(d.status || '').toLowerCase().trim();
+          return st === 'paid' || st === 'payée' || st === 'payee' || st === 'accepted';
+        })
+        .reduce((sum, d) => sum + (Number(d.amountPaid != null ? d.amountPaid : d.total) || 0), 0);
       const balanceDue = Math.max(0, totalInvoiced - totalPaid);
 
       return `
         <tr>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;font-weight:600;">${c.name || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${c.company || c.taxId || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${c.email || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;">${c.phone || '-'}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;">${totalInvoiced.toLocaleString('fr-FR')} ${currency}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;color:#16A34A;">${totalPaid.toLocaleString('fr-FR')} ${currency}</td>
-          <td style="padding:8px 10px;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:700;color:${balanceDue > 0 ? '#DC2626' : '#16A34A'};">${balanceDue.toLocaleString('fr-FR')} ${currency}</td>
+          <td style="font-weight:700;">${esc(c.name || '-')}</td>
+          <td>${esc(c.company || c.taxId || '-')}</td>
+          <td>${esc(c.email || '-')}</td>
+          <td style="white-space:nowrap;">${esc(c.phone || '-')}</td>
+          <td style="text-align:right;white-space:nowrap;">${totalInvoiced.toLocaleString('fr-FR')} ${esc(currency)}</td>
+          <td style="text-align:right;white-space:nowrap;color:#16A34A;font-weight:600;">${totalPaid.toLocaleString('fr-FR')} ${esc(currency)}</td>
+          <td style="text-align:right;white-space:nowrap;font-weight:700;color:${balanceDue > 0 ? '#DC2626' : '#16A34A'};">${balanceDue.toLocaleString('fr-FR')} ${esc(currency)}</td>
         </tr>
       `;
     }).join('');
 
-    printWin.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>KIVO_Clients_${dateStr}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
-          h1 { margin: 0 0 4px; font-size: 20px; color: #1E293B; }
-          p { margin: 0 0 16px; font-size: 13px; color: #64748B; }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
-          th { background: #F8FAFC; text-align: left; padding: 8px 10px; border-bottom: 2px solid #CBD5E1; font-weight: 700; color: #334155; }
-          @media print { body { padding: 0; } @page { margin: 1.5cm; } }
-        </style>
-      </head>
-      <body>
-        <h1>KIVO MATIQUE — Répertoire Clients</h1>
-        <p>Exporté le ${new Date().toLocaleDateString('fr-FR')} • ${clients.length} client(s)</p>
-        <table>
-          <thead>
-            <tr>
-              <th>Client</th>
-              <th>Entreprise</th>
-              <th>Email</th>
-              <th>Téléphone</th>
-              <th style="text-align:right;">Total Facturé</th>
-              <th style="text-align:right;">Encaissé</th>
-              <th style="text-align:right;">Solde dû</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
-      </body>
-      </html>
-    `);
-    printWin.document.close();
-    this.showToast('Génération du PDF clients en cours...', 'info');
+    const htmlBody = `
+      <div class="kivo-pdf-head">
+        <div>
+          <h1 class="kivo-pdf-title">${bizName} — Répertoire Clients</h1>
+          <p class="kivo-pdf-sub">Exporté le ${new Date().toLocaleDateString('fr-FR')} • ${clients.length} client(s)</p>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Entreprise</th>
+            <th>Email</th>
+            <th>Téléphone</th>
+            <th style="text-align:right;">Total Facturé</th>
+            <th style="text-align:right;">Encaissé</th>
+            <th style="text-align:right;">Solde dû</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+
+    this._downloadHtmlAsPdf(htmlBody, `KIVO_Clients_${dateStr}.pdf`, { orientation: 'landscape' });
   },
 
   /** Export CSV des Rapports & Statistiques */
@@ -13434,121 +13544,29 @@ window.KivoApp = {
     }
   },
 
-  /** Export PDF des Rapports */
+  /** Export PDF des Rapports (téléchargement direct .pdf) */
   exportAnalyticsPdf: function () {
     const analyticsEl = document.getElementById('analytics-content');
-    if (!analyticsEl) {
-      window.print();
-      return;
-    }
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      window.print();
+    if (!analyticsEl || !analyticsEl.innerHTML.trim()) {
+      this.showToast('Aucune donnée de rapport à exporter.', 'warning');
       return;
     }
     const dateStr = new Date().toISOString().split('T')[0];
-    printWin.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>KIVO_Rapport_${dateStr}</title>
-        <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 24px; color: #0F172A; }
-          h1 { margin: 0 0 4px; font-size: 20px; color: #1E293B; }
-          p { margin: 0 0 16px; font-size: 13px; color: #64748B; }
-          @media print { body { padding: 0; } @page { margin: 1cm; } }
-        </style>
-      </head>
-      <body>
-        <h1>KIVO MATIQUE — Rapport Financier & Statistiques</h1>
-        <p>Exporté le ${new Date().toLocaleDateString('fr-FR')}</p>
-        <div>${analyticsEl.innerHTML}</div>
-        <script>
-          window.onload = function() { window.print(); };
-        </script>
-      </body>
-      </html>
-    `);
-    printWin.document.close();
-    this.showToast('Génération du PDF du rapport en cours...', 'info');
-  },
-
-  /** Ouvre la modale d'Export Comptable (FEC / CSV standard / Sage / QuickBooks) */
-  openAccountingExportModal: function () {
-    this.openModal('modal-accounting-export');
-  },
-
-  /** Génère et télécharge le fichier d'export comptable (FEC ou CSV) */
-  downloadAccountingExport: function (format) {
-    const docs = (this.state && this.state.documents) || [];
-    const dateStr = new Date().toISOString().split('T')[0];
-
-    if (docs.length === 0) {
-      this.showToast('Aucun document à exporter.', 'warning');
-      return;
-    }
-
-    if (format === 'fec') {
-      // Format FEC officiel français (tab-separated standard)
-      const headers = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'];
-      const rows = [];
-      let ecritureIdx = 1;
-
-      docs.forEach(doc => {
-        const docDate = (doc.issueDate || dateStr).replace(/-/g, '');
-        const ref = doc.number || `DOC-${ecritureIdx}`;
-        const total = (doc.total || 0).toFixed(2).replace('.', ',');
-        const ht = (doc.subtotal || doc.total || 0).toFixed(2).replace('.', ',');
-        const tva = (doc.taxAmount || 0).toFixed(2).replace('.', ',');
-
-        // Ligne Client (Débit 411000)
-        rows.push(['VT', 'Ventes', ecritureIdx, docDate, '411000', 'Clients', '', '', ref, docDate, `Facture ${ref}`, total, '0,00', '', '', docDate, '', ''].join('\t'));
-        // Ligne Vente (Crédit 706000)
-        rows.push(['VT', 'Ventes', ecritureIdx, docDate, '706000', 'Prestations de services', '', '', ref, docDate, `Facture ${ref}`, '0,00', ht, '', '', docDate, '', ''].join('\t'));
-        // Ligne TVA si applicable (Crédit 445710)
-        if (doc.taxAmount > 0) {
-          rows.push(['VT', 'Ventes', ecritureIdx, docDate, '445710', 'TVA collectée', '', '', ref, docDate, `TVA ${ref}`, '0,00', tva, '', '', docDate, '', ''].join('\t'));
-        }
-        ecritureIdx++;
-      });
-
-      const fecContent = [headers.join('\t'), ...rows].join('\r\n');
-      const blob = new Blob([fecContent], { type: 'text/plain;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `FEC_${dateStr}.txt`;
-      link.click();
-      this.showToast('Fichier FEC exporté avec succès.', 'success');
-    } else {
-      // Export CSV Comptable standard
-      const headers = ['Journal', 'Date', 'Pièce', 'Compte', 'Libellé Compte', 'Libellé Écriture', 'Débit', 'Crédit'];
-      const rows = [];
-
-      docs.forEach(doc => {
-        const dDate = doc.issueDate || dateStr;
-        const ref = doc.number || '';
-        const total = doc.total || 0;
-        const ht = doc.subtotal || doc.total || 0;
-        const tva = doc.taxAmount || 0;
-
-        rows.push(['VT', dDate, ref, '411000', 'Clients', `Facture ${ref}`, total, 0].map(v => `"${v}"`).join(';'));
-        rows.push(['VT', dDate, ref, '706000', 'Ventes', `Facture ${ref}`, 0, ht].map(v => `"${v}"`).join(';'));
-        if (tva > 0) {
-          rows.push(['VT', dDate, ref, '445710', 'TVA collectée', `TVA ${ref}`, 0, tva].map(v => `"${v}"`).join(';'));
-        }
-      });
-
-      const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\r\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
-      link.download = `KIVO_Compta_${dateStr}.csv`;
-      link.click();
-      this.showToast('Export comptable CSV téléchargé.', 'success');
-    }
-
-    this.closeModal('modal-accounting-export');
+    const esc = (typeof window.escapeHtml === 'function') ? window.escapeHtml : (s => String(s || ''));
+    const bizName = esc(this.getBusinessName());
+    const htmlBody = `
+      <div class="kivo-pdf-head">
+        <div>
+          <h1 class="kivo-pdf-title">${bizName} — Rapport Financier &amp; Statistiques</h1>
+          <p class="kivo-pdf-sub">Exporté le ${new Date().toLocaleDateString('fr-FR')}</p>
+        </div>
+      </div>
+      <div>${analyticsEl.innerHTML}</div>
+    `;
+    this._downloadHtmlAsPdf(htmlBody, `KIVO_Rapport_${dateStr}.pdf`, {
+      orientation: 'portrait',
+      extraCss: '.card{border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:14px;background:#FFFFFF;}'
+    });
   },
 
   /**
