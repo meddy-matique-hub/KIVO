@@ -36,6 +36,8 @@ copyFile('kivo-caisse.css', 'kivo-caisse.css');
 
 // Scripts KIVO Caisse
 [
+  'js/vendor/supabase.min.js',
+  'js/vendor/jspdf.umd.min.js',
   'js/caisse-config.js',
   'js/kivo-native-bridge.js',
   'js/kivo-caisse-core.js',

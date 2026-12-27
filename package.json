@@ -23,6 +23,7 @@
     "files": [
       "caisse.html",
       "kivo-caisse.css",
+      "js/vendor/**/*",
       "js/caisse-config.js",
       "js/kivo-native-bridge.js",
       "js/kivo-caisse-core.js",

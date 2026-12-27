@@ -139,9 +139,9 @@
 
   <div id="kc-toast-stack" aria-live="polite"></div>
 
-  <!-- Scripts optionnels en ligne (async : ne bloque jamais le démarrage hors ligne) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" async></script>
+  <!-- Librairies locales Same-Origin (zéro blocage CDN / Tracking Prevention) -->
+  <script src="js/vendor/supabase.min.js?v=2.0"></script>
+  <script src="js/vendor/jspdf.umd.min.js?v=2.5" defer></script>
 
   <!-- Config & Pont léger KIVO standalone -->
   <script src="js/caisse-config.js?v=1.0"></script>

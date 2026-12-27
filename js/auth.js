@@ -196,6 +196,9 @@ window.KivoAuth = {
   },
 
   signUp: async function(email, password, displayName) {
+    if (!window.KivoDb || !window.KivoDb.supabase) {
+      return { error: { message: 'Service d’authentification indisponible. Rechargez la page.' } };
+    }
     const { data, error } = await KivoDb.supabase.auth.signUp({
       email,
       password,
@@ -213,6 +216,9 @@ window.KivoAuth = {
   },
 
   signIn: async function(email, password) {
+    if (!window.KivoDb || !window.KivoDb.supabase) {
+      return { error: { message: 'Service d’authentification indisponible. Rechargez la page.' } };
+    }
     const { data, error } = await KivoDb.supabase.auth.signInWithPassword({ email, password });
     if (error) {
       console.error('[KivoAuth] signIn error:', error.message);
@@ -223,6 +229,11 @@ window.KivoAuth = {
 
   signInWithGoogle: async function() {
     console.log('[KivoAuth] Initiating Google OAuth...');
+    if (!window.KivoDb || !window.KivoDb.supabase) {
+      const err = { message: 'Client d’authentification non chargé. Rechargez la page.' };
+      console.error('[KivoAuth] Google OAuth aborted:', err.message);
+      return { error: err };
+    }
     const { data, error } = await KivoDb.supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
