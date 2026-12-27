@@ -73,6 +73,7 @@
     { id: 'cash', label: 'Espèces' },
     { id: 'mobile', label: 'Mobile Money' },
     { id: 'card', label: 'Carte' },
+    { id: 'mixed', label: 'Paiement mixte' },
     { id: 'transfer', label: 'Virement' },
     { id: 'credit', label: 'Crédit / Autre' }
   ];
@@ -108,17 +109,22 @@
   }
 
   const DEFAULT_SETTINGS = {
+    receiptTitle: 'RECEIPT',
     receiptHeader: '',
-    receiptFooter: 'Merci de votre visite !',
+    receiptFooter: 'THANK YOU ! / MERCI DE VOTRE VISITE',
     ticketPrefix: 'T-',
     currency: '',
     defaultTaxRate: 0,
     taxIncluded: true,
     lowStockThreshold: 5,
     autoPrint: false,
-    printerMode: 'browser', // 'browser' (navigateur/PDF) | 'bluetooth' (ESC/POS)
+    showLogoOnReceipt: false,
+    useDotLeader: true,
+    printerMode: 'browser', // 'browser' | 'bluetooth' | 'desktop_tcp'
     printerWidth: '80',     // '58' | '80' mm
     printerName: '',
+    printerHost: '',
+    printerPort: 9100,
     updatedAt: ''
   };
 
@@ -326,7 +332,7 @@
         registers: [{
           id: regId, establishmentId: estId, name: 'Caisse 1', code: 'C1', createdAt: now, updatedAt: now
         }],
-        products: [], sessions: [], sales: [], returns: [], movements: [],
+        products: [], sessions: [], sales: [], heldSales: [], expenses: [], returns: [], movements: [],
         activeCompanyId: companyId, activeEstablishmentId: estId, activeRegisterId: regId,
         counters: { ticket: 1, return: 1 }
       };
@@ -339,7 +345,7 @@
       d.counters = d.counters || { ticket: 1, return: 1 };
       if (typeof d.counters.ticket !== 'number') d.counters.ticket = 1;
       if (typeof d.counters.return !== 'number') d.counters.return = 1;
-      ['companies', 'establishments', 'registers', 'products', 'sessions', 'sales', 'returns', 'movements'].forEach(function (k) {
+      ['companies', 'establishments', 'registers', 'products', 'sessions', 'sales', 'heldSales', 'expenses', 'returns', 'movements'].forEach(function (k) {
         if (!Array.isArray(d[k])) d[k] = [];
       });
       d.companies.forEach(function (c) {
@@ -889,7 +895,7 @@
         return Object.assign({}, l, { lineTotal: after });
       });
       out.tax = round2(tax);
-      out.total = round2(out.subtotal - out.discount);
+      out.total = s.taxIncluded ? round2(out.subtotal - out.discount) : round2(out.subtotal - out.discount + out.tax);
       return out;
     },
 
@@ -898,14 +904,17 @@
        ------------------------------------------------------------------- */
     nextTicketNumber: function () {
       const prefix = this.data.settings.ticketPrefix == null ? 'T-' : String(this.data.settings.ticketPrefix);
+      const reg = this.register();
+      const regCode = (reg && reg.code) ? String(reg.code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') : '';
       let counter = num(this.data.counters.ticket, 1);
       const maxExisting = (this.data.sales || []).reduce(function (m, s) {
-        const digits = String(s.number || '').replace(/\D/g, '');
-        return Math.max(m, num(digits, 0));
+        const parts = String(s.number || '').match(/(\d+)$/);
+        return Math.max(m, parts ? num(parts[1], 0) : 0);
       }, 0);
       counter = Math.max(counter, maxExisting + 1);
       this.data.counters.ticket = counter + 1;
-      return prefix + pad(counter, 5);
+      const basePrefix = prefix + (regCode && (this._mode === 'lan_server' || this._mode === 'lan_client') ? regCode + '-' : '');
+      return basePrefix + pad(counter, 5);
     },
     nextReturnNumber: function () {
       const n = num(this.data.counters.return, 1);
@@ -1040,6 +1049,7 @@
       return (this.data.sales || []).find(function (s) { return s.id === id; }) || null;
     },
     saleStatus: function (sale) {
+      if (sale && sale.status === 'voided') return 'voided';
       const returned = num(sale.returnedTotal, 0);
       if (returned > 0 && returned >= num(sale.total, 0) - 0.01) return 'refunded';
       if (returned > 0) return 'partial';
@@ -1047,13 +1057,17 @@
     },
     saleStatusBadge: function (sale) {
       const st = this.saleStatus(sale);
+      if (st === 'voided') return '<span class="kc-badge kc-badge-slate">Annulé</span>';
       if (st === 'refunded') return '<span class="kc-badge kc-badge-red">Remboursé</span>';
       if (st === 'partial') return '<span class="kc-badge kc-badge-amber">Retour partiel</span>';
       return '<span class="kc-badge kc-badge-green">Payé</span>';
     },
     salePaymentLabel: function (sale) {
-      const p = (sale.payments && sale.payments[0]) || null;
-      return p ? methodLabel(p.method) : '—';
+      if (!sale || !Array.isArray(sale.payments) || !sale.payments.length) return '—';
+      if (sale.payments.length > 1) {
+        return 'Mixte (' + sale.payments.map(function (p) { return methodLabel(p.method); }).join(' + ') + ')';
+      }
+      return methodLabel(sale.payments[0].method);
     },
     receiptHtml: function (sale, opts) {
       opts = opts || {};
@@ -1877,6 +1891,7 @@
           '<tr><td>Fond de caisse</td><td class="r">' + esc(Math.round(num(session.openingFloat, 0)).toLocaleString('fr-FR')) + '</td></tr>' +
           '<tr><td>Espèces encaissées</td><td class="r">' + esc(Math.round(stats.cashSales).toLocaleString('fr-FR')) + '</td></tr>' +
           '<tr><td>Espèces remboursées</td><td class="r">-' + esc(Math.round(stats.cashReturns).toLocaleString('fr-FR')) + '</td></tr>' +
+          (stats.expensesTotal > 0 ? '<tr><td>Dépenses de caisse</td><td class="r">-' + esc(Math.round(stats.expensesTotal).toLocaleString('fr-FR')) + '</td></tr>' : '') +
           '<tr class="grand"><td>Espèces attendues</td><td class="r">' + esc(Math.round(expected).toLocaleString('fr-FR')) + '</td></tr>' +
           (closed ? '<tr><td>Espèces comptées</td><td class="r">' + esc(Math.round(counted).toLocaleString('fr-FR')) + '</td></tr>' : '') +
           (closed ? '<tr><td>Écart</td><td class="r">' + (diff > 0 ? '+' : '') + esc(Math.round(diff).toLocaleString('fr-FR')) + '</td></tr>' : '') +

@@ -353,6 +353,7 @@
             '<div class="kc-field"><label>Mode d’impression</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerMode\', this.value)">' +
               '<option value="browser"' + ((s.printerMode || 'browser') === 'browser' ? ' selected' : '') + '>Navigateur / PDF</option>' +
               '<option value="bluetooth"' + (s.printerMode === 'bluetooth' ? ' selected' : '') + '>Imprimante Bluetooth (ESC/POS)</option>' +
+              '<option value="desktop_tcp"' + (s.printerMode === 'desktop_tcp' ? ' selected' : '') + '>Imprimante USB / Réseau PC (9100)</option>' +
             '</select></div>' +
             '<div class="kc-field"><label>Largeur du papier</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerWidth\', this.value)">' +
               '<option value="58"' + (String(s.printerWidth || '80') === '58' ? ' selected' : '') + '>58 mm (32 colonnes)</option>' +
@@ -627,8 +628,8 @@
     /* --- Paramètres --- */
     setSetting: function (key, value) {
       const s = this.data.settings;
-      if (key === 'taxIncluded' || key === 'autoPrint') s[key] = !!value;
-      else if (key === 'defaultTaxRate' || key === 'lowStockThreshold') s[key] = Math.max(0, num(value, 0));
+      if (key === 'taxIncluded' || key === 'autoPrint' || key === 'showLogoOnReceipt' || key === 'useDotLeader') s[key] = !!value;
+      else if (key === 'defaultTaxRate' || key === 'lowStockThreshold' || key === 'printerPort') s[key] = Math.max(0, num(value, 0));
       else s[key] = value == null ? '' : String(value);
       s.updatedAt = this._now();
       this.persist(['settings']);

@@ -1081,6 +1081,7 @@ window.KivoApp = {
     this._settingsSnapshot = null;
     this._settingsPendingSubTab = null;
     this.saveState();
+    if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
     this.updateUserBrandingUI();
     if (typeof this.updatePlanUsageBadge === 'function') this.updatePlanUsageBadge();
     if (typeof this.updateSubscriptionExpiryBanner === 'function') this.updateSubscriptionExpiryBanner();
@@ -2586,6 +2587,7 @@ window.KivoApp = {
     }
 
     this.saveState();
+    if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
     if (typeof this.updateSubscriptionExpiryBanner === 'function') {
       this.updateSubscriptionExpiryBanner();
     }
@@ -2858,6 +2860,7 @@ window.KivoApp = {
     demo.isOnboarded = true;
     this.state = demo;
     this.saveState();
+    if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
     this.updateUserBrandingUI();
     if (typeof this.updateSubscriptionExpiryBanner === 'function') {
       this.updateSubscriptionExpiryBanner();
@@ -4493,6 +4496,7 @@ window.KivoApp = {
         this.renderAnalytics();
         break;
       case 'caisse':
+        if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
         if (window.KivoCaisse && typeof window.KivoCaisse.open === 'function') {
           window.KivoCaisse.open();
         }
@@ -4552,6 +4556,34 @@ window.KivoApp = {
       default:
         break;
     }
+  },
+
+  _publishCaisseBizSnapshot: function () {
+    try {
+      const st = this.state || {};
+      const biz = st.business || {};
+      const snap = {
+        activeCompanyId: st.activeCompanyId || 'primary',
+        company: {
+          id: st.activeCompanyId || 'primary',
+          name: biz.company_name || biz.name || biz.owner || '',
+          owner: biz.owner || '',
+          phone: biz.phone || '',
+          email: biz.email || '',
+          address: biz.address || '',
+          logoUrl: biz.logoUrl || '',
+          taxId: biz.taxId || biz.nif || biz.niu || '',
+          tradeRegister: biz.rccm || biz.tradeRegister || '',
+          legalMentions: biz.legal || '',
+          currency: biz.currency || 'FCFA',
+          country: biz.country || 'Congo',
+          defaultVatRate: Number(biz.defaultVatRate) || 0
+        },
+        catalog: Array.isArray(st.catalog) ? st.catalog.slice(0, 1000) : [],
+        updatedAt: new Date().toISOString()
+      };
+      localStorage.setItem('kivo_caisse_biz_snapshot', JSON.stringify(snap));
+    } catch (_) {}
   },
 
   /**
@@ -4663,6 +4695,7 @@ window.KivoApp = {
     }
     this.state.business.logoUrl = '';
     this.saveState();
+    if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
     this.updateUserBrandingUI();
     if (typeof this.updateSubscriptionExpiryBanner === 'function') {
       this.updateSubscriptionExpiryBanner();
@@ -16533,6 +16566,7 @@ window.KivoApp = {
     biz.notifications.notifyPayment = false;
 
     this.saveState();
+    if (typeof this._publishCaisseBizSnapshot === 'function') this._publishCaisseBizSnapshot();
     this.updatePlanUsageBadge();
     this.updateUserBrandingUI();
     if (typeof this.updateSubscriptionExpiryBanner === 'function') {
@@ -19326,6 +19360,17 @@ window.KivoApp = {
         if (data.status === 'SUCCESS') {
           if (typeof this.syncFromSupabase === 'function') {
             await this.syncFromSupabase();
+          }
+
+          if (data.kind === 'caisse') {
+            renderScreen(
+              'KIVO Caisse activée !',
+              'Votre abonnement mensuel KIVO Caisse est actif. Vous pouvez encaisser immédiatement sans limite de ventes ni de tickets.',
+              '#D1FAE5',
+              '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
+              `<button class="btn btn-primary" onclick="KivoApp.navigate('caisse')">Ouvrir KIVO Caisse</button>`
+            );
+            return;
           }
 
           if (data.kind === 'seat') {

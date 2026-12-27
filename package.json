@@ -1,0 +1,65 @@
+{
+  "name": "kivo-caisse",
+  "version": "1.0.0",
+  "description": "KIVO Caisse — Point de vente multi-plateforme (Web mobile, Android APK, Desktop Windows & Serveur Supermarché LAN)",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start:caisse-server": "node local-server/server.js",
+    "start:desktop": "electron .",
+    "build:desktop": "electron-builder --win nsis --x64",
+    "build:caisse-web": "node scripts/prepare-caisse-web.js",
+    "cap:init-android": "node scripts/prepare-caisse-web.js && npx cap add android && node scripts/patch-android-manifest.js",
+    "cap:sync": "node scripts/prepare-caisse-web.js && npx cap sync android && node scripts/patch-android-manifest.js",
+    "build:android-debug": "node scripts/prepare-caisse-web.js && npx cap sync android && node scripts/patch-android-manifest.js && cd android && gradlew.bat assembleDebug",
+    "build:android-release": "node scripts/prepare-caisse-web.js && npx cap sync android && node scripts/patch-android-manifest.js && cd android && gradlew.bat assembleRelease",
+    "test:caisse": "node tests/test-caisse-suite.js"
+  },
+  "build": {
+    "appId": "com.kivo.caisse",
+    "productName": "KIVO Caisse",
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "caisse.html",
+      "kivo-caisse.css",
+      "js/caisse-config.js",
+      "js/kivo-native-bridge.js",
+      "js/kivo-caisse-core.js",
+      "js/kivo-caisse-views.js",
+      "js/kivo-caisse-admin.js",
+      "js/kivo-caisse-ext.js",
+      "local-server/**/*",
+      "desktop/**/*",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/caisse/icon.png",
+      "artifactName": "KIVO-Caisse-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KIVO Caisse"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  }
+}

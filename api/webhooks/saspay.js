@@ -4,7 +4,8 @@
  */
 
 const { supabaseFetch } = require('../_lib/supabase');
-const { verifyWebhookSignature, verifyAndFulfillPayment } = require('../_lib/saspay');
+const { verifyWebhookSignature, verifyAndFulfillPayment, verifyAndFulfillCaissePayment } = require('../_lib/saspay');
+const caisseConfig = require('../../js/caisse-config');
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
@@ -41,6 +42,21 @@ async function findPaymentFromWebhookData(data) {
   return null;
 }
 
+async function findCaissePaymentFromWebhookData(data) {
+  if (!data || typeof data !== 'object') return null;
+  const ref = data.metadata && data.metadata.payment_ref;
+  if (ref && String(ref).startsWith('caisse-')) {
+    const r = await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(String(ref))}&limit=1`);
+    if (r.status === 200 && Array.isArray(r.data) && r.data[0]) return r.data[0];
+  }
+  const sessionCandidates = [data.session_id, data.checkout_session_id, data.provider_session_id, data.id].filter(Boolean);
+  for (const sid of sessionCandidates) {
+    const r = await supabaseFetch(`/caisse_payments?provider_session_id=eq.${encodeURIComponent(String(sid))}&limit=1`);
+    if (r.status === 200 && Array.isArray(r.data) && r.data[0]) return r.data[0];
+  }
+  return null;
+}
+
 async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).end();
@@ -72,18 +88,31 @@ async function handler(req, res) {
 
   if (eventName === 'transaction.success') {
     try {
-      const payment = await findPaymentFromWebhookData(data);
-      if (payment) {
-        await verifyAndFulfillPayment(payment, supabaseFetch);
+      const caissePayment = (data.metadata && data.metadata.kind === 'caisse')
+        ? await findCaissePaymentFromWebhookData(data)
+        : null;
+      if (caissePayment) {
+        const periodDays = (caisseConfig.subscription && caisseConfig.subscription.periodDays) || 30;
+        await verifyAndFulfillCaissePayment(caissePayment, periodDays, supabaseFetch);
       } else {
-        // Fallback : revérifier tous les paiements pending des dernières 24h auprès de SasPay
-        const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-        const pendingRes = await supabaseFetch(
-          `/subscription_payments?status=eq.pending&created_at=gte.${encodeURIComponent(since)}&limit=50`
-        );
-        if (pendingRes.status === 200 && Array.isArray(pendingRes.data)) {
-          for (const row of pendingRes.data) {
-            await verifyAndFulfillPayment(row, supabaseFetch);
+        const payment = await findPaymentFromWebhookData(data);
+        if (payment) {
+          await verifyAndFulfillPayment(payment, supabaseFetch);
+        } else {
+          const fallbackCaisse = await findCaissePaymentFromWebhookData(data);
+          if (fallbackCaisse) {
+            const periodDays = (caisseConfig.subscription && caisseConfig.subscription.periodDays) || 30;
+            await verifyAndFulfillCaissePayment(fallbackCaisse, periodDays, supabaseFetch);
+          } else {
+            const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+            const pendingRes = await supabaseFetch(
+              `/subscription_payments?status=eq.pending&created_at=gte.${encodeURIComponent(since)}&limit=50`
+            );
+            if (pendingRes.status === 200 && Array.isArray(pendingRes.data)) {
+              for (const row of pendingRes.data) {
+                await verifyAndFulfillPayment(row, supabaseFetch);
+              }
+            }
           }
         }
       }
@@ -101,6 +130,14 @@ async function handler(req, res) {
           method: 'PATCH',
           body: { status: 'failed', updated_at: new Date().toISOString() }
         });
+      } else {
+        const cPay = await findCaissePaymentFromWebhookData(data);
+        if (cPay && String(cPay.status).toLowerCase() === 'pending') {
+          await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(cPay.id)}&status=eq.pending`, {
+            method: 'PATCH',
+            body: { status: 'failed', updated_at: new Date().toISOString() }
+          });
+        }
       }
     } catch (err) {
       console.error('[Webhook SasPay] Erreur traitement transaction.failed:', err.message);

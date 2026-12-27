@@ -199,6 +199,113 @@ BEGIN
 END $$;
 
 -- ============================================================================
+-- 6) Tables dédiées Tickets, Config Externe & Abonnement Mensuel KIVO Caisse
+-- ============================================================================
+
+-- Tickets immuables (format texte / ESC-POS + numéro unique par poste)
+CREATE TABLE IF NOT EXISTS public.caisse_tickets (
+  id text PRIMARY KEY,
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  sale_id text,
+  register_id text,
+  ticket_number text NOT NULL,
+  raw_text text,
+  data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_caisse_tickets_user ON public.caisse_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_caisse_tickets_num ON public.caisse_tickets(user_id, ticket_number);
+
+-- Configuration externe (tarifs mensuels caisse, modèle de ticket, options)
+-- Modifiable directement en base sans toucher au code applicatif.
+CREATE TABLE IF NOT EXISTS public.caisse_config (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.caisse_config (key, value)
+VALUES (
+  'subscription_pricing',
+  jsonb_build_object(
+    'monthlyPrice', 4900,
+    'currency', 'FCFA',
+    'gatewayCurrency', 'XAF',
+    'periodDays', 30,
+    'graceDays', 3,
+    'warningDaysBeforeExpiry', 5,
+    'allowManualTestActivation', true,
+    'note', 'Tarif mensuel modifiable sans toucher au code'
+  )
+)
+ON CONFLICT (key) DO NOTHING;
+
+-- Abonnement mensuel global au compte pour KIVO Caisse en ligne
+CREATE TABLE IF NOT EXISTS public.caisse_subscriptions (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'inactive',
+  plan_code text NOT NULL DEFAULT 'caisse_monthly',
+  monthly_price numeric NOT NULL DEFAULT 0,
+  currency text NOT NULL DEFAULT 'XAF',
+  period_start timestamptz,
+  period_end timestamptz,
+  last_payment_ref text,
+  is_test boolean NOT NULL DEFAULT false,
+  auto_renew boolean NOT NULL DEFAULT false,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Paiements dédiés à l'abonnement KIVO Caisse (isolés de subscription_payments Facturation)
+CREATE TABLE IF NOT EXISTS public.caisse_payments (
+  id text PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  amount numeric NOT NULL,
+  currency text NOT NULL DEFAULT 'XAF',
+  cycle text NOT NULL DEFAULT 'monthly',
+  status text NOT NULL DEFAULT 'pending',
+  provider_session_id text,
+  provider_payment_id text,
+  checkout_url text,
+  charged numeric,
+  net_amount numeric,
+  is_test boolean NOT NULL DEFAULT false,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_caisse_payments_user ON public.caisse_payments(user_id, created_at DESC);
+
+-- RLS sur caisse_tickets, caisse_config, caisse_subscriptions, caisse_payments
+ALTER TABLE public.caisse_tickets ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS caisse_tickets_select ON public.caisse_tickets;
+DROP POLICY IF EXISTS caisse_tickets_insert ON public.caisse_tickets;
+DROP POLICY IF EXISTS caisse_tickets_update ON public.caisse_tickets;
+DROP POLICY IF EXISTS caisse_tickets_delete ON public.caisse_tickets;
+CREATE POLICY caisse_tickets_select ON public.caisse_tickets FOR SELECT TO authenticated USING (public.kivo_caisse_can_access(user_id));
+CREATE POLICY caisse_tickets_insert ON public.caisse_tickets FOR INSERT TO authenticated WITH CHECK (public.kivo_caisse_can_access(user_id));
+CREATE POLICY caisse_tickets_update ON public.caisse_tickets FOR UPDATE TO authenticated USING (public.kivo_caisse_can_access(user_id)) WITH CHECK (public.kivo_caisse_can_access(user_id));
+CREATE POLICY caisse_tickets_delete ON public.caisse_tickets FOR DELETE TO authenticated USING (public.kivo_caisse_can_access(user_id));
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.caisse_tickets TO authenticated;
+
+ALTER TABLE public.caisse_config ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS caisse_config_select ON public.caisse_config;
+CREATE POLICY caisse_config_select ON public.caisse_config FOR SELECT TO authenticated USING (true);
+GRANT SELECT ON public.caisse_config TO authenticated;
+
+ALTER TABLE public.caisse_subscriptions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS caisse_subscriptions_select ON public.caisse_subscriptions;
+CREATE POLICY caisse_subscriptions_select ON public.caisse_subscriptions FOR SELECT TO authenticated USING (public.kivo_caisse_can_access(user_id));
+GRANT SELECT ON public.caisse_subscriptions TO authenticated;
+
+ALTER TABLE public.caisse_payments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS caisse_payments_select ON public.caisse_payments;
+CREATE POLICY caisse_payments_select ON public.caisse_payments FOR SELECT TO authenticated USING (user_id = auth.uid());
+GRANT SELECT ON public.caisse_payments TO authenticated;
+
+-- ============================================================================
 -- Fin. Vérification rapide :
 --   SELECT table_name FROM information_schema.tables
 --   WHERE table_schema = 'public' AND table_name LIKE 'caisse_%';

@@ -8,6 +8,122 @@ const { getUserSubscription } = require('../_lib/quota');
 const { validatePromoCode } = require('../_lib/promo');
 const { getServerPrice, getSasPayStatus, createCheckoutSession } = require('../_lib/saspay');
 const plansConfig = require('../../js/plans.config');
+const caisseConfig = require('../../js/caisse-config');
+
+async function handleCaisseCheckout(req, res, auth, forceNew) {
+  const userId = auth.user.id;
+  const userEmail = auth.user.email || '';
+
+  let caissePricing = Object.assign({}, caisseConfig.subscription || {});
+  try {
+    const cfgRes = await supabaseFetch('/caisse_config?key=eq.subscription_pricing&limit=1');
+    if (cfgRes.status === 200 && Array.isArray(cfgRes.data) && cfgRes.data[0] && cfgRes.data[0].value) {
+      caissePricing = Object.assign({}, caissePricing, cfgRes.data[0].value);
+    }
+  } catch (_) {}
+
+  const amountNum = Number(caissePricing.monthlyPrice) || 4900;
+  const currency = String(caissePricing.gatewayCurrency || 'XAF').toUpperCase();
+  const periodDays = Number(caissePricing.periodDays) || 30;
+
+  let country = '';
+  let customerName = userEmail.split('@')[0] || 'Client KIVO';
+  try {
+    const bRes = await supabaseFetch(
+      `/business_settings?user_id=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1&select=country,owner,company_name`
+    );
+    if (bRes.status === 200 && Array.isArray(bRes.data) && bRes.data[0]) {
+      country = bRes.data[0].country || '';
+      customerName = bRes.data[0].owner || bRes.data[0].company_name || customerName;
+    }
+  } catch (_) {}
+
+  const payStatus = getSasPayStatus(userEmail, country);
+  if (!payStatus.enabled) {
+    return res.status(403).json({
+      error: 'Le paiement en ligne n’est pas encore activé sur ce serveur. Utilisez le mode test manuel ou contactez le support KIVO.',
+      reason: payStatus.reason
+    });
+  }
+
+  if (!forceNew) {
+    try {
+      const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const existingRes = await supabaseFetch(
+        `/caisse_payments?user_id=eq.${encodeURIComponent(userId)}&status=eq.pending&created_at=gte.${encodeURIComponent(tenMinAgo)}&order=created_at.desc&limit=1&select=id,checkout_url`
+      );
+      if (existingRes.status === 200 && Array.isArray(existingRes.data) && existingRes.data[0] && existingRes.data[0].checkout_url) {
+        return res.status(200).json({ checkoutUrl: existingRes.data[0].checkout_url, ref: existingRes.data[0].id, kind: 'caisse' });
+      }
+    } catch (_) {}
+  }
+
+  const paymentId = 'caisse-' + crypto.randomUUID();
+  const appUrl = (process.env.APP_URL || 'https://kivo-68rg.vercel.app').replace(/\/+$/, '');
+  const feeMode = process.env.SASPAY_FEE_MODE || 'DEDUCTED';
+
+  const insertRes = await supabaseFetch('/caisse_payments', {
+    method: 'POST',
+    headers: { 'Prefer': 'return=representation' },
+    body: {
+      id: paymentId,
+      user_id: userId,
+      amount: amountNum,
+      currency: currency,
+      cycle: 'monthly',
+      status: 'pending',
+      is_test: false,
+      metadata: { kind: 'caisse', periodDays: periodDays }
+    }
+  });
+
+  if (insertRes.status < 200 || insertRes.status >= 300) {
+    return res.status(500).json({
+      error: 'Tables de paiement caisse absentes dans Supabase. Exécutez KIVO_CAISSE_SCHEMA.sql.'
+    });
+  }
+
+  try {
+    const session = await createCheckoutSession({
+      amount: amountNum.toFixed(2),
+      currency: currency,
+      customer_email: userEmail,
+      customer_name: customerName,
+      description: `KIVO Caisse — Abonnement mensuel (${periodDays} jours)`,
+      return_url: `${appUrl}/?ref=${encodeURIComponent(paymentId)}&kind=caisse#caisse`,
+      metadata: {
+        payment_ref: paymentId,
+        user_id: userId,
+        plan: 'caisse',
+        kind: 'caisse',
+        cycle: 'monthly',
+        periodDays: periodDays
+      },
+      fee_charge_mode: feeMode
+    }, paymentId);
+
+    const checkoutUrl = session && session.checkout_url;
+    const providerSessionId = session && session.id;
+    if (!checkoutUrl || !providerSessionId) throw new Error('INVALID_PAYMENT_RESPONSE');
+
+    await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(paymentId)}`, {
+      method: 'PATCH',
+      body: {
+        provider_session_id: String(providerSessionId),
+        checkout_url: String(checkoutUrl),
+        updated_at: new Date().toISOString()
+      }
+    });
+
+    return res.status(200).json({ checkoutUrl, ref: paymentId, kind: 'caisse' });
+  } catch (err) {
+    await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(paymentId)}&status=eq.pending`, {
+      method: 'PATCH',
+      body: { status: 'failed', updated_at: new Date().toISOString() }
+    }).catch(() => {});
+    return res.status(502).json({ error: 'Impossible de démarrer le paiement en ligne pour KIVO Caisse. Réessayez.' });
+  }
+}
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -37,6 +153,9 @@ module.exports = async function handler(req, res) {
 
   const { planId, cycle, forceNew, promoCode } = req.body || {};
   const requestedPlanId = String(planId || '').toLowerCase().trim();
+  if (requestedPlanId === 'caisse') {
+    return handleCaisseCheckout(req, res, auth, !!forceNew);
+  }
   const isSeatPurchase = requestedPlanId === 'seat';
 
   // Abonnement courant : sert à valider l'achat de siège et à facturer les

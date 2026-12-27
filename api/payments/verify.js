@@ -4,9 +4,10 @@
  */
 
 const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
-const { verifyAndFulfillPayment } = require('../_lib/saspay');
+const { verifyAndFulfillPayment, verifyAndFulfillCaissePayment } = require('../_lib/saspay');
+const caisseConfig = require('../../js/caisse-config');
 
-// Anti-spam en mémoire : 1 vérification SasPay max toutes les 3 secondes par paiement
+// Anti-spam en mémoire : 1 vérification max toutes les 3 secondes par paiement
 const lastVerifyByPayment = new Map();
 
 module.exports = async function handler(req, res) {
@@ -20,9 +21,34 @@ module.exports = async function handler(req, res) {
   }
   const userId = auth.user.id;
 
-  const { ref } = req.body || {};
+  const { ref, kind } = req.body || {};
   if (!ref || typeof ref !== 'string') {
     return res.status(400).json({ error: 'Référence de paiement manquante.' });
+  }
+
+  if (kind === 'caisse' || String(ref).startsWith('caisse-')) {
+    const cRes = await supabaseFetch(
+      `/caisse_payments?id=eq.${encodeURIComponent(ref)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`
+    );
+    if (cRes.status !== 200 || !Array.isArray(cRes.data) || cRes.data.length === 0) {
+      return res.status(404).json({ error: 'Paiement caisse introuvable.' });
+    }
+    const payment = cRes.data[0];
+    let periodDays = (caisseConfig.subscription && caisseConfig.subscription.periodDays) || 30;
+    try {
+      const cfgRes = await supabaseFetch('/caisse_config?key=eq.subscription_pricing&limit=1');
+      if (cfgRes.status === 200 && Array.isArray(cfgRes.data) && cfgRes.data[0] && cfgRes.data[0].value && cfgRes.data[0].value.periodDays) {
+        periodDays = Number(cfgRes.data[0].value.periodDays) || periodDays;
+      }
+    } catch (_) {}
+
+    const result = await verifyAndFulfillCaissePayment(payment, periodDays, supabaseFetch);
+    if (result.outcome === 'SUCCESS') {
+      const sRes = await supabaseFetch(`/caisse_subscriptions?user_id=eq.${encodeURIComponent(userId)}&limit=1`);
+      const periodEnd = (sRes.status === 200 && Array.isArray(sRes.data) && sRes.data[0]) ? (sRes.data[0].period_end || null) : (result.periodEnd || null);
+      return res.status(200).json({ status: 'SUCCESS', kind: 'caisse', periodEnd });
+    }
+    return res.status(200).json({ status: result.outcome, kind: 'caisse' });
   }
 
   const pRes = await supabaseFetch(

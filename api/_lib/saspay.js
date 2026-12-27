@@ -691,6 +691,162 @@ async function verifyAndFulfillPayment(paymentRow, supabaseFetch) {
   return { outcome: 'PENDING' };
 }
 
+/**
+ * Active un abonnement mensuel KIVO Caisse global au compte (caisse_subscriptions).
+ * Idempotent : verrouille caisse_payments pending -> succeeded avant d'écrire la période.
+ */
+async function activateCaisseSubscriptionPayment(paymentRow, providerPaymentId, charged, net, periodDays, supabaseFetch) {
+  if (!paymentRow || !paymentRow.id || !paymentRow.user_id) {
+    return { outcome: 'FAILED', kind: 'caisse' };
+  }
+  const paymentId = paymentRow.id;
+  const userId = paymentRow.user_id;
+  const now = new Date();
+  const days = Math.max(1, Number(periodDays) || 30);
+
+  const claimRes = await supabaseFetch(
+    `/caisse_payments?id=eq.${encodeURIComponent(paymentId)}&status=eq.pending`,
+    {
+      method: 'PATCH',
+      headers: { 'Prefer': 'return=representation' },
+      body: {
+        status: 'succeeded',
+        provider_payment_id: providerPaymentId ? String(providerPaymentId) : null,
+        charged: Number(charged) || Number(paymentRow.amount) || 0,
+        net_amount: Number(net) || Number(paymentRow.amount) || 0,
+        updated_at: now.toISOString()
+      }
+    }
+  );
+
+  const claimed = claimRes.status >= 200 && claimRes.status < 300 &&
+    Array.isArray(claimRes.data) && claimRes.data.length > 0;
+
+  let existing = null;
+  try {
+    const sRes = await supabaseFetch(`/caisse_subscriptions?user_id=eq.${encodeURIComponent(userId)}&limit=1`);
+    if (sRes.status === 200 && Array.isArray(sRes.data)) existing = sRes.data[0] || null;
+  } catch (_) {}
+
+  if (!claimed) {
+    const chk = await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(paymentId)}&select=status&limit=1`);
+    const st = (chk.status === 200 && Array.isArray(chk.data) && chk.data[0]) ? String(chk.data[0].status || '').toLowerCase() : '';
+    if (st === 'succeeded' || st === 'success') {
+      if (existing && existing.period_end && new Date(existing.period_end) > now) {
+        return { outcome: 'SUCCESS', kind: 'caisse', periodEnd: existing.period_end };
+      }
+    } else if (st === 'failed') {
+      return { outcome: 'FAILED', kind: 'caisse' };
+    } else {
+      return { outcome: 'PENDING', kind: 'caisse' };
+    }
+  }
+
+  const curEnd = existing && existing.period_end ? new Date(existing.period_end) : null;
+  const baseStart = (curEnd && !isNaN(curEnd.getTime()) && curEnd > now) ? curEnd : now;
+  const periodEndIso = new Date(baseStart.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+  const periodStartIso = (existing && existing.period_start && curEnd && curEnd > now) ? existing.period_start : now.toISOString();
+
+  const writeRes = await supabaseFetch('/caisse_subscriptions?on_conflict=user_id', {
+    method: 'POST',
+    headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' },
+    body: {
+      user_id: userId,
+      status: 'active',
+      plan_code: 'caisse_monthly',
+      monthly_price: Number(paymentRow.amount) || 0,
+      currency: paymentRow.currency || 'XAF',
+      period_start: periodStartIso,
+      period_end: periodEndIso,
+      last_payment_ref: paymentId,
+      is_test: false,
+      updated_at: now.toISOString()
+    }
+  });
+
+  if (writeRes.status < 200 || writeRes.status >= 300) {
+    console.error('[Caisse Fulfill] Écriture caisse_subscriptions échouée:', writeRes.status);
+    if (claimed) {
+      await supabaseFetch(
+        `/caisse_payments?id=eq.${encodeURIComponent(paymentId)}&status=eq.succeeded`,
+        { method: 'PATCH', body: { status: 'pending', updated_at: new Date().toISOString() } }
+      ).catch(() => {});
+    }
+    return { outcome: 'PENDING', kind: 'caisse' };
+  }
+
+  return { outcome: 'SUCCESS', kind: 'caisse', periodEnd: periodEndIso };
+}
+
+async function verifyAndFulfillCaissePayment(paymentRow, periodDays, supabaseFetch) {
+  if (!paymentRow) return { outcome: 'FAILED', kind: 'caisse' };
+  const currentStatus = String(paymentRow.status || '').toLowerCase();
+  if (currentStatus === 'succeeded' || currentStatus === 'success') {
+    return { outcome: 'SUCCESS', kind: 'caisse' };
+  }
+  if (currentStatus === 'failed') {
+    return { outcome: 'FAILED', kind: 'caisse' };
+  }
+  const sessionId = paymentRow.provider_session_id;
+  if (!sessionId) return { outcome: 'PENDING', kind: 'caisse' };
+
+  let sessionData = null;
+  try {
+    sessionData = await getCheckoutSessionStatus(sessionId);
+  } catch (err) {
+    if (err && (err.status === 404 || err.status === 410)) return { outcome: 'FAILED', kind: 'caisse' };
+    return { outcome: 'PENDING', kind: 'caisse' };
+  }
+
+  let statusRaw = String(sessionData?.status || '').toUpperCase();
+  let providerPaymentId = sessionData?.payment_id || sessionData?.payment?.id || sessionData?.transaction_id || null;
+  let charged = sessionData?.charged ?? null;
+  let netAmount = sessionData?.net_amount ?? null;
+  let remoteAmount = sessionData?.amount ?? null;
+  let remoteCurrency = sessionData?.currency ?? null;
+
+  if (providerPaymentId) {
+    try {
+      const verifyData = await verifyPayment(providerPaymentId);
+      if (verifyData) {
+        if (verifyData.status) statusRaw = String(verifyData.status).toUpperCase();
+        if (verifyData.charged !== undefined) charged = verifyData.charged;
+        if (verifyData.net_amount !== undefined) netAmount = verifyData.net_amount;
+        if (verifyData.amount !== undefined) remoteAmount = verifyData.amount;
+        if (verifyData.currency !== undefined) remoteCurrency = verifyData.currency;
+      }
+    } catch (_) {}
+  }
+
+  if (statusRaw === 'SUCCESS') {
+    const expectedAmount = Number(paymentRow.amount);
+    if (remoteAmount !== null && remoteAmount !== undefined && Number(remoteAmount) !== expectedAmount) {
+      return { outcome: 'FAILED', kind: 'caisse' };
+    }
+    if (remoteCurrency && String(remoteCurrency).toUpperCase() !== String(paymentRow.currency || 'XAF').toUpperCase()) {
+      return { outcome: 'FAILED', kind: 'caisse' };
+    }
+    return activateCaisseSubscriptionPayment(
+      paymentRow,
+      providerPaymentId ? String(providerPaymentId) : String(sessionId),
+      charged !== null && charged !== undefined ? charged : paymentRow.amount,
+      netAmount !== null && netAmount !== undefined ? netAmount : paymentRow.amount,
+      periodDays,
+      supabaseFetch
+    );
+  }
+
+  if (statusRaw === 'FAILED' || statusRaw === 'CANCELLED' || statusRaw === 'EXPIRED') {
+    await supabaseFetch(`/caisse_payments?id=eq.${encodeURIComponent(paymentRow.id)}&status=eq.pending`, {
+      method: 'PATCH',
+      body: { status: 'failed', updated_at: new Date().toISOString() }
+    }).catch(() => {});
+    return { outcome: 'FAILED', kind: 'caisse' };
+  }
+
+  return { outcome: 'PENDING', kind: 'caisse' };
+}
+
 module.exports = {
   SERVER_PRICES,
   getServerPrice,
@@ -704,6 +860,8 @@ module.exports = {
   verifyPayment,
   verifyWebhookSignature,
   verifyAndFulfillPayment,
-  activateSubscriptionPayment
+  activateSubscriptionPayment,
+  activateCaisseSubscriptionPayment,
+  verifyAndFulfillCaissePayment
 };
 

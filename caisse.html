@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0F172A">
+  <title>KIVO Caisse — Point de Vente</title>
+  <link rel="icon" type="image/svg+xml" href="assets/caisse/icon.svg">
+  <link rel="apple-touch-icon" href="assets/caisse/icon.svg">
+  <link rel="stylesheet" href="kivo-caisse.css?v=2.0">
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: #F1F5F9;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    #view-caisse {
+      padding: clamp(0.5rem, 1.5vw, 1rem);
+      max-width: 1540px;
+      margin: 0 auto;
+    }
+    /* Animated Entry Splash */
+    #kc-entry-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      background:
+        radial-gradient(600px 320px at 20% 20%, rgba(16, 185, 129, 0.24), transparent 70%),
+        radial-gradient(600px 320px at 80% 80%, rgba(59, 130, 246, 0.22), transparent 70%),
+        linear-gradient(145deg, #070D19 0%, #0F172A 60%, #111C33 100%);
+      color: #FFFFFF;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #kc-entry-splash.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .kc-splash-logo {
+      width: 82px;
+      height: 82px;
+      border-radius: 22px;
+      box-shadow: 0 22px 48px -12px rgba(16, 185, 129, 0.5);
+      animation: kcPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .kc-splash-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .kc-splash-sub {
+      font-size: 0.88rem;
+      color: #94A3B8;
+    }
+    @keyframes kcPopIn {
+      from { opacity: 0; transform: scale(0.84) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    /* Toast stack */
+    #kc-toast-stack {
+      position: fixed;
+      right: 1rem;
+      bottom: 1rem;
+      z-index: 99998;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: min(380px, calc(100vw - 2rem));
+      pointer-events: none;
+    }
+    .kc-toast-item {
+      pointer-events: auto;
+      padding: 0.72rem 0.95rem;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #FFFFFF;
+      background: #0F172A;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.55);
+      animation: kcPopIn 0.2s ease;
+    }
+    .kc-toast-item.success { background: #065F46; border-color: #10B981; }
+    .kc-toast-item.warning { background: #92400E; border-color: #F59E0B; }
+    .kc-toast-item.error { background: #991B1B; border-color: #EF4444; }
+    /* Compact standalone online bar */
+    #kc-standalone-authbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.7rem;
+      padding: 0.65rem 0.9rem;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      font-size: 0.84rem;
+    }
+    #kc-standalone-authbar.visible { display: flex; }
+    .kc-online-login-card {
+      max-width: 440px;
+      margin: 1.5rem auto;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 18px;
+      padding: 1.4rem;
+      box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div id="kc-entry-splash">
+    <img src="assets/caisse/icon.svg" alt="KIVO Caisse" class="kc-splash-logo">
+    <div class="kc-splash-title">KIVO Caisse</div>
+    <div class="kc-splash-sub">Caisse enregistreuse &amp; Tickets thermiques</div>
+  </div>
+
+  <div id="view-caisse">
+    <div id="kc-standalone-authbar"></div>
+    <div id="kivo-caisse-root"></div>
+  </div>
+
+  <div id="kc-toast-stack" aria-live="polite"></div>
+
+  <!-- Scripts optionnels en ligne (sans blocage si hors ligne) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+  <!-- Config & Pont léger KIVO standalone -->
+  <script src="js/caisse-config.js?v=1.0"></script>
+  <script>
+    (function () {
+      'use strict';
+      window.__KIVO_CAISSE_STANDALONE__ = true;
+
+      // URL backend pour appels /api/* (mode En ligne uniquement ; vide si déjà hébergé sur KIVO web ou serveur local)
+      try {
+        var savedApi = localStorage.getItem('kivo_caisse_api_base') || '';
+        var cfgApi = (window.KivoCaisseConfig && window.KivoCaisseConfig.apiBase) || '';
+        var isHttpOrigin = (location.protocol === 'http:' || location.protocol === 'https:') &&
+          location.hostname !== 'localhost' && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname);
+        if (savedApi) window.__KIVO_API_BASE__ = savedApi;
+        else if (cfgApi) window.__KIVO_API_BASE__ = cfgApi;
+        else if (isHttpOrigin) window.__KIVO_API_BASE__ = location.origin;
+      } catch (_) {}
+
+      if (typeof window.escapeHtml !== 'function') {
+        window.escapeHtml = function (str) {
+          return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        };
+      }
+
+      function showToast(msg, type, duration) {
+        var stack = document.getElementById('kc-toast-stack');
+        if (!stack) return;
+        var el = document.createElement('div');
+        el.className = 'kc-toast-item ' + (type || 'info');
+        el.textContent = String(msg || '');
+        stack.appendChild(el);
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, Number(duration) || 3400);
+      }
+
+      // Snapshots facturation éventuels stockés localement sur cet appareil
+      var snap = null;
+      try {
+        var raw = localStorage.getItem('kivo_caisse_biz_snapshot');
+        if (raw) snap = JSON.parse(raw);
+      } catch (_) {}
+
+      window.KivoApp = window.KivoApp || {
+        activeView: 'caisse',
+        state: {
+          business: (snap && snap.company) ? Object.assign({}, snap.company) : { name: 'KIVO Caisse', currency: 'FCFA' },
+          catalog: (snap && Array.isArray(snap.catalog)) ? snap.catalog : []
+        },
+        showToast: showToast,
+        getCurrentActorInfo: function () {
+          var u = window.KivoAuth && window.KivoAuth.user;
+          return {
+            userId: (u && u.id) || 'local-operator',
+            name: (u && ((u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || u.email)) || 'Caissier',
+            email: (u && u.email) || '',
+            isMember: false
+          };
+        },
+        navigate: function (v) {
+          if (v === 'dashboard' && location.protocol.indexOf('http') === 0) {
+            // Revenir à Facturation uniquement si index.html existe sur le même serveur
+            fetch('index.html', { method: 'HEAD' }).then(function (r) {
+              if (r.ok) location.href = 'index.html#dashboard';
+              else showToast('Application autonome KIVO Caisse active.', 'info');
+            }).catch(function () {
+              showToast('Application autonome KIVO Caisse active.', 'info');
+            });
+          } else {
+            showToast('Interface autonome KIVO Caisse.', 'info');
+          }
+        }
+      };
+
+      // Initialisation Supabase légère pour le mode En ligne standalone (sans app.js)
+      window.KivoCaisseShell = {
+        initOnlineBridge: async function () {
+          if (!window.supabase || window.KivoDb) return;
+          var URL = 'https://fzdtdfymvhydtoyqpdxd.supabase.co';
+          var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ6ZHRkZnltdmh5ZHRveXFwZHhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYzNjAyMTcsImV4cCI6MjEwMTkzNjIxN30.WK4pbZ1HYq5QDFasw3P3gKPz4KfMObGTfb721s5spdQ';
+          try {
+            var client = window.supabase.createClient(URL, ANON);
+            window.KivoDb = {
+              supabase: client,
+              workspaceOwnerId: null,
+              dataScopeId: function () {
+                return this.workspaceOwnerId || (window.KivoAuth && window.KivoAuth.user && window.KivoAuth.user.id) || null;
+              }
+            };
+            var res = await client.auth.getSession();
+            var session = res && res.data && res.data.session;
+            window.KivoAuth = window.KivoAuth || { session: null, user: null };
+            window.KivoAuth.session = session || null;
+            window.KivoAuth.user = (session && session.user) || null;
+          } catch (e) {
+            console.warn('[KivoCaisse standalone] Supabase offline:', e && e.message);
+          }
+        },
+        updateAuthBar: function () {
+          var bar = document.getElementById('kc-standalone-authbar');
+          if (!bar || !window.KivoCaisse) return;
+          var mode = window.KivoCaisse.getRuntimeMode();
+          if (mode !== 'online') {
+            bar.classList.remove('visible');
+            bar.innerHTML = '';
+            return;
+          }
+          var u = window.KivoAuth && window.KivoAuth.user;
+          bar.classList.add('visible');
+          if (u) {
+            bar.innerHTML =
+              '<div><strong>Compte KIVO :</strong> ' + window.escapeHtml(u.email || u.id) + '</div>' +
+              '<div class="kc-row" style="gap:0.45rem;">' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openModeModal()">Changer de mode</button>' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisseShell.signOutOnline()">Déconnexion</button>' +
+              '</div>';
+          } else {
+            bar.innerHTML =
+              '<div><strong>Mode En ligne :</strong> connectez votre compte KIVO ou passez en mode Local illimité.</div>' +
+              '<div class="kc-row" style="gap:0.45rem;">' +
+                '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisseShell.openLoginModal()">Se connecter (KIVO)</button>' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.setRuntimeMode(\'local\')">Passer en Local</button>' +
+              '</div>';
+          }
+        },
+        openLoginModal: function () {
+          if (!window.KivoCaisse) return;
+          var curApi = window.__KIVO_API_BASE__ || '';
+          window.KivoCaisse._modal(
+            '<div class="kc-modal-overlay" onclick="if(event.target===this)KivoCaisse.closeModal()">' +
+              '<div class="kc-modal" style="width:min(440px,100%);">' +
+                '<div class="kc-modal-head"><div><h3 class="kc-modal-title">Connexion compte KIVO</h3><p class="kc-modal-sub">Accédez à votre caisse synchronisée et à votre abonnement mensuel.</p></div>' +
+                  '<button type="button" class="kc-modal-close" onclick="KivoCaisse.closeModal()" aria-label="Fermer">✕</button></div>' +
+                '<div class="kc-modal-body kc-stack">' +
+                  '<div class="kc-field"><label>Email KIVO</label><input type="email" id="kc-sa-email" class="kc-input" placeholder="exemple@entreprise.com"></div>' +
+                  '<div class="kc-field"><label>Mot de passe</label><input type="password" id="kc-sa-pass" class="kc-input" placeholder="••••••••"></div>' +
+                  '<div class="kc-field"><label>URL serveur web KIVO (optionnel sur PC/APK)</label><input type="text" id="kc-sa-api" class="kc-input" placeholder="https://votre-domaine-kivo.com" value="' + window.escapeHtml(curApi) + '"></div>' +
+                '</div>' +
+                '<div class="kc-modal-foot">' +
+                  '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.closeModal()">Annuler</button>' +
+                  '<button type="button" class="kc-btn kc-btn-primary" onclick="KivoCaisseShell.submitLogin()">Connexion</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        },
+        submitLogin: async function () {
+          var email = (document.getElementById('kc-sa-email') && document.getElementById('kc-sa-email').value || '').trim();
+          var password = (document.getElementById('kc-sa-pass') && document.getElementById('kc-sa-pass').value) || '';
+          var apiUrl = (document.getElementById('kc-sa-api') && document.getElementById('kc-sa-api').value || '').trim().replace(/\/+$/, '');
+          if (apiUrl) {
+            window.__KIVO_API_BASE__ = apiUrl;
+            try { localStorage.setItem('kivo_caisse_api_base', apiUrl); } catch (_) {}
+          }
+          if (!email || !password) { showToast('Renseignez email et mot de passe.', 'warning'); return; }
+          if (!window.KivoDb || !window.KivoDb.supabase) {
+            await this.initOnlineBridge();
+          }
+          if (!window.KivoDb || !window.KivoDb.supabase) {
+            showToast('Réseau indisponible : utilisez le Mode Local illimité.', 'error');
+            return;
+          }
+          try {
+            var res = await window.KivoDb.supabase.auth.signInWithPassword({ email: email, password: password });
+            if (res.error) throw res.error;
+            window.KivoAuth = window.KivoAuth || {};
+            window.KivoAuth.session = res.data.session;
+            window.KivoAuth.user = res.data.user;
+            window.KivoCaisse.closeModal();
+            showToast('Connecté à KIVO (' + email + ').', 'success');
+            this.updateAuthBar();
+            window.KivoCaisse.open();
+          } catch (err) {
+            showToast((err && err.message) || 'Identifiants invalides.', 'error');
+          }
+        },
+        signOutOnline: async function () {
+          try {
+            if (window.KivoDb && window.KivoDb.supabase) await window.KivoDb.supabase.auth.signOut();
+          } catch (_) {}
+          if (window.KivoAuth) { window.KivoAuth.session = null; window.KivoAuth.user = null; }
+          this.updateAuthBar();
+          window.KivoCaisse.setRuntimeMode('local');
+          showToast('Déconnecté — passage en Mode Local illimité.', 'info');
+        }
+      };
+    })();
+  </script>
+
+  <!-- Modules KIVO Caisse partagés (identiques à KIVO web) -->
+  <script src="js/kivo-native-bridge.js?v=1.0"></script>
+  <script src="js/kivo-caisse-core.js?v=2.0"></script>
+  <script src="js/kivo-caisse-views.js?v=2.0"></script>
+  <script src="js/kivo-caisse-admin.js?v=2.0"></script>
+  <script src="js/kivo-caisse-ext.js?v=2.0"></script>
+
+  <script>
+    (function () {
+      async function bootStandaloneCaisse() {
+        if (window.KivoCaisseShell) await window.KivoCaisseShell.initOnlineBridge();
+        if (window.KivoCaisse) {
+          var origRender = window.KivoCaisse.render;
+          window.KivoCaisse.render = function () {
+            origRender.apply(this, arguments);
+            if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
+          };
+          window.KivoCaisse.open();
+          if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
+        }
+        var splash = document.getElementById('kc-entry-splash');
+        if (splash) {
+          setTimeout(function () { splash.classList.add('hide'); }, 450);
+        }
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootStandaloneCaisse);
+      } else {
+        bootStandaloneCaisse();
+      }
+    })();
+  </script>
+</body>
+</html>

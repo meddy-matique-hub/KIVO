@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="sbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070D19"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#0B2420"/>
+    </linearGradient>
+    <linearGradient id="sacc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#sbg)"/>
+  <circle cx="880" cy="360" r="320" fill="#10B981" opacity="0.12"/>
+  <circle cx="200" cy="1540" r="300" fill="#3B82F6" opacity="0.12"/>
+  <rect x="404" y="710" width="272" height="272" rx="64" fill="url(#sacc)"/>
+  <rect x="456" y="762" width="168" height="168" rx="22" fill="#FFFFFF"/>
+  <rect x="480" y="794" width="120" height="22" rx="8" fill="#0F172A"/>
+  <rect x="480" y="832" width="84" height="14" rx="7" fill="#64748B"/>
+  <rect x="480" y="862" width="120" height="36" rx="6" fill="#10B981"/>
+  <text x="540" y="1065" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="68" fill="#FFFFFF">KIVO Caisse</text>
+  <text x="540" y="1125" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="500" font-size="30" fill="#94A3B8">Point de Vente &amp; Tickets Thermiques</text>
+</svg>

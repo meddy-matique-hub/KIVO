@@ -17,3 +17,10 @@ fix_name.ps1
 test_supabase.ps1
 seed_supabase.ps1
 scratch/
+
+# Build & local runtime artifacts (KIVO Caisse Desktop / Android APK / LAN data)
+dist-desktop/
+dist-android/
+www-caisse/
+android/
+local-server/data/
