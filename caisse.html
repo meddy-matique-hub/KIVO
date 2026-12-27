@@ -139,9 +139,9 @@
 
   <div id="kc-toast-stack" aria-live="polite"></div>
 
-  <!-- Scripts optionnels en ligne (sans blocage si hors ligne) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <!-- Scripts optionnels en ligne (async : ne bloque jamais le démarrage hors ligne) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" async></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" async></script>
 
   <!-- Config & Pont léger KIVO standalone -->
   <script src="js/caisse-config.js?v=1.0"></script>
@@ -346,20 +346,29 @@
 
   <script>
     (function () {
-      async function bootStandaloneCaisse() {
-        if (window.KivoCaisseShell) await window.KivoCaisseShell.initOnlineBridge();
-        if (window.KivoCaisse) {
-          var origRender = window.KivoCaisse.render;
-          window.KivoCaisse.render = function () {
-            origRender.apply(this, arguments);
-            if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
-          };
-          window.KivoCaisse.open();
-          if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
-        }
+      function hideSplash() {
         var splash = document.getElementById('kc-entry-splash');
-        if (splash) {
-          setTimeout(function () { splash.classList.add('hide'); }, 450);
+        if (splash) splash.classList.add('hide');
+      }
+      // Filet de sécurité : ne jamais laisser le splash bloquer l'écran
+      setTimeout(hideSplash, 1400);
+
+      async function bootStandaloneCaisse() {
+        try {
+          if (window.KivoCaisseShell) await window.KivoCaisseShell.initOnlineBridge();
+          if (window.KivoCaisse) {
+            var origRender = window.KivoCaisse.render;
+            window.KivoCaisse.render = function () {
+              origRender.apply(this, arguments);
+              if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
+            };
+            window.KivoCaisse.open();
+            if (window.KivoCaisseShell) window.KivoCaisseShell.updateAuthBar();
+          }
+        } catch (e) {
+          console.error('[KivoCaisse standalone boot]', e);
+        } finally {
+          setTimeout(hideSplash, 300);
         }
       }
       if (document.readyState === 'loading') {
