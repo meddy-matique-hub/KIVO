@@ -47,7 +47,8 @@ function testNoSasPayVisible() {
    TEST 2 : API Abonnement mensuel + Prix externe configurable (sans prix figé)
    ------------------------------------------------------------------------- */
 async function testCaisseSubscriptionApi() {
-  const subModulePath = require.resolve(path.join(ROOT, 'api', 'caisse', 'subscription.js'));
+  const subModulePath = require.resolve(path.join(ROOT, 'api', 'subscription.js'));
+  const caisseLibPath = require.resolve(path.join(ROOT, 'api', '_lib', 'caisse-subscription.js'));
   const supaLibPath = require.resolve(path.join(ROOT, 'api', '_lib', 'supabase.js'));
 
   const dbState = {
@@ -97,13 +98,14 @@ async function testCaisseSubscriptionApi() {
       }
     }
   };
+  delete require.cache[caisseLibPath];
   delete require.cache[subModulePath];
   const handler = require(subModulePath);
 
   async function callApi(method, body) {
     let statusCode = 200;
     let payload = null;
-    const req = { method, body, query: {}, headers: { authorization: 'Bearer mock-jwt' } };
+    const req = { method, body, query: { __op: 'caisse' }, url: '/api/caisse/subscription', headers: { authorization: 'Bearer mock-jwt' } };
     const res = {
       status(code) { statusCode = code; return res; },
       json(obj) { payload = obj; return res; }

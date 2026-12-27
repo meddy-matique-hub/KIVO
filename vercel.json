@@ -48,6 +48,10 @@
     {
       "source": "/api/team/invite-info",
       "destination": "/api/team/accept?__op=info"
+    },
+    {
+      "source": "/api/caisse/subscription",
+      "destination": "/api/subscription?__op=caisse"
     }
   ],
   "crons": [

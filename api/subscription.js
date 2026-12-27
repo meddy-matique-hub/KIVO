@@ -6,9 +6,15 @@
 const { authenticateUser, supabaseFetch } = require('./_lib/supabase');
 const { getUserSubscription, countMonthlyDocuments, countClients, countTeamMembers } = require('./_lib/quota');
 const { validatePromoCode, applyFreePromoActivation } = require('./_lib/promo');
+const caisseSubHandler = require('./_lib/caisse-subscription');
 const plansConfig = require('../js/plans.config');
 
 module.exports = async function handler(req, res) {
+  // Réécriture /api/caisse/subscription -> /api/subscription?__op=caisse (limite 12 fonctions Hobby)
+  if ((req.query && req.query.__op === 'caisse') || String(req.url || '').split('?')[0].endsWith('/api/caisse/subscription')) {
+    return caisseSubHandler(req, res);
+  }
+
   const auth = await authenticateUser(req);
   if (!auth || !auth.user) {
     return res.status(401).json({ error: 'Non authentifié' });

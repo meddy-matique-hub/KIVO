@@ -6,7 +6,7 @@
  */
 
 const crypto = require('crypto');
-const { authenticateUser, supabaseFetch } = require('../_lib/supabase');
+const { authenticateUser, supabaseFetch } = require('./supabase');
 const caisseConfig = require('../../js/caisse-config');
 
 async function loadExternalCaissePricing() {
