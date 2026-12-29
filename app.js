@@ -6981,16 +6981,6 @@ window.KivoApp = {
       const origSheet = sandbox.querySelector('.kivo-invoice-sheet') || sandbox.firstElementChild;
       if (!origSheet) return [{ html: renderedHtml, pageNum: 1, totalPages: 1 }];
 
-      // Débloquer la hauteur sur origSheet ET sur un éventuel cadre unique interne (ex: emeraldframe)
-      origSheet.style.width = `${A4_W}px`;
-      origSheet.style.minWidth = `${A4_W}px`;
-      origSheet.style.maxWidth = `${A4_W}px`;
-      origSheet.style.height = 'auto';
-      origSheet.style.minHeight = `${A4_H}px`;
-      origSheet.style.maxHeight = 'none';
-      origSheet.style.overflow = 'visible';
-      origSheet.style.boxSizing = 'border-box';
-
       // Réserver la hauteur réelle des images (logo) même si elles ne sont pas encore décodées dans le sandbox
       const fallbackLogoH = Number((docData && docData.biz && docData.biz.logoSize) || 70) || 70;
       origSheet.querySelectorAll('img').forEach(img => {
@@ -7017,8 +7007,20 @@ window.KivoApp = {
       const allRowNodes = mainTbody ? Array.from(mainTbody.querySelectorAll(':scope > tr')) : [];
       const mainTable = mainTbody ? mainTbody.closest('table') : null;
 
+      // Mesurer la vraie hauteur naturelle du contenu (sans forcer min-height: 1123px)
+      // afin qu'une facture/devis qui tient sur une seule page ne crée jamais une page 2 vide.
+      origSheet.style.width = `${A4_W}px`;
+      origSheet.style.minWidth = `${A4_W}px`;
+      origSheet.style.maxWidth = `${A4_W}px`;
+      origSheet.style.height = 'auto';
+      origSheet.style.minHeight = '0px';
+      origSheet.style.maxHeight = 'none';
+      origSheet.style.overflow = 'visible';
+      origSheet.style.boxSizing = 'border-box';
+
       // Descendre dans les conteneurs enveloppants uniques (ex: emeraldframe) pour trouver le vrai conteneur flex colonne (table + footer)
       let layoutRoot = origSheet;
+      const savedWrapperStyles = [];
       while (
         layoutRoot.children &&
         layoutRoot.children.length === 1 &&
@@ -7026,14 +7028,23 @@ window.KivoApp = {
         layoutRoot.firstElementChild.contains(mainTbody)
       ) {
         layoutRoot = layoutRoot.firstElementChild;
+        savedWrapperStyles.push({
+          el: layoutRoot,
+          height: layoutRoot.style.height,
+          minHeight: layoutRoot.style.minHeight
+        });
         layoutRoot.style.height = 'auto';
         layoutRoot.style.minHeight = '0px';
         layoutRoot.style.maxHeight = 'none';
         layoutRoot.style.overflow = 'visible';
       }
 
-      const naturalH = origSheet.scrollHeight || A4_H;
+      const naturalH = origSheet.scrollHeight || 0;
       if (naturalH <= MAX_SINGLE_H) {
+        savedWrapperStyles.forEach(s => {
+          s.el.style.height = s.height || '';
+          s.el.style.minHeight = s.minHeight || '';
+        });
         origSheet.style.height = 'auto';
         origSheet.style.minHeight = `${A4_H}px`;
         origSheet.style.maxHeight = 'none';
@@ -18327,9 +18338,9 @@ window.KivoApp = {
 
       const resolvedBg = extractedBg || (templateId === 'premium' ? '#181A20' : '#FFFFFF');
       const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
-      const paginatedHtml = pages.length > 1
+      const paginatedHtml = pages.length >= 1
         ? `<div class="kivo-paginated-pages-stack" style="gap:0;">${pages.map(pg => `<div class="kivo-paginated-page" style="box-shadow:none;">${pg.html}</div>`).join('')}</div>`
-        : (pages[0] ? pages[0].html : renderedHtml);
+        : renderedHtml;
 
       const prep = await this._preparePdfIframe(paginatedHtml, templateId, resolvedBg);
       iframe = prep.iframe;
@@ -18500,9 +18511,9 @@ window.KivoApp = {
 
       const resolvedBg = extractedBg || (templateId === 'premium' ? '#181A20' : '#FFFFFF');
       const pages = this._paginateRenderedHtml(renderedHtml, templateId, resolvedBg, docData);
-      const paginatedHtml = pages.length > 1
+      const paginatedHtml = pages.length >= 1
         ? `<div class="kivo-paginated-pages-stack" style="gap:0;">${pages.map(pg => `<div class="kivo-paginated-page" style="box-shadow:none;">${pg.html}</div>`).join('')}</div>`
-        : (pages[0] ? pages[0].html : renderedHtml);
+        : renderedHtml;
 
       const prep = await this._preparePdfIframe(paginatedHtml, templateId, resolvedBg);
       iframe = prep.iframe;
