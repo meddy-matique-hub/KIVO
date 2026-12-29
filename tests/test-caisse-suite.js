@@ -330,15 +330,24 @@ async function testBrowserE2E() {
         const rawTxt = KivoCaisse.receiptText(sale);
         const rawHtml = KivoCaisse.receiptHtml(sale);
         const escBytes = KivoCaisse.receiptEscPos(sale);
-        results.hasReceiptTitle = rawTxt.indexOf('RECEIPT') >= 0;
+        results.hasReceiptTitle = rawTxt.indexOf('TICKET DE CAISSE') >= 0;
         results.hasDotLine = /1x Sucre 1kg.*\./.test(rawTxt);
-        results.hasTotalAmount = rawTxt.indexOf('TOTAL AMOUNT') >= 0;
-        results.hasCashChange = rawTxt.indexOf('CASH') >= 0 && rawTxt.indexOf('CHANGE') >= 0;
-        results.hasThankYou = rawTxt.indexOf('THANK YOU') >= 0;
+        results.hasTotalAmount = rawTxt.indexOf('TOTAL À PAYER') >= 0;
+        results.hasCashChange = rawTxt.indexOf('ESPÈCES') >= 0 && rawTxt.indexOf('MONNAIE RENDUE') >= 0;
+        results.hasThankYou = rawTxt.indexOf('MERCI DE VOTRE VISITE') >= 0;
         results.hasBarcodeSvg = rawHtml.indexOf('<svg') >= 0 && rawHtml.indexOf('<rect') >= 0;
         results.escBytesLen = escBytes.length;
         results.hasCutCmd = escBytes[escBytes.length - 3] === 0x56; // 1D 56 42 00
         results.hasSasPayText = /saspay/i.test(document.body.innerText || '');
+
+        // Vérifier absence de -0 dans le rapport Z et la remise panier
+        const zHtml = KivoCaisse.zReportHtml(KivoCaisse.data.sessions[0]);
+        results.noNegZeroZReport = !/-0\b|−0\b/.test(zHtml.replace(/<[^>]+>/g, ' '));
+        const cartTxt = (document.getElementById('kc-cart-panel') && document.getElementById('kc-cart-panel').innerText) || '';
+        results.noNegZeroCart = !/-0\b|−0\b/.test(cartTxt);
+        results.hasProdTop = !!document.querySelector('.kc-prod-top');
+        const h3Col = getComputedStyle(document.querySelector('.kc-cart-head h3')).color;
+        results.cartHeadWhite = (h3Col === 'rgb(255, 255, 255)');
       } catch (err) {
         results.error = err && (err.stack || err.message);
       }
@@ -404,7 +413,10 @@ async function testBrowserE2E() {
     assert.strictEqual(reportPayload.hasBarcodeSvg, true);
     assert.strictEqual(reportPayload.hasCutCmd, true);
     assert.strictEqual(reportPayload.hasSasPayText, false);
-    logOk(`Headless Edge Mobile 390px : vcScroll=${reportPayload.vcScrollWidth}/${reportPayload.vcClientWidth}, docScroll=${reportPayload.scrollWidth}/${reportPayload.clientWidth}, rendu=3000, cash=11500, ticket RECEIPT + ESC/POS (${reportPayload.escBytesLen}B) + Code-39 SVG OK.`);
+    assert.strictEqual(reportPayload.noNegZeroZReport, true, 'Z-report ne doit pas afficher -0');
+    assert.strictEqual(reportPayload.noNegZeroCart, true, 'Panier ne doit pas afficher -0');
+    assert.strictEqual(reportPayload.cartHeadWhite, true, 'Titre panier doit être blanc');
+    logOk(`Headless Edge Mobile 390px : vcScroll=${reportPayload.vcScrollWidth}/${reportPayload.vcClientWidth}, docScroll=${reportPayload.scrollWidth}/${reportPayload.clientWidth}, rendu=3000, cash=11500, ticket TICKET DE CAISSE + ESC/POS (${reportPayload.escBytesLen}B) + Code-39 SVG OK.`);
   } finally {
     try { proc.kill('SIGKILL'); } catch (_) {}
     try { await new Promise((r) => srv.close(r)); } catch (_) {}

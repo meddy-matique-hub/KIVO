@@ -627,16 +627,26 @@
   box-shadow: none;
 }
 
+.kc-prod-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
 .kc-prod-cat {
-  font-size: 0.64rem;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #059669;
-  background: #ECFDF5;
-  padding: 2px 7px;
-  border-radius: 9999px;
-  max-width: 100%;
+  color: #64748B;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -662,9 +672,8 @@
 }
 
 .kc-prod-stock {
-  position: absolute;
-  top: 0.55rem;
-  right: 0.55rem;
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 0.66rem;
   font-weight: 800;
   padding: 2px 7px;
@@ -704,11 +713,26 @@
   color: #FFFFFF;
 }
 
-.kc-cart-head h3 {
+.kc-cart-head h3,
+.kc-cart-head h3 span {
   margin: 0;
   font-family: var(--font-heading, 'Outfit', sans-serif);
   font-size: 0.98rem;
   font-weight: 800;
+  color: #FFFFFF !important;
+}
+
+.kc-cart-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #FFFFFF !important;
+}
+
+.kc-cart-head svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+  flex-shrink: 0;
 }
 
 .kc-cart-body {
@@ -1223,7 +1247,7 @@
 
 .kc-methods {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -1314,20 +1338,24 @@
 }
 
 .kc-receipt {
-  width: 80mm;
+  min-width: 360px;
+  width: fit-content;
   max-width: 100%;
+  box-sizing: border-box;
   background: #FFFFFF;
   color: #000000;
   font-family: 'Courier New', Courier, monospace;
-  font-size: 12px;
-  line-height: 1.42;
+  font-size: 11.5px;
+  line-height: 1.4;
   padding: 14px 12px;
   box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.35);
   border-radius: 4px;
 }
 
 .kc-receipt.w58 {
-  width: 58mm;
+  min-width: 260px;
+  width: fit-content;
+  max-width: 100%;
   font-size: 10.5px;
   padding: 10px 8px;
 }
@@ -1626,5 +1654,11 @@
   }
   .kc-methods {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kc-receipt {
+    min-width: 0;
+    width: 100%;
+    font-size: 10px;
+    padding: 10px 8px;
   }
 }

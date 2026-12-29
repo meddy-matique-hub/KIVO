@@ -213,7 +213,8 @@ button {
   }
 
   .sidebar.collapsed .nav-item .nav-label,
-  .sidebar.collapsed .nav-item .nav-badge-soon {
+  .sidebar.collapsed .nav-item .nav-badge-soon,
+  .sidebar.collapsed .nav-item .nav-badge-caisse {
     display: none !important;
   }
 

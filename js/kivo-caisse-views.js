@@ -264,8 +264,10 @@
           stockBadge = '<span class="kc-prod-stock' + (out ? ' out' : (low ? ' low' : '')) + '">' + (out ? 'Épuisé' : stock + ' en stock') + '</span>';
         }
         return '<button type="button" class="kc-prod-card' + (out ? ' disabled' : '') + '" onclick="KivoCaisse.addToCart(\'' + esc(p.id) + '\')" title="' + esc(p.name) + '">' +
-          stockBadge +
-          (p.category ? '<span class="kc-prod-cat">' + esc(p.category) + '</span>' : '') +
+          '<div class="kc-prod-top">' +
+            '<span class="kc-prod-cat">' + (p.category ? esc(p.category) : '') + '</span>' +
+            stockBadge +
+          '</div>' +
           '<span class="kc-prod-name">' + esc(p.name) + '</span>' +
           '<span class="kc-prod-price">' + esc(KC.money(p.price)) + '</span>' +
         '</button>';
@@ -304,7 +306,10 @@
             '<span>Panier vide<br>Cliquez sur un produit pour l’ajouter.</span>' +
           '</div>';
       return '<div class="kc-cart-head">' +
-          '<h3>Panier <span style="font-weight:600;opacity:0.7;">(' + (totals.count || 0) + ' article' + ((totals.count || 0) > 1 ? 's' : '') + ')</span></h3>' +
+          '<h3 class="kc-cart-head-title">' +
+            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>' +
+            '<span>Panier</span> <span style="font-weight:600;color:rgba(255,255,255,0.85);">(' + (totals.count || 0) + ' article' + ((totals.count || 0) > 1 ? 's' : '') + ')</span>' +
+          '</h3>' +
           (totals.lines.length ? '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.clearCart()">Vider</button>' : '') +
         '</div>' +
         '<div class="kc-cart-body">' + lines + '</div>' +
@@ -314,7 +319,7 @@
             '<span>Remise</span>' +
             '<span class="kc-discount-row">' +
               '<input type="number" min="0" max="100" step="1" value="' + esc(totals.discountPct) + '" onchange="KivoCaisse.setCartDiscount(this.value)" aria-label="Remise en pourcentage">' +
-              '<span>% · −' + esc(KC.money(totals.discount)) + '</span>' +
+              '<span>% · ' + (num(totals.discount, 0) > 0 ? '−' + esc(KC.money(totals.discount)) : esc(KC.money(0))) + '</span>' +
             '</span>' +
           '</div>' +
           (totals.tax > 0 ? '<div class="kc-sum-row"><span>dont TVA</span><span class="kc-sum-val">' + esc(KC.money(totals.tax)) + '</span></div>' : '') +

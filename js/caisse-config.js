@@ -55,29 +55,29 @@
     },
     receiptTemplate: {
       style: 'supermarket_raw',
-      title: 'RECEIPT',
+      title: 'TICKET DE CAISSE',
       dotLeader: '.',
       separatorChar: '-',
       showLogo: false,
       showTaxDetails: true,
       showFiscalMentions: true,
       showBarcode: true,
-      footerText: 'THANK YOU ! / MERCI DE VOTRE VISITE',
+      footerText: 'MERCI DE VOTRE VISITE !',
       labels: {
         ticket: 'TICKET',
         date: 'DATE',
         cashier: 'VENDEUR',
-        subtotal: 'SUBTOTAL',
-        discount: 'DISCOUNT',
-        tax: 'VAT / TVA',
-        total: 'TOTAL AMOUNT',
-        cash: 'CASH',
-        received: 'RECEIVED',
-        change: 'CHANGE',
+        subtotal: 'SOUS-TOTAL',
+        discount: 'REMISE',
+        tax: 'TVA',
+        total: 'TOTAL À PAYER',
+        cash: 'ESPÈCES',
+        received: 'REÇU',
+        change: 'MONNAIE RENDUE',
         mobile: 'MOBILE MONEY',
-        card: 'CARD',
-        transfer: 'TRANSFER',
-        credit: 'CREDIT'
+        card: 'CARTE',
+        transfer: 'VIREMENT',
+        credit: 'CRÉDIT'
       }
     }
   };

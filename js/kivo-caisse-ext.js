@@ -1353,12 +1353,29 @@
     _tplCfg: function () {
       const s = (this.data && this.data.settings) || {};
       const ext = (extCfg().receiptTemplate) || {};
+      const lbl = Object.assign({
+        ticket: 'TICKET',
+        date: 'DATE',
+        cashier: 'VENDEUR',
+        subtotal: 'SOUS-TOTAL',
+        discount: 'REMISE',
+        tax: 'TVA',
+        total: 'TOTAL À PAYER',
+        cash: 'ESPÈCES',
+        received: 'REÇU',
+        change: 'MONNAIE RENDUE',
+        mobile: 'MOBILE MONEY',
+        card: 'CARTE',
+        transfer: 'VIREMENT',
+        credit: 'CRÉDIT'
+      }, ext.labels || {});
       return {
-        title: s.receiptTitle || ext.title || 'RECEIPT',
+        title: s.receiptTitle || ext.title || 'TICKET DE CAISSE',
         dotChar: s.useDotLeader === false ? ' ' : (ext.dotLeader || '.'),
         sepChar: ext.separatorChar || '-',
         showLogo: !!s.showLogoOnReceipt,
-        footer: s.receiptFooter || ext.footerText || 'THANK YOU !'
+        footer: s.receiptFooter || ext.footerText || 'MERCI DE VOTRE VISITE !',
+        labels: lbl
       };
     },
     _dotLine: function (left, right, width, fillChar) {
@@ -1414,20 +1431,25 @@
         }
       });
       L.push(sep);
+      const lb = tpl.labels || {};
       if (num(sale.discount, 0) > 0) {
-        L.push(this._dotLine('SUBTOTAL', this._plainAmount(sale.subtotal), w, ' '));
-        L.push(this._dotLine('DISCOUNT' + (sale.discountPct ? ' (' + sale.discountPct + '%)' : ''), '-' + this._plainAmount(sale.discount), w, ' '));
+        L.push(this._dotLine(lb.subtotal || 'SOUS-TOTAL', this._plainAmount(sale.subtotal), w, ' '));
+        L.push(this._dotLine((lb.discount || 'REMISE') + (sale.discountPct ? ' (' + sale.discountPct + '%)' : ''), '-' + this._plainAmount(sale.discount), w, ' '));
       }
       if (num(sale.tax, 0) > 0) {
-        L.push(this._dotLine('VAT / TVA', this._plainAmount(sale.tax), w, ' '));
+        L.push(this._dotLine(lb.tax || 'TVA', this._plainAmount(sale.tax), w, ' '));
       }
-      L.push(this._dotLine('TOTAL AMOUNT', this._plainAmount(sale.total), w, ' '));
+      L.push(this._dotLine(lb.total || 'TOTAL À PAYER', this._plainAmount(sale.total), w, ' '));
       (sale.payments || []).forEach((p) => {
-        const lbl = p.method === 'cash' ? 'CASH' : (p.method === 'mobile' ? 'MOBILE MONEY' : (p.method === 'card' ? 'CARD' : this.methodLabel(p.method).toUpperCase()));
+        const lbl = p.method === 'cash' ? (lb.cash || 'ESPÈCES')
+          : (p.method === 'mobile' ? (lb.mobile || 'MOBILE MONEY')
+          : (p.method === 'card' ? (lb.card || 'CARTE')
+          : (p.method === 'transfer' ? (lb.transfer || 'VIREMENT')
+          : (p.method === 'credit' ? (lb.credit || 'CRÉDIT') : this.methodLabel(p.method).toUpperCase()))));
         L.push(this._dotLine(lbl, this._plainAmount(p.received != null ? p.received : p.amount), w, ' '));
       });
       if (num(sale.change, 0) > 0 || ((sale.payments && sale.payments[0] && sale.payments[0].method === 'cash'))) {
-        L.push(this._dotLine('CHANGE', this._plainAmount(sale.change || 0), w, ' '));
+        L.push(this._dotLine(lb.change || 'MONNAIE RENDUE', this._plainAmount(sale.change || 0), w, ' '));
       }
       if (num(sale.returnedTotal, 0) > 0) L.push(this._dotLine('RETOURS', '-' + this._plainAmount(sale.returnedTotal), w, ' '));
       L.push(sep);
@@ -1464,7 +1486,8 @@
       cmd(0x1B, 0x40); // ESC @ init
       cmd(0x1B, 0x61, 0x00); // gauche (texte déjà centré en colonnes fixes)
       rawText.split('\n').forEach(function (ln) {
-        const isTotal = ln.indexOf('TOTAL AMOUNT') === 0 || ln.trim() === 'RECEIPT';
+        const trimmed = ln.trim();
+        const isTotal = ln.indexOf('TOTAL') === 0 || trimmed === 'TICKET DE CAISSE' || trimmed === 'RECEIPT';
         if (isTotal) cmd(0x1B, 0x45, 0x01);
         writeAscii(ln.slice(0, width));
         bytes.push(10);
@@ -1536,15 +1559,67 @@
       const lines = txt.split('\n');
       const is58 = String((this.data.settings && this.data.settings.printerWidth) || '80') === '58';
       const wMm = is58 ? 58 : 80;
-      const hMm = Math.max(95, lines.length * 4.2 + 20);
+      const marginX = is58 ? 2 : 2.5;
+      const usableW = wMm - marginX * 2;
+      const basePt = is58 ? 7.2 : 8.5;
+      const hMm = Math.max(95, lines.length * 4.2 + 22);
       const pdf = new JsPDF({ orientation: 'portrait', unit: 'mm', format: [wMm, hMm] });
       pdf.setFont('courier', 'normal');
-      pdf.setFontSize(is58 ? 7.2 : 8.2);
+      pdf.setFontSize(basePt);
+
+      const fitLine = function (rawLine) {
+        let s = String(rawLine == null ? '' : rawLine);
+        if (!s || pdf.getTextWidth(s) <= usableW) return s;
+        // 1) Séparateur tirets : raccourcir à usableW sans dépasser
+        if (/^[-=.]+$/.test(s)) {
+          while (s.length > 10 && pdf.getTextWidth(s) > usableW) s = s.slice(0, -1);
+          return s;
+        }
+        // 2) Ligne avec 2 colonnes séparées par points ou espaces multiples : réduire le remplissage central
+        const m = s.match(/^(.*\S)(\s\.+\s|\s{2,})(\S.*)$/);
+        if (m) {
+          let left = m[1];
+          const sep = m[2].indexOf('.') >= 0 ? '.' : ' ';
+          const right = m[3];
+          let padCount = m[2].length;
+          while (padCount > 1 && pdf.getTextWidth(left + (sep === '.' ? ' ' + '.'.repeat(Math.max(1, padCount - 2)) + ' ' : ' '.repeat(padCount)) + right) > usableW) {
+            padCount--;
+          }
+          const mid = sep === '.' ? (padCount >= 3 ? ' ' + '.'.repeat(padCount - 2) + ' ' : ' ') : ' '.repeat(padCount);
+          const candidate = left + mid + right;
+          if (pdf.getTextWidth(candidate) <= usableW) return candidate;
+          while (left.length > 6 && pdf.getTextWidth(left + ' ' + right) > usableW) {
+            left = left.slice(0, -1);
+          }
+          return left + ' ' + right;
+        }
+        // 3) Ligne centrée (espaces au début)
+        if (/^\s+\S/.test(s)) {
+          const trimmed = s.trim();
+          const tw = pdf.getTextWidth(trimmed);
+          if (tw <= usableW) {
+            const spW = pdf.getTextWidth(' ') || 1.5;
+            const pads = Math.max(0, Math.floor((usableW - tw) / (2 * spW)));
+            return ' '.repeat(pads) + trimmed;
+          }
+          return trimmed;
+        }
+        return s;
+      };
+
       let y = 8;
-      lines.forEach(function (l) {
-        pdf.text(l, 4, y);
+      lines.forEach(function (raw) {
+        const l = fitLine(raw);
+        let pt = basePt;
+        pdf.setFontSize(pt);
+        while (pt > 6.2 && pdf.getTextWidth(l) > usableW) {
+          pt -= 0.3;
+          pdf.setFontSize(pt);
+        }
+        pdf.text(l, marginX, y);
         y += 4.1;
       });
+      pdf.setFontSize(basePt);
       pdf.save('KIVO_Ticket_' + String(sale.number || '001').replace(/[^a-zA-Z0-9_-]/g, '_') + '.pdf');
       this.toast('Ticket PDF téléchargé.', 'success');
     },
@@ -1678,7 +1753,7 @@
         '<div class="kc-card kc-card-pad">' +
           '<div class="kc-card-head"><div><h3 class="kc-card-title">Format ticket thermique brut (58 / 80 mm)</h3><div class="kc-muted">Paramétrage colonnes fixes type supermarché.</div></div></div>' +
           '<div class="kc-form-grid">' +
-            '<div class="kc-field"><label>Titre du ticket</label><input type="text" class="kc-input" value="' + esc(s.receiptTitle || 'RECEIPT') + '" onchange="KivoCaisse.setSetting(\'receiptTitle\', this.value)" placeholder="RECEIPT / TICKET"></div>' +
+            '<div class="kc-field"><label>Titre du ticket</label><input type="text" class="kc-input" value="' + esc(s.receiptTitle || 'TICKET DE CAISSE') + '" onchange="KivoCaisse.setSetting(\'receiptTitle\', this.value)" placeholder="TICKET DE CAISSE"></div>' +
             '<div class="kc-field"><label>Imprimante réseau / USB PC (IP ou nom)</label><input type="text" class="kc-input" value="' + esc(s.printerHost || '') + '" onchange="KivoCaisse.setSetting(\'printerHost\', this.value)" placeholder="Ex. 192.168.1.90 (port 9100)"></div>' +
           '</div>' +
           '<div class="kc-row" style="gap:1.25rem;margin-top:0.65rem;flex-wrap:wrap;">' +

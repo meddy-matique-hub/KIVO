@@ -27,9 +27,17 @@
   }
   function num(v, def) {
     const n = parseFloat(v);
-    return isFinite(n) ? n : (def === undefined ? 0 : def);
+    if (!isFinite(n)) return def === undefined ? 0 : def;
+    return Object.is(n, -0) || n === 0 ? 0 : n;
   }
-  function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+  function round2(v) {
+    const r = Math.round((Number(v) || 0) * 100) / 100;
+    return Object.is(r, -0) || Math.abs(r) < 0.005 ? 0 : r;
+  }
+  function cleanInt(v) {
+    const r = Math.round(num(v, 0));
+    return Object.is(r, -0) || r === 0 ? 0 : r;
+  }
   function nowIso() { return new Date().toISOString(); }
   function pad(n, len) { return String(n).padStart(len || 5, '0'); }
   function two(n) { return String(n).padStart(2, '0'); }
@@ -109,9 +117,9 @@
   }
 
   const DEFAULT_SETTINGS = {
-    receiptTitle: 'RECEIPT',
+    receiptTitle: 'TICKET DE CAISSE',
     receiptHeader: '',
-    receiptFooter: 'THANK YOU ! / MERCI DE VOTRE VISITE',
+    receiptFooter: 'MERCI DE VOTRE VISITE !',
     ticketPrefix: 'T-',
     currency: '',
     defaultTaxRate: 0,
@@ -448,12 +456,14 @@
       return (biz && biz.currency) || 'FCFA';
     },
     money: function (v) {
+      const val = num(v, 0);
+      const safe = Object.is(val, -0) || Math.abs(val) < 0.005 ? 0 : val;
       try {
         if (window.KivoApp && typeof window.KivoApp.formatCurrency === 'function') {
-          return window.KivoApp.formatCurrency(num(v, 0), this.currency());
+          return window.KivoApp.formatCurrency(safe, this.currency());
         }
       } catch (_) {}
-      return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Math.round(num(v, 0))) + ' ' + this.currency();
+      return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(cleanInt(safe)) + ' ' + this.currency();
     },
     isMember: function () {
       try { return !!(window.KivoApp && typeof window.KivoApp.isTeamMember === 'function' && window.KivoApp.isTeamMember()); } catch (_) { return false; }
@@ -1131,7 +1141,7 @@
       '</div>';
     },
     _amountPlain: function (v) {
-      return Math.round(num(v, 0)).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ') + ' ' + this.currency();
+      return cleanInt(v).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ') + ' ' + this.currency();
     },
     printHtml: function (html) {
       let area = document.getElementById('kc-print-area');
@@ -1173,7 +1183,7 @@
        Ticket texte + impression Bluetooth ESC/POS + partage mobile
        ------------------------------------------------------------------- */
     _plainAmount: function (v) {
-      return Math.round(num(v, 0)).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ') + ' ' + this.currency();
+      return cleanInt(v).toLocaleString('fr-FR').replace(/[\u202F\u00A0]/g, ' ') + ' ' + this.currency();
     },
     receiptText: function (sale) {
       const co = this.data.companies.find(function (c) { return c.id === sale.companyId; }) || this.company();
@@ -1882,19 +1892,19 @@
         '<hr class="kc-receipt-sep">' +
         '<div>Nombre de tickets : <strong>' + esc(count) + '</strong></div>' +
         '<div>Ventes brutes : <strong>' + esc(this._amountPlain(gross)) + '</strong></div>' +
-        '<div>Retours : <strong>-' + esc(this._amountPlain(returnsTotal)) + '</strong></div>' +
+        '<div>Retours : <strong>' + (returnsTotal > 0 ? '-' : '') + esc(this._amountPlain(returnsTotal)) + '</strong></div>' +
         '<div>Ventes nettes : <strong>' + esc(this._amountPlain(round2(gross - returnsTotal))) + '</strong></div>' +
         '<hr class="kc-receipt-sep">' +
         '<table class="kc-receipt-table"><thead><tr><th>Paiement</th><th class="r">Ventes</th><th class="r">Retours</th><th class="r">Net</th></tr></thead><tbody>' + methodRows + '</tbody></table>' +
         '<hr class="kc-receipt-sep">' +
         '<table class="kc-receipt-totals">' +
-          '<tr><td>Fond de caisse</td><td class="r">' + esc(Math.round(num(session.openingFloat, 0)).toLocaleString('fr-FR')) + '</td></tr>' +
-          '<tr><td>Espèces encaissées</td><td class="r">' + esc(Math.round(stats.cashSales).toLocaleString('fr-FR')) + '</td></tr>' +
-          '<tr><td>Espèces remboursées</td><td class="r">-' + esc(Math.round(stats.cashReturns).toLocaleString('fr-FR')) + '</td></tr>' +
-          (stats.expensesTotal > 0 ? '<tr><td>Dépenses de caisse</td><td class="r">-' + esc(Math.round(stats.expensesTotal).toLocaleString('fr-FR')) + '</td></tr>' : '') +
-          '<tr class="grand"><td>Espèces attendues</td><td class="r">' + esc(Math.round(expected).toLocaleString('fr-FR')) + '</td></tr>' +
-          (closed ? '<tr><td>Espèces comptées</td><td class="r">' + esc(Math.round(counted).toLocaleString('fr-FR')) + '</td></tr>' : '') +
-          (closed ? '<tr><td>Écart</td><td class="r">' + (diff > 0 ? '+' : '') + esc(Math.round(diff).toLocaleString('fr-FR')) + '</td></tr>' : '') +
+          '<tr><td>Fond de caisse</td><td class="r">' + esc(cleanInt(session.openingFloat).toLocaleString('fr-FR')) + '</td></tr>' +
+          '<tr><td>Espèces encaissées</td><td class="r">' + esc(cleanInt(stats.cashSales).toLocaleString('fr-FR')) + '</td></tr>' +
+          '<tr><td>Espèces remboursées</td><td class="r">' + (stats.cashReturns > 0 ? '-' : '') + esc(cleanInt(stats.cashReturns).toLocaleString('fr-FR')) + '</td></tr>' +
+          (stats.expensesTotal > 0 ? '<tr><td>Dépenses de caisse</td><td class="r">-' + esc(cleanInt(stats.expensesTotal).toLocaleString('fr-FR')) + '</td></tr>' : '') +
+          '<tr class="grand"><td>Espèces attendues</td><td class="r">' + esc(cleanInt(expected).toLocaleString('fr-FR')) + '</td></tr>' +
+          (closed ? '<tr><td>Espèces comptées</td><td class="r">' + esc(cleanInt(counted).toLocaleString('fr-FR')) + '</td></tr>' : '') +
+          (closed ? '<tr><td>Écart</td><td class="r">' + (cleanInt(diff) > 0 ? '+' : '') + esc(cleanInt(diff).toLocaleString('fr-FR')) + '</td></tr>' : '') +
         '</table>' +
         (session.note ? '<div class="kc-receipt-sm">Note : ' + esc(session.note) + '</div>' : '') +
         '<div class="kc-receipt-footer">' + esc(this.data.settings.receiptFooter || '') + '</div>' +
