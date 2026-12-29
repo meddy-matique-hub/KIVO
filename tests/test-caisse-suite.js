@@ -345,7 +345,11 @@ async function testBrowserE2E() {
         results.noNegZeroZReport = !/-0\b|−0\b/.test(zHtml.replace(/<[^>]+>/g, ' '));
         const cartTxt = (document.getElementById('kc-cart-panel') && document.getElementById('kc-cart-panel').innerText) || '';
         results.noNegZeroCart = !/-0\b|−0\b/.test(cartTxt);
-        results.hasProdTop = !!document.querySelector('.kc-prod-top');
+        results.hasStockLine = !!document.querySelector('.kc-prod-stock-line');
+        results.hasScannerBtn = !!document.getElementById('kc-btn-scanner-hw');
+        results.hasPrinterBtn = !!document.getElementById('kc-btn-printer-hw');
+        results.hasNetPill = !!document.getElementById('kc-net-pill');
+        results.hasCartActions3 = !!document.querySelector('.kc-cart-actions-3');
         const h3Col = getComputedStyle(document.querySelector('.kc-cart-head h3')).color;
         results.cartHeadWhite = (h3Col === 'rgb(255, 255, 255)');
       } catch (err) {
@@ -416,6 +420,11 @@ async function testBrowserE2E() {
     assert.strictEqual(reportPayload.noNegZeroZReport, true, 'Z-report ne doit pas afficher -0');
     assert.strictEqual(reportPayload.noNegZeroCart, true, 'Panier ne doit pas afficher -0');
     assert.strictEqual(reportPayload.cartHeadWhite, true, 'Titre panier doit être blanc');
+    assert.strictEqual(reportPayload.hasStockLine, true);
+    assert.strictEqual(reportPayload.hasScannerBtn, true);
+    assert.strictEqual(reportPayload.hasPrinterBtn, true);
+    assert.strictEqual(reportPayload.hasNetPill, true);
+    assert.strictEqual(reportPayload.hasCartActions3, true);
     logOk(`Headless Edge Mobile 390px : vcScroll=${reportPayload.vcScrollWidth}/${reportPayload.vcClientWidth}, docScroll=${reportPayload.scrollWidth}/${reportPayload.clientWidth}, rendu=3000, cash=11500, ticket TICKET DE CAISSE + ESC/POS (${reportPayload.escBytesLen}B) + Code-39 SVG OK.`);
   } finally {
     try { proc.kill('SIGKILL'); } catch (_) {}

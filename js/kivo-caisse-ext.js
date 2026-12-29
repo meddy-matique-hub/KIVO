@@ -383,17 +383,112 @@
         this.syncFacturationCompany(true);
       }
     },
+    _scannerListening: true,
+    _usbBridgeOnline: false,
+    _lastScanTestResult: '',
     _afterOpen: function () {
       origAfterOpen.apply(this, arguments);
+      const self = this;
       if (!this._offlineFlushBound) {
         this._offlineFlushBound = true;
-        const self = this;
         window.addEventListener('online', function () {
+          self._refreshTopbarStatusDots();
           if (self._mode === 'online' && self._cloud && self._cloud.available !== true) {
             self.syncNow();
           }
           if (self._mode === 'lan_client') self._flushLanQueue();
         });
+        window.addEventListener('offline', function () {
+          self._refreshTopbarStatusDots();
+        });
+      }
+      if (!this._posShortcutBound) {
+        this._posShortcutBound = true;
+        let scanBuf = '';
+        let scanLastTs = 0;
+        window.addEventListener('keydown', function (e) {
+          if (!document.getElementById('kivo-caisse-root')) return;
+          if (window.KivoApp && window.KivoApp.activeView && window.KivoApp.activeView !== 'caisse' && !window.__KIVO_CAISSE_STANDALONE__) return;
+          if (e.key === 'F1') {
+            e.preventDefault();
+            const inp = document.getElementById('kc-pos-search');
+            if (inp) { inp.focus(); inp.select(); }
+            return;
+          }
+          if (!self._scannerListening || self.ui.tab !== 'pos' || document.querySelector('.kc-modal-overlay')) return;
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          const nowTs = Date.now();
+          if (nowTs - scanLastTs > 90) scanBuf = '';
+          scanLastTs = nowTs;
+          if (e.key === 'Enter' && scanBuf.length >= 3) {
+            e.preventDefault();
+            const code = scanBuf;
+            scanBuf = '';
+            self.scanLookup(code);
+          } else if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            scanBuf += e.key;
+          }
+        });
+        setInterval(function () {
+          const ck = document.getElementById('kc-topbar-clock');
+          if (!ck) return;
+          const d = new Date();
+          ck.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        }, 15000);
+      }
+      this.checkUsbBridge(true);
+    },
+    checkUsbBridge: async function (silent) {
+      const s = (this.data && this.data.settings) || {};
+      const url = String(s.bridgeUrl || 'http://127.0.0.1:4825').replace(/\/+$/, '');
+      if (s.printerMode !== 'usb_bridge' && silent) {
+        this._usbBridgeOnline = false;
+        return false;
+      }
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(function () { ctrl.abort(); }, 1200);
+        const res = await fetch(url + '/health', { signal: ctrl.signal });
+        clearTimeout(tm);
+        this._usbBridgeOnline = !!res.ok;
+      } catch (_) {
+        this._usbBridgeOnline = false;
+      }
+      this._refreshTopbarStatusDots();
+      if (!silent) {
+        this.toast(this._usbBridgeOnline ? 'Bridge USB local détecté.' : 'Bridge USB local non détecté sur ' + url, this._usbBridgeOnline ? 'success' : 'warning');
+      }
+      return this._usbBridgeOnline;
+    },
+    _refreshTopbarStatusDots: function () {
+      const s = (this.data && this.data.settings) || {};
+      const scannerBtn = document.getElementById('kc-btn-scanner-hw');
+      if (scannerBtn) {
+        const dot = scannerBtn.querySelector('.kc-hw-dot');
+        const on = this._scannerListening !== false || !!this._camStream;
+        if (dot) { dot.classList.toggle('on', on); dot.classList.toggle('off', !on); }
+      }
+      const printerBtn = document.getElementById('kc-btn-printer-hw');
+      if (printerBtn) {
+        const dot = printerBtn.querySelector('.kc-hw-dot');
+        const on = !!(
+          (this._bt && this._bt.characteristic) ||
+          (window.KivoNativePrinter && typeof window.KivoNativePrinter.isAvailable === 'function' && window.KivoNativePrinter.isAvailable()) ||
+          (s.printerMode === 'desktop_tcp' && s.printerHost) ||
+          (s.printerMode === 'usb_bridge' && this._usbBridgeOnline)
+        );
+        if (dot) { dot.classList.toggle('on', on); dot.classList.toggle('off', !on); }
+      }
+      const netPill = document.getElementById('kc-net-pill');
+      if (netPill) {
+        const online = (typeof navigator === 'undefined' || navigator.onLine !== false) ||
+          this._mode === 'lan_server' ||
+          (this._mode === 'lan_client' && !!this._lanSse);
+        netPill.classList.toggle('online', online);
+        netPill.classList.toggle('offline', !online);
+        const span = netPill.querySelector('span');
+        if (span) span.textContent = online ? 'En ligne' : 'Hors ligne';
       }
     },
     _getAuthToken: async function () {
@@ -826,22 +921,21 @@
     topbarHtml: function () {
       let html = origTopbarHtml.apply(this, arguments);
       const mode = this.getRuntimeMode();
-      let modePill = '<span class="kc-tag amber">Local illimité</span>';
+      let modePill = '<span class="kc-tag amber" style="font-size:0.62rem;">Local illimité</span>';
       if (mode === 'online') {
         const subLbl = this._sub.isActive
-          ? ('Actif' + (this._sub.daysLeft ? ' · ' + this._sub.daysLeft + 'j' : ''))
+          ? ('Abo actif' + (this._sub.daysLeft ? ' · ' + this._sub.daysLeft + 'j' : ''))
           : 'Abonnement requis';
-        modePill = '<span class="kc-tag ' + (this._sub.isActive ? 'green' : 'amber') + '" title="Abonnement mensuel compte KIVO">' + esc(subLbl) + '</span>';
+        modePill = '<span class="kc-tag ' + (this._sub.isActive ? 'green' : 'amber') + '" style="font-size:0.62rem;" title="Abonnement mensuel compte KIVO">' + esc(subLbl) + '</span>';
       } else if (mode === 'lan_server') {
-        modePill = '<span class="kc-tag blue">Serveur LAN Supermarché</span>';
+        modePill = '<span class="kc-tag blue" style="font-size:0.62rem;">Serveur LAN</span>';
       } else if (mode === 'lan_client') {
-        modePill = '<span class="kc-tag blue">Poste LAN connecté</span>';
+        modePill = '<span class="kc-tag blue" style="font-size:0.62rem;">Poste LAN</span>';
       }
-      html = html.replace(
-        /<span class="kc-tag [^"]+" title="[^"]*">[^<]+<\/span>/,
-        modePill + (this.isStandaloneShell() && mode !== 'online' ? '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.openModeModal()">Mode</button>' : '')
-      );
-      return html;
+      const modeBtn = this.isStandaloneShell()
+        ? ' <button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.openModeModal()">Mode</button>'
+        : '';
+      return html.replace('<span class="kc-mode-slot"></span>', modePill + modeBtn);
     },
     openModeModal: function () {
       const m = this.getRuntimeMode();
@@ -877,33 +971,255 @@
     },
 
     /* -------------------------------------------------------------------
-       POS : Caméra Scan Code-barres, Ventes en attente, Paiement Mixte
+       POS : Remise, Dernier ticket, Tiroirs Scanner & Imprimante
        ------------------------------------------------------------------- */
     posHtml: function () {
-      let html = origPosHtml.apply(this, arguments);
-      // Injecter bouton Scan Caméra à côté de "+ Article libre" + badge ventes en attente
-      const heldCount = (this.data.heldSales || []).filter(function (h) { return h.companyId === (KC.company() && KC.company().id); }).length;
-      html = html.replace(
-        '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openCustomItemModal()">+ Article libre</button>',
-        '<button type="button" class="kc-btn kc-btn-light kc-btn-scan-cam" onclick="KivoCaisse.openCameraScanner()" title="Scanner code-barres avec la caméra">📷 Scan</button>' +
-        '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openCustomItemModal()">+ Article libre</button>' +
-        (heldCount > 0 ? '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openHeldSalesModal()">En attente (' + heldCount + ')</button>' : '')
-      );
-      return html;
+      return origPosHtml.apply(this, arguments);
     },
     cartHtml: function () {
-      let html = origCartHtml.apply(this, arguments);
-      const totals = this.cartCalc();
-      if (totals.lines.length) {
-        html = html.replace(
-          '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.clearCart()">Vider</button>',
-          '<div class="kc-row" style="gap:0.35rem;">' +
-            '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.holdCurrentCart()" title="Mettre cette vente en attente">Attente</button>' +
-            '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.clearCart()">Vider</button>' +
-          '</div>'
-        );
+      return origCartHtml.apply(this, arguments);
+    },
+    openDiscountModal: function () {
+      const curPct = num(this.ui.cartDiscountPct, 0);
+      this._modal(
+        '<div class="kc-modal-overlay" onclick="if(event.target===this)KivoCaisse.closeModal()">' +
+          '<div class="kc-modal" style="width:min(420px,100%);">' +
+            '<div class="kc-modal-head"><div><h3 class="kc-modal-title">Remise sur le panier</h3><p class="kc-modal-sub">Appliquer une réduction en pourcentage (%).</p></div>' +
+              '<button type="button" class="kc-modal-close" onclick="KivoCaisse.closeModal()" aria-label="Fermer">✕</button></div>' +
+            '<div class="kc-modal-body">' +
+              '<div class="kc-field"><label>Remise (%)</label><input type="number" id="kc-disc-input" class="kc-input" min="0" max="100" step="1" value="' + esc(curPct) + '" style="font-size:1.2rem;font-weight:800;text-align:right;"></div>' +
+              '<div class="kc-quick-amounts">' +
+                '<button type="button" onclick="document.getElementById(\'kc-disc-input\').value=0">0%</button>' +
+                '<button type="button" onclick="document.getElementById(\'kc-disc-input\').value=5">5%</button>' +
+                '<button type="button" onclick="document.getElementById(\'kc-disc-input\').value=10">10%</button>' +
+                '<button type="button" onclick="document.getElementById(\'kc-disc-input\').value=15">15%</button>' +
+                '<button type="button" onclick="document.getElementById(\'kc-disc-input\').value=20">20%</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="kc-modal-foot">' +
+              '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.closeModal()">Annuler</button>' +
+              '<button type="button" class="kc-btn kc-btn-primary" onclick="KivoCaisse.setCartDiscount(document.getElementById(\'kc-disc-input\').value);KivoCaisse.closeModal();">Appliquer</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+      setTimeout(function () { const el = document.getElementById('kc-disc-input'); if (el) { el.focus(); el.select(); } }, 60);
+    },
+    openLastTicketOrModal: function () {
+      const sales = this.filteredSales({ ignoreFilters: true });
+      if (!sales.length) {
+        this.toast('Aucun ticket enregistré pour cette entreprise pour le moment.', 'info');
+        return;
       }
-      return html;
+      this.openTicketModal(sales[0].id);
+    },
+    toggleScannerListener: function (enabled) {
+      this._scannerListening = !!enabled;
+      this._refreshTopbarStatusDots();
+      const st = document.getElementById('kc-scanner-hw-status');
+      if (st) {
+        st.innerHTML = this._scannerListening
+          ? '<span class="kc-badge kc-badge-green">Écoute active</span> Scannez un code-barres avec votre douchette USB ou Bluetooth.'
+          : '<span class="kc-badge kc-badge-slate">En pause</span> Activez l’écoute ou lancez la caméra.';
+      }
+    },
+    testScannerCode: function (code) {
+      const c = String(code || '').trim();
+      const resEl = document.getElementById('kc-scanner-test-result');
+      if (!c) return;
+      const s = c.toLowerCase();
+      const p = this.activeProducts().find(function (x) {
+        return String(x.barcode || '').toLowerCase() === s || String(x.sku || '').toLowerCase() === s;
+      });
+      if (resEl) {
+        resEl.innerHTML = p
+          ? '<div class="kc-notice kc-notice-green"><span><strong>Produit trouvé :</strong> ' + esc(p.name) + ' · ' + esc(this.money(p.price)) + '</span></div>'
+          : '<div class="kc-notice kc-notice-amber"><span>Code lu : <strong>' + esc(c) + '</strong> — aucun produit associé dans le catalogue.</span></div>';
+      }
+    },
+    openScannerModal: function () {
+      const active = this._scannerListening !== false;
+      this._modal(
+        '<div class="kc-modal-overlay" onclick="if(event.target===this)KivoCaisse.closeModal()">' +
+          '<div class="kc-modal" style="width:min(490px,100%);">' +
+            '<div class="kc-modal-head"><div><h3 class="kc-modal-title">Scanner code-barres</h3><p class="kc-modal-sub">Douchette USB / sans fil (clavier HID) ou caméra mobile/webcam.</p></div>' +
+              '<button type="button" class="kc-modal-close" onclick="KivoCaisse.closeModal()" aria-label="Fermer">✕</button></div>' +
+            '<div class="kc-modal-body kc-stack">' +
+              '<div id="kc-scanner-hw-status" class="kc-notice ' + (active ? 'kc-notice-green' : 'kc-notice-slate') + '">' +
+                (active
+                  ? '<span class="kc-badge kc-badge-green">Écoute active</span> Scannez un code-barres avec votre douchette USB ou Bluetooth.'
+                  : '<span class="kc-badge kc-badge-slate">En pause</span> Activez l’écoute ou lancez la caméra.') +
+              '</div>' +
+              '<label class="kc-checkbox"><input type="checkbox"' + (active ? ' checked' : '') + ' onchange="KivoCaisse.toggleScannerListener(this.checked)"> Activer l’écoute automatique douchette USB / sans fil sur l’écran Vente</label>' +
+              '<div class="kc-field"><label>Test de scan en direct (cliquez puis bipez un produit)</label>' +
+                '<div class="kc-row">' +
+                  '<input type="text" id="kc-scanner-test-inp" class="kc-input" placeholder="Scannez un code-barres ici…" onkeydown="if(event.key===\'Enter\'){event.preventDefault();KivoCaisse.testScannerCode(this.value);}">' +
+                  '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.testScannerCode(document.getElementById(\'kc-scanner-test-inp\').value)">Tester</button>' +
+                '</div>' +
+              '</div>' +
+              '<div id="kc-scanner-test-result"></div>' +
+            '</div>' +
+            '<div class="kc-modal-foot">' +
+              '<button type="button" class="kc-btn kc-btn-primary" onclick="KivoCaisse.openCameraScanner()">Lancer le scan caméra</button>' +
+              '<span class="kc-spacer"></span>' +
+              '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.closeModal()">Fermer</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+      setTimeout(function () { const el = document.getElementById('kc-scanner-test-inp'); if (el) el.focus(); }, 60);
+    },
+    openCashDrawer: async function () {
+      const s = (this.data && this.data.settings) || {};
+      const kick = new Uint8Array([0x1B, 0x40, 0x1B, 0x70, 0x00, 0x19, 0xFA]);
+      if (window.KivoNativePrinter && typeof window.KivoNativePrinter.printBytes === 'function') {
+        window.KivoNativePrinter.printBytes(Array.from(kick), function () {
+          KC.toast('Commande d’ouverture du tiroir-caisse envoyée.', 'success');
+        }, function (err) {
+          KC.toast('Tiroir-caisse : ' + (err || 'imprimante non appairée'), 'warning');
+        });
+        return;
+      }
+      if (window.KivoDesktop && typeof window.KivoDesktop.printEscPosTcp === 'function' && s.printerMode === 'desktop_tcp' && s.printerHost) {
+        const ok = await window.KivoDesktop.printEscPosTcp(s.printerHost, Number(s.printerPort) || 9100, Array.from(kick));
+        this.toast(ok ? 'Tiroir-caisse ouvert (TCP ' + s.printerHost + ').' : 'Échec connexion TCP pour le tiroir-caisse.', ok ? 'success' : 'warning');
+        return;
+      }
+      if (this._bt && this._bt.characteristic) {
+        try {
+          await this._btWrite(kick);
+          this.toast('Impulsion tiroir-caisse envoyée (Bluetooth).', 'success');
+          return;
+        } catch (_) {}
+      }
+      if (s.printerMode === 'usb_bridge' && s.bridgeUrl) {
+        try {
+          const res = await fetch(String(s.bridgeUrl).replace(/\/+$/, '') + '/drawer', { method: 'POST' });
+          if (res.ok) { this.toast('Tiroir-caisse ouvert (Bridge USB).', 'success'); return; }
+        } catch (_) {}
+      }
+      this.toast('Connectez une imprimante ESC/POS (Bluetooth, USB ou Réseau IP:9100) pour déclencher le tiroir-caisse.', 'info');
+    },
+    testReceiptPrint: function () {
+      const co = this.company();
+      const s = (this.data && this.data.settings) || {};
+      if (this._bt && this._bt.characteristic) {
+        this.btTestPrint();
+        return;
+      }
+      const fakeSale = {
+        id: 'test-receipt',
+        number: 'TEST-0001',
+        companyId: co && co.id,
+        establishmentId: (this.establishment() || {}).id,
+        registerId: (this.register() || {}).id,
+        date: this._now(),
+        userName: this.actor().name,
+        items: [{ name: 'Article test KIVO', qty: 1, price: 1500, lineTotal: 1500 }],
+        subtotal: 1500, discount: 0, tax: 0, total: 1500,
+        payments: [{ method: 'cash', amount: 1500, received: 2000, change: 500 }],
+        change: 500, status: 'paid'
+      };
+      if (window.KivoNativePrinter && typeof window.KivoNativePrinter.printBytes === 'function') {
+        const bytes = this.receiptEscPos(fakeSale);
+        window.KivoNativePrinter.printBytes(Array.from(bytes), function () {
+          KC.toast('Ticket test imprimé.', 'success');
+        }, function () {
+          KC.printHtml(KC.receiptHtml(fakeSale));
+        });
+        return;
+      }
+      if (window.KivoDesktop && typeof window.KivoDesktop.printEscPosTcp === 'function' && s.printerMode === 'desktop_tcp' && s.printerHost) {
+        const bytes = this.receiptEscPos(fakeSale);
+        window.KivoDesktop.printEscPosTcp(s.printerHost, Number(s.printerPort) || 9100, Array.from(bytes)).then(function (ok) {
+          if (ok) KC.toast('Ticket test envoyé vers ' + s.printerHost + '.', 'success');
+          else KC.printHtml(KC.receiptHtml(fakeSale));
+        });
+        return;
+      }
+      this.printHtml(this.receiptHtml(fakeSale));
+    },
+    testBarcodeLabelPrint: function () {
+      const s = (this.data && this.data.settings) || {};
+      const firstProd = this.products()[0] || { name: 'Riz Parfumé 5kg', price: 4800, barcode: '618000100042' };
+      const code = firstProd.barcode || firstProd.sku || 'KIVO-0001';
+      const wLabel = s.labelPrinterWidth || '50x30';
+      const html = '<div class="kc-receipt" style="width:' + (wLabel === '40x30' ? '40mm' : (wLabel === '58' ? '58mm' : '50mm')) + ';padding:6px;text-align:center;">' +
+        '<div style="font-weight:800;font-size:11px;margin-bottom:2px;">' + esc(firstProd.name) + '</div>' +
+        '<div style="font-weight:800;font-size:13px;margin-bottom:4px;">' + esc(this.money(firstProd.price)) + '</div>' +
+        barcode39Svg(code) +
+        '<div style="font-size:10px;letter-spacing:1px;">' + esc(code) + '</div>' +
+      '</div>';
+      this.printHtml(html);
+    },
+    openPrinterModal: function () {
+      const s = (this.data && this.data.settings) || {};
+      const mode = s.printerMode || 'browser';
+      const btReady = !!(this._bt && this._bt.characteristic);
+      const nativeReady = !!(window.KivoNativePrinter && typeof window.KivoNativePrinter.isAvailable === 'function' && window.KivoNativePrinter.isAvailable());
+      const tcpReady = (mode === 'desktop_tcp' && !!s.printerHost);
+      const usbReady = (mode === 'usb_bridge' && this._usbBridgeOnline);
+      const anyConnected = btReady || nativeReady || tcpReady || usbReady;
+      const modeOptions = [
+        ['browser', 'Navigateur / PDF'],
+        ['bluetooth', 'Bluetooth BLE / APK'],
+        ['usb_bridge', 'Bridge local USB'],
+        ['desktop_tcp', 'Réseau TCP (IP:9100)']
+      ].map(function (o) {
+        return '<option value="' + o[0] + '"' + (mode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('');
+      const lblOpts = [
+        ['40x30', 'Étiquette 40 × 30 mm'],
+        ['50x30', 'Étiquette 50 × 30 mm'],
+        ['58', 'Rouleau thermique 58 mm']
+      ].map(function (o) {
+        return '<option value="' + o[0] + '"' + ((s.labelPrinterWidth || '50x30') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('');
+
+      this._modal(
+        '<div class="kc-modal-overlay" onclick="if(event.target===this)KivoCaisse.closeModal()">' +
+          '<div class="kc-modal wide" style="width:min(620px,100%);">' +
+            '<div class="kc-modal-head"><div><h3 class="kc-modal-title">Imprimante de tickets &amp; tiroir-caisse</h3><p class="kc-modal-sub">Connectez votre imprimante thermique 58/80 mm ou configurez les étiquettes.</p></div>' +
+              '<button type="button" class="kc-modal-close" onclick="KivoCaisse.closeModal()" aria-label="Fermer">✕</button></div>' +
+            '<div class="kc-modal-body kc-stack">' +
+              '<div class="kc-notice ' + (anyConnected ? 'kc-notice-green' : 'kc-notice-slate') + '">' +
+                '<div id="kc-printer-status">' +
+                  (btReady ? '<span class="kc-badge kc-badge-green">Connectée</span> ' + esc(this._bt.name || 'Bluetooth ESC/POS')
+                    : (nativeReady ? '<span class="kc-badge kc-badge-green">Bluetooth Android prêt</span> Plugin natif actif'
+                    : (tcpReady ? '<span class="kc-badge kc-badge-green">Réseau prêt</span> ' + esc(s.printerHost + ':' + (s.printerPort || 9100))
+                    : (usbReady ? '<span class="kc-badge kc-badge-green">Bridge USB connecté</span>'
+                    : '<span class="kc-badge kc-badge-slate">Mode navigateur / PDF</span> Connectez une imprimante matérielle ci-dessous ou imprimez via PDF.')))) +
+                '</div>' +
+              '</div>' +
+              '<div class="kc-form-grid">' +
+                '<div class="kc-field"><label>Mode d’impression tickets</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerMode\', this.value);KivoCaisse.openPrinterModal();">' + modeOptions + '</select></div>' +
+                '<div class="kc-field"><label>Largeur du papier</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'printerWidth\', this.value)">' +
+                  '<option value="80"' + ((s.printerWidth || '80') === '80' ? ' selected' : '') + '>80 mm (48 col.)</option>' +
+                  '<option value="58"' + (s.printerWidth === '58' ? ' selected' : '') + '>58 mm (32 col.)</option>' +
+                '</select></div>' +
+                '<div class="kc-field"><label>IP Imprimante réseau (TCP 9100)</label><input type="text" class="kc-input" placeholder="Ex. 192.168.1.90" value="' + esc(s.printerHost || '') + '" onchange="KivoCaisse.setSetting(\'printerHost\', this.value)"></div>' +
+                '<div class="kc-field"><label>Port TCP / URL Bridge USB</label><input type="text" class="kc-input" placeholder="9100 ou http://127.0.0.1:4825" value="' + esc(mode === 'usb_bridge' ? (s.bridgeUrl || 'http://127.0.0.1:4825') : (s.printerPort || 9100)) + '" onchange="KivoCaisse.setSetting(\'' + (mode === 'usb_bridge' ? 'bridgeUrl' : 'printerPort') + '\', this.value)"></div>' +
+              '</div>' +
+              '<div class="kc-row" style="gap:0.5rem;flex-wrap:wrap;">' +
+                '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisse.connectBluetooth()">Connecter Bluetooth</button>' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.checkUsbBridge(false)">Tester Bridge USB</button>' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.testReceiptPrint()">Imprimer ticket test</button>' +
+                '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openCashDrawer()">Ouvrir tiroir-caisse</button>' +
+              '</div>' +
+              '<hr class="kc-divider">' +
+              '<div class="kc-form-grid">' +
+                '<div class="kc-field"><label>Imprimante étiquettes code-barres</label><select class="kc-select" onchange="KivoCaisse.setSetting(\'labelPrinterWidth\', this.value)">' + lblOpts + '</select></div>' +
+                '<div class="kc-field" style="justify-content:flex-end;"><button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.testBarcodeLabelPrint()">Imprimer étiquette test</button></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="kc-modal-foot">' +
+              '<label class="kc-checkbox"><input type="checkbox"' + (s.autoPrint ? ' checked' : '') + ' onchange="KivoCaisse.setSetting(\'autoPrint\', this.checked)"> Impression auto après paiement</label>' +
+              '<span class="kc-spacer"></span>' +
+              '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.closeModal()">Fermer</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
     },
     holdCurrentCart: function () {
       const totals = this.cartCalc();

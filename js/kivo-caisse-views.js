@@ -14,8 +14,21 @@
     stock: '<path d="M3 7h18v13H3z"/><path d="M3 7l3-4h12l3 4"/><path d="M9 12h6"/>',
     sessions: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     reports: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 9 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+    barcode: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="15" y1="8" x2="15" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/>',
+    printer: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    payCard: '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>'
   };
+  const CAT_PALETTE = ['#F59E0B', '#3B82F6', '#10B981', '#8B5CF6', '#EC4899', '#14B8A6', '#92400E', '#6366F1'];
+  function catColor(name) {
+    const s = String(name || '').trim().toLowerCase();
+    if (!s) return '#94A3B8';
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) >>> 0;
+    return CAT_PALETTE[h % CAT_PALETTE.length];
+  }
   function icon(path, size) {
     return '<svg width="' + (size || 16) + '" height="' + (size || 16) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
   }
@@ -53,48 +66,84 @@
       const est = this.establishment();
       const reg = this.register();
       const session = this.activeSession();
-      const self = this;
+      const s = (this.data && this.data.settings) || {};
+      const actorName = (session && session.userName) || (this.actor() && this.actor().name) || 'Caissier';
+
+      // Combinaison Établissement - Caisse pour garder le header compact et fonctionnel
+      const allCoEsts = this.establishments();
+      const comboOpts = [];
+      allCoEsts.forEach(function (e) {
+        KC.registersOf(e.id).forEach(function (r) {
+          const selected = (e.id === (est && est.id) && r.id === (reg && reg.id)) ? ' selected' : '';
+          comboOpts.push('<option value="' + esc(e.id + '::' + r.id) + '"' + selected + '>' + esc(e.name + ' - ' + r.name) + '</option>');
+        });
+      });
+
+      const scannerConnected = this._scannerListening !== false || !!this._camStream;
+      const printerConnected = !!(
+        (this._bt && this._bt.characteristic) ||
+        (window.KivoNativePrinter && typeof window.KivoNativePrinter.isAvailable === 'function' && window.KivoNativePrinter.isAvailable()) ||
+        (s.printerMode === 'desktop_tcp' && s.printerHost) ||
+        (s.printerMode === 'usb_bridge' && this._usbBridgeOnline)
+      );
+      const isOnlineNet = (typeof navigator === 'undefined' || navigator.onLine !== false) ||
+        this._mode === 'lan_server' ||
+        (this._mode === 'lan_client' && !!this._lanSse);
+
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+      const showMultiCtx = this.ui.tab !== 'pos' || this.companies().length > 1;
       const coOpts = this.companies().map(function (c) {
         return '<option value="' + esc(c.id) + '"' + (c.id === co.id ? ' selected' : '') + '>' + esc(c.name) + '</option>';
       }).join('');
-      const estOpts = this.establishments().map(function (e) {
+      const estOpts = allCoEsts.map(function (e) {
         return '<option value="' + esc(e.id) + '"' + (e.id === est.id ? ' selected' : '') + '>' + esc(e.name) + '</option>';
       }).join('');
       const regOpts = this.registers().map(function (r) {
         return '<option value="' + esc(r.id) + '"' + (r.id === reg.id ? ' selected' : '') + '>' + esc(r.name) + '</option>';
       }).join('');
-      const sessionPill = session
-        ? '<span class="kc-session-dot open"></span><span><strong>' + esc(session.userName || 'Caissier') + '</strong> · ouverte à ' + esc(this._fmtTime(session.openedAt)) + ' · fond ' + esc(this.money(session.openingFloat)) + '</span>'
-        : '<span class="kc-session-dot"></span><span>Caisse fermée — aucune session en cours</span>';
+
       return '<header class="kc-topbar">' +
-        '<div class="kc-topbar-row">' +
-          '<div class="kc-brand">' +
-            '<div class="kc-brand-logo">' + icon(ICONS.pos, 22) + '</div>' +
-            '<div>' +
-              '<div class="kc-brand-title">KIVO Caisse <span class="kc-tag green">Interface caisse</span>' + (this.isMember() ? ' <span class="kc-tag blue">Collaborateur</span>' : '') + '</div>' +
-              '<div class="kc-brand-sub">Ventes, tickets et stocks — séparés de la Facturation</div>' +
-            '</div>' +
+        '<div class="kc-topbar-main">' +
+          '<div class="kc-brand-compact">' +
+            '<div class="kc-brand-logo-sm">' + icon(ICONS.pos, 18) + '</div>' +
+            '<div class="kc-brand-wordmark"><span>KIVO</span><small>CAISSE</small></div>' +
           '</div>' +
-          '<div class="kc-session-box">' +
-            '<div class="kc-session-pill">' + sessionPill + '</div>' +
+          '<div class="kc-reg-picker">' +
+            '<select class="kc-reg-select" aria-label="Sélectionner la caisse" onchange="KivoCaisse.setCompanyRegisterCombo(this.value)">' + comboOpts.join('') + '</select>' +
+          '</div>' +
+          '<div class="kc-cashier-chip" title="Caissier actif"><span>Caissier :</span> <strong>' + esc(actorName) + '</strong></div>' +
+          '<div class="kc-top-search">' +
+            '<svg class="kc-top-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+            '<input type="text" id="kc-pos-search" class="kc-top-search-input" placeholder="Scanner ou rechercher un produit (F1)…" value="' + esc(this.ui.search) + '" oninput="KivoCaisse.setSearch(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();KivoCaisse.scanLookup(this.value);}" autocomplete="off">' +
+            '<button type="button" class="kc-top-cam-btn" onclick="KivoCaisse.openCameraScanner()" title="Scanner avec la caméra" aria-label="Scanner avec la caméra">' + icon(ICONS.camera, 16) + '</button>' +
+          '</div>' +
+          '<div class="kc-top-tools">' +
+            '<button type="button" id="kc-btn-scanner-hw" class="kc-hw-btn" onclick="KivoCaisse.openScannerModal()" title="Configurer / tester la douchette ou la caméra">' +
+              icon(ICONS.barcode, 15) + '<span>Scanner</span><i class="kc-hw-dot ' + (scannerConnected ? 'on' : 'off') + '"></i>' +
+            '</button>' +
+            '<button type="button" id="kc-btn-printer-hw" class="kc-hw-btn" onclick="KivoCaisse.openPrinterModal()" title="Configurer l’imprimante de tickets et d’étiquettes">' +
+              icon(ICONS.printer, 15) + '<span>Imprimante</span><i class="kc-hw-dot ' + (printerConnected ? 'on' : 'off') + '"></i>' +
+            '</button>' +
+            '<span id="kc-net-pill" class="kc-net-pill ' + (isOnlineNet ? 'online' : 'offline') + '" title="Statut réseau en direct"><i class="kc-net-dot"></i><span>' + (isOnlineNet ? 'En ligne' : 'Hors ligne') + '</span></span>' +
+            '<span id="kc-topbar-clock" class="kc-clock">' + esc(hhmm) + '</span>' +
+            '<span class="kc-mode-slot"></span>' +
             (session
-              ? '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.closeSessionModal()">Clôturer la caisse</button>'
-              : '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisse.openSessionModal()">Ouvrir la caisse</button>') +
+              ? '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.closeSessionModal()" title="Clôturer la session">Clôturer</button>'
+              : '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisse.openSessionModal()">Ouvrir</button>') +
           '</div>' +
         '</div>' +
-        '<div class="kc-context-row">' +
-          '<div class="kc-context-field"><label>Entreprise</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setCompany(this.value)">' + coOpts + '</select>' +
-            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle entreprise" aria-label="Nouvelle entreprise" onclick="KivoCaisse.openCompanyModal()">+</button>') + '</div></div>' +
-          '<div class="kc-context-field"><label>Établissement</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setEstablishment(this.value)">' + estOpts + '</select>' +
-            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvel établissement" aria-label="Nouvel établissement" onclick="KivoCaisse.openEstablishmentModal()">+</button>') + '</div></div>' +
-          '<div class="kc-context-field"><label>Caisse</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setRegister(this.value)">' + regOpts + '</select>' +
-            (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle caisse" aria-label="Nouvelle caisse" onclick="KivoCaisse.openRegisterModal()">+</button>') + '</div></div>' +
-          '<div class="kc-spacer"></div>' +
-          '<div class="kc-top-actions">' +
-            (this.ui.tab !== 'pos' ? '<button type="button" class="kc-btn kc-btn-primary kc-btn-sm" onclick="KivoCaisse.onTab(\'pos\')">' + icon(ICONS.pos, 14) + ' Nouvelle vente</button>' : '') +
-            '<span class="kc-tag ' + (self._cloud.available === true ? 'blue' : 'amber') + '" title="' + esc(self._cloud.available === true ? 'Synchronisation Supabase active' : (self._cloud.reason || 'Données enregistrées sur cet appareil')) + '">' + (self._cloud.available === true ? 'Cloud' : 'Mode local') + '</span>' +
-          '</div>' +
-        '</div>' +
+        (showMultiCtx
+          ? '<div class="kc-context-row kc-context-row-compact">' +
+              '<div class="kc-context-field"><label>Entreprise</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setCompany(this.value)">' + coOpts + '</select>' +
+                (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle entreprise" aria-label="Nouvelle entreprise" onclick="KivoCaisse.openCompanyModal()">+</button>') + '</div></div>' +
+              '<div class="kc-context-field"><label>Établissement</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setEstablishment(this.value)">' + estOpts + '</select>' +
+                (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvel établissement" aria-label="Nouvel établissement" onclick="KivoCaisse.openEstablishmentModal()">+</button>') + '</div></div>' +
+              '<div class="kc-context-field"><label>Caisse</label><div class="kc-context-inline"><select class="kc-context-select" onchange="KivoCaisse.setRegister(this.value)">' + regOpts + '</select>' +
+                (this.isMember() ? '' : '<button type="button" class="kc-icon-add" title="Nouvelle caisse" aria-label="Nouvelle caisse" onclick="KivoCaisse.openRegisterModal()">+</button>') + '</div></div>' +
+            '</div>'
+          : '') +
       '</header>';
     },
     tabsHtml: function () {
@@ -152,6 +201,18 @@
       this.render();
     },
 
+    setCompanyRegisterCombo: function (val) {
+      const parts = String(val || '').split('::');
+      if (parts.length !== 2) return;
+      this.data.activeEstablishmentId = parts[0];
+      this.data.activeRegisterId = parts[1];
+      this.ensureContext();
+      this.ui.cart = [];
+      this.ui.cartDiscountPct = 0;
+      this._saveLocal();
+      this.render();
+    },
+
     /* -------------------------------------------------------------------
        VUE VENTE (POS)
        ------------------------------------------------------------------- */
@@ -168,21 +229,20 @@
           '</div>' +
         '</div>';
       }
-      const chips = [{ id: 'all', label: 'Tous' }].concat(this.categories().map(function (c) { return { id: c, label: c }; }));
+      const chips = [{ id: 'all', label: 'Tous les articles' }].concat(this.categories().map(function (c) { return { id: c, label: c }; }));
       const chipsHtml = chips.map(function (c) {
         return '<button type="button" class="kc-chip' + (this.ui.category === c.id ? ' active' : '') + '" data-cat="' + esc(c.id) + '" onclick="KivoCaisse.setCategory(this.getAttribute(\'data-cat\'))">' + esc(c.label) + '</button>';
       }.bind(this)).join('');
+      const heldCount = (this.data.heldSales || []).filter(function (h) { return h.companyId === (KC.company() && KC.company().id); }).length;
       const none = !this.activeProducts().length;
       return '<div class="kc-pos">' +
         '<div class="kc-pos-left">' +
-          '<div class="kc-card kc-card-pad" style="padding:0.7rem;">' +
-            '<div class="kc-pos-toolbar">' +
-              '<div class="kc-pos-search">' +
-                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-                '<input type="text" id="kc-pos-search" class="kc-input" placeholder="Rechercher ou scanner un code-barres (puis Entrée)…" value="' + esc(this.ui.search) + '" oninput="KivoCaisse.setSearch(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();KivoCaisse.scanLookup(this.value);}" autocomplete="off">' +
-              '</div>' +
-              '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openCustomItemModal()">+ Article libre</button>' +
-              '<button type="button" class="kc-btn kc-btn-light kc-mobile-cart-btn" onclick="KivoCaisse.scrollToCart()">Panier (' + this.ui.cart.length + ')</button>' +
+          '<div class="kc-pos-catbar">' +
+            '<div class="kc-chips">' + chipsHtml + '</div>' +
+            '<div class="kc-pos-quick">' +
+              (heldCount > 0 ? '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openHeldSalesModal()">En attente (' + heldCount + ')</button>' : '') +
+              '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openCustomItemModal()">+ Article libre</button>' +
+              '<button type="button" class="kc-btn kc-btn-light kc-btn-sm kc-mobile-cart-btn" onclick="KivoCaisse.scrollToCart()">Panier (' + this.ui.cart.length + ')</button>' +
             '</div>' +
           '</div>' +
           (none
@@ -193,8 +253,7 @@
                 '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.openImportModal()">Importer CSV / Excel</button>' +
                 '<button type="button" class="kc-btn kc-btn-light" onclick="KivoCaisse.importCatalogProducts()">Importer le catalogue Facturation</button>' +
               '</div></div></div>'
-            : '<div class="kc-chips">' + chipsHtml + '</div>' +
-              '<div class="kc-prod-grid" id="kc-pos-grid">' + this.gridHtml() + '</div>') +
+            : '<div class="kc-prod-grid" id="kc-pos-grid">' + this.gridHtml() + '</div>') +
         '</div>' +
         '<aside class="kc-card kc-cart" id="kc-cart-panel">' + this.cartHtml() + '</aside>' +
       '</div>';
@@ -259,72 +318,77 @@
         const out = managed && stock <= 0;
         const alert = num(p.stockAlert, num(KC.data.settings.lowStockThreshold, 5));
         const low = managed && stock > 0 && stock <= alert;
-        let stockBadge = '';
-        if (managed) {
-          stockBadge = '<span class="kc-prod-stock' + (out ? ' out' : (low ? ' low' : '')) + '">' + (out ? 'Épuisé' : stock + ' en stock') + '</span>';
-        }
-        return '<button type="button" class="kc-prod-card' + (out ? ' disabled' : '') + '" onclick="KivoCaisse.addToCart(\'' + esc(p.id) + '\')" title="' + esc(p.name) + '">' +
-          '<div class="kc-prod-top">' +
-            '<span class="kc-prod-cat">' + (p.category ? esc(p.category) : '') + '</span>' +
-            stockBadge +
+        const accentCol = catColor(p.category || p.name);
+        const stockText = managed
+          ? (out ? 'Rupture (0)' : 'En stock (' + stock + ')')
+          : 'Disponible';
+        const stockCls = out ? 'out' : (low ? 'low' : 'ok');
+        const thumbHtml = p.imageUrl
+          ? '<img src="' + esc(p.imageUrl) + '" alt="" loading="lazy">'
+          : icon(ICONS.products, 20);
+        return '<button type="button" class="kc-prod-card' + (out ? ' disabled' : '') + '" style="border-left-color:' + esc(accentCol) + ';" onclick="KivoCaisse.addToCart(\'' + esc(p.id) + '\')" title="' + esc(p.name) + '">' +
+          '<div class="kc-prod-thumb">' + thumbHtml + '</div>' +
+          '<div class="kc-prod-body">' +
+            '<span class="kc-prod-cat">' + esc(p.category || 'ARTICLE') + '</span>' +
+            '<span class="kc-prod-name">' + esc(p.name) + '</span>' +
+            '<span class="kc-prod-price">' + esc(KC.money(p.price)) + '</span>' +
+            '<span class="kc-prod-stock-line ' + stockCls + '"><i class="kc-prod-dot"></i><span>' + esc(stockText) + '</span></span>' +
           '</div>' +
-          '<span class="kc-prod-name">' + esc(p.name) + '</span>' +
-          '<span class="kc-prod-price">' + esc(KC.money(p.price)) + '</span>' +
         '</button>';
       }).join('');
     },
     cartHtml: function () {
       const totals = this.cartCalc();
+      const s = (this.data && this.data.settings) || {};
       const lines = totals.lines.length
         ? totals.lines.map(function (l) {
-            const stockInfo = l.productId ? (function () {
-              const p = KC.findProduct(l.productId);
-              return (p && p.stockManaged) ? 'Stock : ' + num(p.stock, 0) : '';
-            })() : 'Article libre';
             return '<div class="kc-cart-line">' +
-              '<div class="kc-cart-line-top">' +
-                '<div>' +
+              '<div class="kc-cart-line-row">' +
+                '<div class="kc-cart-line-info">' +
                   '<div class="kc-cart-line-name">' + esc(l.name) + '</div>' +
-                  '<div class="kc-cart-line-unit">' + esc(KC.money(l.price)) + ' / ' + esc(l.unit || 'unité') + (stockInfo ? ' · ' + esc(stockInfo) : '') + '</div>' +
+                  '<div class="kc-cart-line-unit">' + esc(l.qty) + ' × ' + esc(KC.money(l.price)) + '</div>' +
                 '</div>' +
-                '<button type="button" class="kc-cart-line-remove" onclick="KivoCaisse.removeLine(\'' + esc(l.key) + '\')" title="Retirer" aria-label="Retirer">' +
-                  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
-                '</button>' +
-              '</div>' +
-              '<div class="kc-cart-line-bottom">' +
-                '<div class="kc-qty">' +
-                  '<button type="button" onclick="KivoCaisse.cartDec(\'' + esc(l.key) + '\')" aria-label="Diminuer">−</button>' +
-                  '<input type="number" min="0" step="1" value="' + esc(l.qty) + '" onchange="KivoCaisse.changeQty(\'' + esc(l.key) + '\', this.value)" aria-label="Quantité">' +
-                  '<button type="button" onclick="KivoCaisse.cartInc(\'' + esc(l.key) + '\')" aria-label="Augmenter">+</button>' +
+                '<div class="kc-cart-line-right">' +
+                  '<div class="kc-qty">' +
+                    '<button type="button" onclick="KivoCaisse.cartDec(\'' + esc(l.key) + '\')" aria-label="Diminuer">−</button>' +
+                    '<input type="number" min="0" step="1" value="' + esc(l.qty) + '" onchange="KivoCaisse.changeQty(\'' + esc(l.key) + '\', this.value)" aria-label="Quantité">' +
+                    '<button type="button" onclick="KivoCaisse.cartInc(\'' + esc(l.key) + '\')" aria-label="Augmenter">+</button>' +
+                  '</div>' +
+                  '<div class="kc-cart-line-total">' + esc(KC.money(l.lineTotal)) + '</div>' +
                 '</div>' +
-                '<span class="kc-cart-line-total">' + esc(KC.money(l.lineTotal)) + '</span>' +
               '</div>' +
             '</div>';
           }).join('')
         : '<div class="kc-cart-empty">' +
             '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>' +
-            '<span>Panier vide<br>Cliquez sur un produit pour l’ajouter.</span>' +
+            '<span>Panier vide<br>Cliquez sur un produit ou scannez un code-barres.</span>' +
           '</div>';
+      const discountAmt = num(totals.discount, 0);
+      const discountDisplay = discountAmt > 0 ? '−' + esc(KC.money(discountAmt)) : esc(KC.money(0));
+      const taxRate = num(s.defaultTaxRate, 0);
+      const taxLabel = 'Taxes (TVA ' + (taxRate > 0 ? taxRate + '% ' : '') + (s.taxIncluded !== false ? 'incl.' : 'excl.') + ')';
       return '<div class="kc-cart-head">' +
           '<h3 class="kc-cart-head-title">' +
-            '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>' +
-            '<span>Panier</span> <span style="font-weight:600;color:rgba(255,255,255,0.85);">(' + (totals.count || 0) + ' article' + ((totals.count || 0) > 1 ? 's' : '') + ')</span>' +
+            '<span>Panier</span> <span style="font-weight:600;color:rgba(255,255,255,0.88);">(' + (totals.count || 0) + ' article' + ((totals.count || 0) > 1 ? 's' : '') + ')</span>' +
           '</h3>' +
-          (totals.lines.length ? '<button type="button" class="kc-btn kc-btn-on-dark kc-btn-sm" onclick="KivoCaisse.clearCart()">Vider</button>' : '') +
+          '<button type="button" class="kc-cart-clear-btn" onclick="KivoCaisse.clearCart()"' + (totals.lines.length ? '' : ' disabled') + ' title="Vider le panier">' +
+            icon(ICONS.trash, 14) + '<span>Vider</span>' +
+          '</button>' +
         '</div>' +
         '<div class="kc-cart-body">' + lines + '</div>' +
         '<div class="kc-cart-foot">' +
           '<div class="kc-sum-row"><span>Sous-total</span><span class="kc-sum-val">' + esc(KC.money(totals.subtotal)) + '</span></div>' +
-          '<div class="kc-sum-row">' +
-            '<span>Remise</span>' +
-            '<span class="kc-discount-row">' +
-              '<input type="number" min="0" max="100" step="1" value="' + esc(totals.discountPct) + '" onchange="KivoCaisse.setCartDiscount(this.value)" aria-label="Remise en pourcentage">' +
-              '<span>% · ' + (num(totals.discount, 0) > 0 ? '−' + esc(KC.money(totals.discount)) : esc(KC.money(0))) + '</span>' +
-            '</span>' +
+          '<div class="kc-sum-row"><span>Remise' + (totals.discountPct > 0 ? ' (' + esc(totals.discountPct) + '%)' : ' / Réduction') + '</span><span class="kc-sum-val">' + discountDisplay + '</span></div>' +
+          '<div class="kc-sum-row"><span>' + esc(taxLabel) + '</span><span class="kc-sum-val">' + esc(KC.money(totals.tax)) + '</span></div>' +
+          '<div class="kc-sum-row total"><span>Total à payer</span><span class="kc-sum-val">' + esc(KC.money(totals.total)) + '</span></div>' +
+          '<button type="button" class="kc-btn kc-btn-primary kc-btn-big kc-btn-block" onclick="KivoCaisse.openPayment()"' + (totals.lines.length ? '' : ' disabled') + '>' +
+            icon(ICONS.payCard, 18) + '<span>Encaisser ' + esc(KC.money(totals.total)) + '</span>' +
+          '</button>' +
+          '<div class="kc-cart-actions-3">' +
+            '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.holdCurrentCart()"' + (totals.lines.length ? '' : ' disabled') + '>Mettre en attente</button>' +
+            '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openLastTicketOrModal()">Ticket / Reçu</button>' +
+            '<button type="button" class="kc-btn kc-btn-light kc-btn-sm" onclick="KivoCaisse.openDiscountModal()">Remise</button>' +
           '</div>' +
-          (totals.tax > 0 ? '<div class="kc-sum-row"><span>dont TVA</span><span class="kc-sum-val">' + esc(KC.money(totals.tax)) + '</span></div>' : '') +
-          '<div class="kc-sum-row total"><span>Total</span><span class="kc-sum-val">' + esc(KC.money(totals.total)) + '</span></div>' +
-          '<button type="button" class="kc-btn kc-btn-primary kc-btn-big kc-btn-block" onclick="KivoCaisse.openPayment()"' + (totals.lines.length ? '' : ' disabled') + '>Encaisser ' + esc(KC.money(totals.total)) + '</button>' +
         '</div>';
     },
     updatePos: function () {

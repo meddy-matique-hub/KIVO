@@ -128,11 +128,14 @@
     autoPrint: false,
     showLogoOnReceipt: false,
     useDotLeader: true,
-    printerMode: 'browser', // 'browser' | 'bluetooth' | 'desktop_tcp'
+    printerMode: 'browser', // 'browser' | 'bluetooth' | 'usb_bridge' | 'desktop_tcp'
     printerWidth: '80',     // '58' | '80' mm
     printerName: '',
     printerHost: '',
     printerPort: 9100,
+    bridgeUrl: 'http://127.0.0.1:4825',
+    labelPrinterWidth: '50x30', // '40x30' | '50x30' | '58'
+    labelPrinterMode: 'browser',
     updatedAt: ''
   };
 

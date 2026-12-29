@@ -634,6 +634,7 @@
       s.updatedAt = this._now();
       this.persist(['settings']);
       if (key.indexOf('printer') === 0 && typeof this._updatePrinterUi === 'function') this._updatePrinterUi();
+      if (typeof this._refreshTopbarStatusDots === 'function') this._refreshTopbarStatusDots();
       this.toast('Paramètre enregistré.', 'success', 1800);
     },
 
