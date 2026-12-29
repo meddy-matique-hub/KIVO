@@ -1447,10 +1447,19 @@ window.KivoApp = {
     if (!(window.KivoAuth && window.KivoAuth.user) || this.isTeamMember()) return null;
     this.ensureCompaniesStructure();
     const biz = this.state.business || {};
-    const payload = Object.assign({}, this._businessToCloudPayload(biz), extraPayload || {});
+    const extra = extraPayload || {};
+    const payload = Object.assign({}, this._businessToCloudPayload(biz), extra);
+    // Le profil local complet doit aussi refléter les champs partiels envoyés
+    // (ex. rccm/niu) pour que extra_companies[cid].local reste cohérent.
+    const profileBiz = Object.assign({}, biz);
+    const snakeToCamel = (window.KivoDb && window.KivoDb._SNAKE_TO_CAMEL) || {};
+    Object.keys(extra).forEach(k => {
+      const camelKey = snakeToCamel[k] || k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+      profileBiz[camelKey] = extra[k];
+    });
     return window.KivoDb.saveSettings(payload, Object.assign({
       companyId: this.getActiveCompanyId(),
-      localProfile: this._localProfileFromBusiness(biz)
+      localProfile: this._localProfileFromBusiness(profileBiz)
     }, opts || {}));
   },
 
@@ -2036,6 +2045,11 @@ window.KivoApp = {
       logoUrl: s.logo_url || s.logoUrl || localSrc?.logoUrl || merged.logoUrl || '',
       invoicePrefix: s.invoice_prefix || localSrc?.invoicePrefix || merged.invoicePrefix,
       quotePrefix: s.quote_prefix || localSrc?.quotePrefix || merged.quotePrefix,
+      rccm: (s.rccm !== undefined && s.rccm !== null) ? s.rccm : (localSrc?.rccm ?? merged.rccm ?? ''),
+      niu: (s.niu !== undefined && s.niu !== null) ? s.niu : (localSrc?.niu ?? merged.niu ?? ''),
+      paymentMethods: Array.isArray(s.payment_methods)
+        ? s.payment_methods
+        : (Array.isArray(localSrc?.paymentMethods) ? localSrc.paymentMethods : (merged.paymentMethods || [])),
       nextInvoiceNumber: s.next_invoice_number || localSrc?.nextInvoiceNumber || merged.nextInvoiceNumber,
       nextQuoteNumber: s.next_quote_number || localSrc?.nextQuoteNumber || merged.nextQuoteNumber,
       visualTemplate: (s.visual_template && s.visual_template !== 'classic')

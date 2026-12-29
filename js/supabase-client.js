@@ -400,8 +400,20 @@ if (window.KivoDb) {
       if (doc.id && isUUID(doc.id)) {
         payload.id = doc.id;
       }
+      // Entreprise propriétaire du document (NULL = entreprise primaire)
+      payload.company_id = this.companyColumnValue(this.resolveCompanyId(doc.companyId || doc.company_id));
 
       const { data: upserted, error } = await _kivoClient.from('documents').upsert(payload).select();
+      if (error && this._isMissingCompanyColumn(error)) {
+        console.warn('[KivoDb] Colonne company_id absente sur documents : sauvegarde sans company_id (exécutez KIVO_MULTI_ENTREPRISE.sql).');
+        delete payload.company_id;
+        const retry = await _kivoClient.from('documents').upsert(payload).select();
+        if (retry.error) {
+          console.error('[KivoDb] saveDocument error:', retry.error);
+          throw retry.error;
+        }
+        return retry.data;
+      }
       if (error) {
         console.error('[KivoDb] saveDocument error:', error);
         throw error;
@@ -438,18 +450,121 @@ if (window.KivoDb) {
         contact_name: client.contact_name || client.contactName || '',
         email: client.email || '',
         phone: client.phone || '',
-        address: client.address || ''
+        address: client.address || '',
+        company_id: this.companyColumnValue(this.resolveCompanyId(client.companyId || client.company_id))
       };
 
       const { data: upserted, error } = await _kivoClient.from('clients').upsert(payload).select();
+      if (error && this._isMissingCompanyColumn(error)) {
+        console.warn('[KivoDb] Colonne company_id absente sur clients : sauvegarde sans company_id.');
+        delete payload.company_id;
+        const retry = await _kivoClient.from('clients').upsert(payload).select();
+        if (retry.error) {
+          console.error('[KivoDb] saveClient error:', retry.error);
+          throw retry.error;
+        }
+        return retry.data;
+      }
       if (error) {
         console.error('[KivoDb] saveClient error:', error);
         throw error;
       }
       return upserted;
     },
-    saveCatalogItem: async function (item)     { return this.upsert('catalog', item); },
-    saveSettings:    async function (settings) {
+
+    saveCatalogItem: async function (item) {
+      let user = window.KivoAuth?.user || null;
+      if (!user) {
+        try {
+          const { data: userData } = await _kivoClient.auth.getUser();
+          user = userData?.user || null;
+        } catch (_) {}
+      }
+      if (!user) throw new Error("Utilisateur non authentifié.");
+      const payload = {
+        id: item.id,
+        user_id: this.workspaceOwnerId || user.id,
+        name: item.name,
+        description: item.description || '',
+        price: item.price,
+        unit: item.unit,
+        tax_rate: item.tax_rate !== undefined ? item.tax_rate : item.taxRate,
+        company_id: this.companyColumnValue(this.resolveCompanyId(item.companyId || item.company_id))
+      };
+      const { data: upserted, error } = await _kivoClient.from('catalog').upsert(payload).select();
+      if (error && this._isMissingCompanyColumn(error)) {
+        console.warn('[KivoDb] Colonne company_id absente sur catalog : sauvegarde sans company_id.');
+        delete payload.company_id;
+        const retry = await _kivoClient.from('catalog').upsert(payload).select();
+        if (retry.error) {
+          console.error('[KivoDb] saveCatalogItem error:', retry.error);
+          throw retry.error;
+        }
+        return retry.data;
+      }
+      if (error) {
+        console.error('[KivoDb] saveCatalogItem error:', error);
+        throw error;
+      }
+      return upserted;
+    },
+
+    // ─── Multi-entreprises (Facturation) ─────────────────────────────
+
+    /** Identifiant d'entreprise normalisé ('primary' pour l'entreprise principale). */
+    normalizeCompanyId: function (companyId) {
+      if (!companyId || companyId === 'primary') return 'primary';
+      return String(companyId);
+    },
+
+    /** Entreprise ciblée : explicite, sinon entreprise active de l'app, sinon primaire. */
+    resolveCompanyId: function (explicit) {
+      if (explicit) return this.normalizeCompanyId(explicit);
+      try {
+        if (window.KivoApp && typeof window.KivoApp.getActiveCompanyId === 'function') {
+          return this.normalizeCompanyId(window.KivoApp.getActiveCompanyId());
+        }
+      } catch (_) {}
+      return 'primary';
+    },
+
+    /** Valeur de la colonne company_id : NULL pour l'entreprise principale. */
+    companyColumnValue: function (companyId) {
+      const cid = this.normalizeCompanyId(companyId);
+      return cid === 'primary' ? null : cid;
+    },
+
+    _isMissingCompanyColumn: function (error) {
+      if (!error) return false;
+      const code = String(error.code || '');
+      const msg = String(error.message || error.details || '');
+      return code === 'PGRST204' || (code === '42703' && /company_id/i.test(msg));
+    },
+
+    _isMissingExtraCompaniesColumn: function (error) {
+      if (!error) return false;
+      const code = String(error.code || '');
+      const msg = String(error.message || error.details || '');
+      return code === 'PGRST204' || (code === '42703' && /extra_companies/i.test(msg));
+    },
+
+    _SNAKE_TO_CAMEL: {
+      company_name: 'name', owner: 'owner', email: 'email', phone: 'phone',
+      address: 'address', website: 'website', industry: 'industry', country: 'country',
+      currency: 'currency', fiscal_id: 'taxId', tax_id: 'taxId', rccm: 'rccm', niu: 'niu',
+      logo_url: 'logoUrl', logo_text: 'logoText', logo_size: 'logoSize', logo_position: 'logoPosition',
+      invoice_prefix: 'invoicePrefix', quote_prefix: 'quotePrefix',
+      next_invoice_number: 'nextInvoiceNumber', next_quote_number: 'nextQuoteNumber',
+      default_vat_rate: 'defaultVatRate', visual_template: 'visualTemplate',
+      primary_color: 'primaryColor', secondary_color: 'secondaryColor',
+      invoice_page_size: 'invoicePageSize', custom_templates: 'customTemplates',
+      payment_methods: 'paymentMethods', doc_preference: 'docPreference',
+      bank_details: 'bankDetails', legal_mentions: 'legalMentions',
+      footer_text: 'footerText', slogan: 'slogan'
+    },
+
+    saveSettings: async function (settings, opts) {
+      opts = opts || {};
       let user = window.KivoAuth?.user || null;
       if (!user) {
         try {
@@ -468,19 +583,43 @@ if (window.KivoDb) {
         return { skipped: true, reason: 'TEAM_MEMBER' };
       }
 
-      const payload = { ...settings, user_id: user.id };
+      const payload = { ...(settings || {}), user_id: user.id };
       delete payload.current_plan;
       delete payload.plan_expires_at;
 
-      // Check if existing settings record exists for this user
-      const { data: existing } = await _kivoClient
-        .from('business_settings')
-        .select('id')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(1);
+      const targetCid = opts.companyId
+        ? this.normalizeCompanyId(opts.companyId)
+        : this.resolveCompanyId(null);
 
-      const writePayload = async (dataToWrite) => {
+      // Clés d'abonnement / compte : toujours écrites sur la ligne principale
+      // (sauf colonnes supprimées volontairement ci-dessus).
+      const GLOBAL_KEYS = [
+        'subscriptionTier', 'subscription_tier', 'subscriptionStatus', 'subscription_status',
+        'subscriptionCycle', 'subscription_cycle', 'plan_period_end', 'plan_period_start',
+        'subscriptionExpiresAt', 'trialEndsAt', 'cancelAtPeriodEnd', 'cancel_at_period_end',
+        'extraSeats', 'extra_seats', 'language', 'onboarding_completed', 'onboarding_answers',
+        'extra_companies'
+      ];
+      const globalPart = {};
+      const companyPart = {};
+      Object.keys(payload).forEach(k => {
+        if (GLOBAL_KEYS.includes(k)) globalPart[k] = payload[k];
+        else if (k !== 'user_id') companyPart[k] = payload[k];
+      });
+
+      const loadPrimaryRow = async (withExtra) => {
+        const cols = withExtra ? 'id, extra_companies' : 'id';
+        return _kivoClient
+          .from('business_settings')
+          .select(cols)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1);
+      };
+
+      const writePrimaryRow = async (dataToWrite) => {
+        const { data: existing, error: selErr } = await loadPrimaryRow(false);
+        if (selErr) throw selErr;
         if (existing && existing.length > 0) {
           const updateData = { ...dataToWrite, updated_at: new Date().toISOString() };
           const { data: updated, error } = await _kivoClient
@@ -500,27 +639,187 @@ if (window.KivoDb) {
         }
       };
 
+      // Cas standard : entreprise primaire active → une seule ligne, comme avant.
+      if (targetCid === 'primary') {
+        try {
+          return await writePrimaryRow(payload);
+        } catch (err) {
+          const msg = String(err?.message || err?.details || '');
+          const code = String(err?.code || '');
+          // Tolérance schéma : si une colonne optionnelle n'existe pas encore dans la base,
+          // on retente avec le socle minimal pour garantir la persistance (notamment onboarding_completed).
+          if (code === 'PGRST204' || /column/i.test(msg)) {
+            const coreKeys = [
+              'user_id', 'company_name', 'owner', 'email', 'phone',
+              'industry', 'country', 'currency', 'fiscal_id',
+              'onboarding_completed', 'onboarding_answers'
+            ];
+            const minimal = { user_id: user.id };
+            coreKeys.forEach(k => {
+              if (payload[k] !== undefined) minimal[k] = payload[k];
+            });
+            console.warn('[KivoDb] saveSettings fallback minimal suite à erreur colonne:', msg);
+            return await writePrimaryRow(minimal);
+          }
+          throw err;
+        }
+      }
+
+      // Entreprise secondaire : son profil et ses réglages vivent dans
+      // business_settings.extra_companies[companyId] (jsonb) pour ne jamais
+      // écraser le profil de l'entreprise principale.
+      const cid = targetCid;
+      let row = null;
+      let existingExtra = {};
+      let hasExtraCol = true;
       try {
-        return await writePayload(payload);
+        const { data: existing, error: selErr } = await loadPrimaryRow(true);
+        if (selErr) {
+          if (this._isMissingExtraCompaniesColumn(selErr)) {
+            hasExtraCol = false;
+          } else {
+            throw selErr;
+          }
+        } else if (existing && existing.length > 0) {
+          row = existing[0];
+          let parsed = row.extra_companies;
+          if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed); } catch (_) { parsed = {}; } }
+          existingExtra = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? { ...parsed } : {};
+        }
+      } catch (e) {
+        console.warn('[KivoDb] Lecture extra_companies impossible:', e);
+        hasExtraCol = false;
+      }
+
+      if (!hasExtraCol && !row) {
+        // Colonne extra_companies pas encore migrée : on ne perd pas les
+        // réglages globaux, les réglages de l'entreprise secondaire seront
+        // synchronisés après exécution de KIVO_MULTI_ENTREPRISE.sql.
+        console.warn('[KivoDb] Colonne extra_companies absente : réglages de l\'entreprise secondaire non persistés (exécutez KIVO_MULTI_ENTREPRISE.sql).');
+        if (Object.keys(globalPart).length > 0) {
+          try { return await writePrimaryRow({ user_id: user.id, ...globalPart }); } catch (_) {}
+        }
+        return { skipped: true, reason: 'MISSING_EXTRA_COMPANIES_COLUMN' };
+      }
+
+      const entry = { ...(existingExtra[cid] || {}) };
+      if (!entry.id) entry.id = cid;
+      if (!entry.createdAt) entry.createdAt = (opts.companyMeta && opts.companyMeta.createdAt) || new Date().toISOString();
+      const nextLocal = { ...(entry.local || {}) };
+
+      // Profil local complet fourni par l'app (synchronisation de profil)
+      if (opts.localProfile && typeof opts.localProfile === 'object') {
+        Object.assign(nextLocal, opts.localProfile);
+      }
+      // Champs partiels (logo_size, next_invoice_number, custom_templates...)
+      Object.keys(companyPart).forEach(snakeKey => {
+        const camelKey = this._SNAKE_TO_CAMEL[snakeKey] || snakeKey.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+        const value = companyPart[snakeKey];
+        // Les colonnes "plates" restent aussi à la racine de l'entrée pour
+        // compatibilité / lecture externe.
+        entry[snakeKey] = value;
+        nextLocal[camelKey] = value;
+      });
+      entry.local = nextLocal;
+      entry.name = nextLocal.name || entry.company_name || entry.name || (opts.companyMeta && opts.companyMeta.name) || 'Entreprise';
+      entry.updatedAt = new Date().toISOString();
+      const nextExtra = { ...existingExtra, [cid]: entry };
+
+      const dataToWrite = {
+        user_id: user.id,
+        ...globalPart,
+        extra_companies: nextExtra,
+        updated_at: new Date().toISOString()
+      };
+      // À la création, garantir une ligne principale lisible (colonnes NOT NULL)
+      if (!row && opts.companyMeta) {
+        if (dataToWrite.company_name === undefined) dataToWrite.company_name = opts.companyMeta.name || entry.name;
+      }
+
+      try {
+        if (row) {
+          const { data: updated, error } = await _kivoClient
+            .from('business_settings')
+            .update(dataToWrite)
+            .eq('id', row.id)
+            .select();
+          if (error) throw error;
+          return updated;
+        }
+        const { data: inserted, error } = await _kivoClient
+          .from('business_settings')
+          .insert(dataToWrite)
+          .select();
+        if (error) throw error;
+        return inserted;
       } catch (err) {
         const msg = String(err?.message || err?.details || '');
-        const code = String(err?.code || '');
-        // Tolérance schéma : si une colonne optionnelle n'existe pas encore dans la base,
-        // on retente avec le socle minimal pour garantir la persistance (notamment onboarding_completed).
-        if (code === 'PGRST204' || /column/i.test(msg)) {
-          const coreKeys = [
-            'user_id', 'company_name', 'owner', 'email', 'phone',
-            'industry', 'country', 'currency', 'fiscal_id',
-            'onboarding_completed', 'onboarding_answers'
-          ];
-          const minimal = { user_id: user.id };
-          coreKeys.forEach(k => {
-            if (payload[k] !== undefined) minimal[k] = payload[k];
-          });
-          console.warn('[KivoDb] saveSettings fallback minimal suite à erreur colonne:', msg);
-          return await writePayload(minimal);
+        if (this._isMissingExtraCompaniesColumn(err)) {
+          console.warn('[KivoDb] extra_companies absent : réglages secondaires non persistés (exécutez KIVO_MULTI_ENTREPRISE.sql).');
+          if (Object.keys(globalPart).length > 0) {
+            try { return await writePrimaryRow({ user_id: user.id, ...globalPart }); } catch (_) {}
+          }
+          return { skipped: true, reason: 'MISSING_EXTRA_COMPANIES_COLUMN' };
         }
+        console.error('[KivoDb] saveSettings (entreprise secondaire) error:', err, msg);
         throw err;
+      }
+    },
+
+    /** Supprime toutes les lignes métier (documents, clients, catalogue) d'une entreprise. */
+    deleteCompanyData: async function (companyId) {
+      const cid = this.normalizeCompanyId(companyId);
+      if (cid === 'primary') return false;
+      const isMember = (this.workspaceOwnerId && window.KivoAuth?.user && this.workspaceOwnerId !== window.KivoAuth.user.id)
+        || (window.KivoApp && typeof window.KivoApp.isTeamMember === 'function' && window.KivoApp.isTeamMember());
+      if (isMember) return false;
+      const scopeId = this.dataScopeId();
+      if (!scopeId) return false;
+      try {
+        for (const table of ['documents', 'clients', 'catalog']) {
+          const { error } = await _kivoClient.from(table).delete().eq('user_id', scopeId).eq('company_id', cid);
+          if (error) throw error;
+        }
+        return true;
+      } catch (e) {
+        console.error('[KivoDb] deleteCompanyData error:', e);
+        return false;
+      }
+    },
+
+    /** Retire l'entrée d'une entreprise secondaire de business_settings.extra_companies. */
+    removeExtraCompany: async function (companyId) {
+      const cid = this.normalizeCompanyId(companyId);
+      if (cid === 'primary') return false;
+      let user = window.KivoAuth?.user || null;
+      if (!user) return false;
+      try {
+        const { data: existing, error } = await loadExtraRow();
+        if (error) throw error;
+        if (!existing || existing.length === 0) return true;
+        let parsed = existing[0].extra_companies;
+        if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed); } catch (_) { parsed = {}; } }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return true;
+        if (!(cid in parsed)) return true;
+        delete parsed[cid];
+        const { error: updErr } = await _kivoClient
+          .from('business_settings')
+          .update({ extra_companies: parsed, updated_at: new Date().toISOString() })
+          .eq('id', existing[0].id);
+        if (updErr) throw updErr;
+        return true;
+      } catch (e) {
+        console.error('[KivoDb] removeExtraCompany error:', e);
+        return false;
+      }
+
+      async function loadExtraRow() {
+        return _kivoClient
+          .from('business_settings')
+          .select('id, extra_companies')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(1);
       }
     },
 

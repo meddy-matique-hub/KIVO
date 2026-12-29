@@ -38,6 +38,7 @@
         docsPerMonth: 3,
         maxClients: 3,
         maxUsers: 1,
+        maxCompanies: 1,
         allowedTemplates: ['minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium'],
         allTemplates: false,
         advancedStyle: false,
@@ -58,7 +59,7 @@
       name: 'Pro',
       code: 'PRO',
       tagline: 'Pour les indépendants et petites entreprises',
-      description: 'Documents et clients illimités, 27 modèles professionnels, statistiques complètes et export Excel.',
+      description: 'Documents et clients illimités, jusqu’à 3 entreprises, 27 modèles professionnels, statistiques complètes et export Excel.',
       pricing: {
         currency: 'FCFA',
         monthly: 3990,
@@ -70,6 +71,7 @@
         docsPerMonth: Infinity,
         maxClients: Infinity,
         maxUsers: 1,
+        maxCompanies: 3,
         allowedTemplates: [
           'minimalist', 'corporate', 'elegant', 'modern', 'clean', 'editorial', 'premium',
           'strategy', 'ribbon', 'ledger', 'prism', 'horizon', 'violet', 'cobalt', 'sage', 'mint', 'amber',
@@ -94,7 +96,7 @@
       name: 'Business',
       code: 'BUSINESS',
       tagline: 'Pour les entreprises qui veulent automatiser leur facturation',
-      description: 'Tout le forfait Pro + tous les modèles (52 inclus), 5 sièges inclus, gestion d’équipe, rôles et collaboration multi-utilisateurs.',
+      description: 'Tout le forfait Pro + entreprises illimitées, tous les modèles (52 inclus), 5 sièges inclus, gestion d’équipe, rôles et collaboration multi-utilisateurs.',
       pricing: {
         currency: 'FCFA',
         monthly: 9990,
@@ -108,6 +110,7 @@
         docsPerMonth: Infinity,
         maxClients: Infinity,
         maxUsers: 5,
+        maxCompanies: Infinity,
         allowedTemplates: null, // Tous les modèles
         allTemplates: true,
         advancedStyle: true,
